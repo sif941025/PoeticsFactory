@@ -287,7 +287,7 @@ internal sealed class MainWindow : Window
             saveConfiguration();
         }
         ImGui.Spacing();
-        ImGui.TextDisabled("Poetics vendor purchases and NPC exchange routes are not implemented yet. Stylist can refresh existing gearsets from items already available in your inventory.");
+        ImGui.TextDisabled("Automatic tomestone gear purchases are not implemented yet. Use the Exchange tab to record NPC vendors and calculate missing item quantities; Stylist can refresh gearsets from items already available in your inventory.");
 
         ImGui.Spacing();
         DrawSection("Stylist integration", "Optional gear manager integration with NightmareXIV Stylist.");
