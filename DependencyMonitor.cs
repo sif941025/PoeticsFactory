@@ -1,4 +1,3 @@
-using Dalamud.Game.Command;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
 using Dalamud.Plugin.Services;
@@ -8,15 +7,9 @@ namespace PoeticsFactory;
 internal sealed class DependencyMonitor : IDisposable
 {
     private const string TextAdvanceControlName = "PoeticsFactory";
-    private static readonly string[] RequiredTextAdvanceIpcs =
-    [
-        "TextAdvance.EnableExternalControl",
-        "TextAdvance.DisableExternalControl"
-    ];
     private const string TextAdvanceIpcNamespace = "TextAdvance.";
     private readonly CombatPluginIntegration combat;
     private readonly VnavIntegration vnav;
-    private readonly ICommandManager commandManager;
     private readonly IPluginLog log;
     private readonly ICallGateSubscriber<string, TextAdvanceTerritoryConfig, bool> enableTextAdvanceControl;
     private readonly ICallGateSubscriber<string, bool> disableTextAdvanceControl;
@@ -30,9 +23,8 @@ internal sealed class DependencyMonitor : IDisposable
     public string TextAdvanceStatus { get; private set; } = "Checking TextAdvance IPC...";
     public bool AutomationDependenciesReady => BossModReady && VnavReady && TextAdvanceReady;
 
-    public DependencyMonitor(IDalamudPluginInterface pluginInterface, ICommandManager commandManager, IPluginLog log)
+    public DependencyMonitor(IDalamudPluginInterface pluginInterface, IPluginLog log)
     {
-        this.commandManager = commandManager;
         this.log = log;
         combat = new CombatPluginIntegration(pluginInterface, log);
         vnav = new VnavIntegration(pluginInterface, log);
