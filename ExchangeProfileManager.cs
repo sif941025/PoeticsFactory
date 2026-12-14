@@ -261,7 +261,7 @@ internal sealed class ExchangeProfileManager
         itemId > 0 && inventoryCounts.TryGetValue(itemId, out var count) ? count : 0;
 
     public int GetMissingCount(ExchangeItemEntry entry) =>
-        Math.Max(0, entry.TargetQuantity - GetOwnedCount(entry.ItemId));
+        entry.ItemId == 0 ? 0 : Math.Max(0, entry.TargetQuantity - GetOwnedCount(entry.ItemId));
 
     public long GetRequiredCurrency(ExchangeItemEntry entry) =>
         (long)GetMissingCount(entry) * Math.Max(0, entry.CurrencyCostPerItem);
