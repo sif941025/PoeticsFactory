@@ -161,7 +161,7 @@ internal sealed class ExchangeProfileManager
             ItemId = 0,
             ItemName = string.Empty,
             TargetQuantity = 1,
-            CurrencyItemId = 28,
+            CurrencyItemId = profile.CurrencyItemId,
             CurrencyCostPerItem = 0,
             Enabled = true
         };
@@ -194,7 +194,7 @@ internal sealed class ExchangeProfileManager
                 ItemId = item.ItemId,
                 ItemName = item.Name,
                 TargetQuantity = item.IsEquipment ? 1 : 1,
-                CurrencyItemId = 28,
+                CurrencyItemId = profile.CurrencyItemId,
                 CurrencyCostPerItem = FindShopListing(item.ItemId)?.CostPerItem is uint cost ? (int)Math.Min(int.MaxValue, cost) : 0,
                 Enabled = true
             });
@@ -247,14 +247,24 @@ internal sealed class ExchangeProfileManager
         shopReader.Refresh(force);
         if (shopReader.IsShopOpen)
         {
+            var changed = false;
             foreach (var profile in configuration.ExchangeProfiles)
             foreach (var entry in profile.Items)
             {
                 var listing = FindShopListing(entry.ItemId);
-                if (listing != null)
-                    entry.CurrencyCostPerItem = (int)Math.Min(int.MaxValue, listing.CostPerItem);
+                if (listing == null)
+                    continue;
+
+                var cost = (int)Math.Min(int.MaxValue, listing.CostPerItem);
+                if (entry.CurrencyCostPerItem == cost)
+                    continue;
+
+                entry.CurrencyCostPerItem = cost;
+                changed = true;
             }
-            saveConfiguration();
+
+            if (changed)
+                saveConfiguration();
         }
     }
 
@@ -385,11 +395,13 @@ internal sealed class ExchangeProfileManager
         }
 
         var cost = listing.CostFor(missing);
-        var availablePoetics = (long)(poeticsBalance.Current ?? 0u);
-        var spendablePoetics = Math.Max(0L, availablePoetics - configuration.PoeticsReserve);
-        if (cost > spendablePoetics)
+        var currencyBalance = shopReader.CurrencyBalance;
+        var reserve = entry.CurrencyItemId == 28 ? configuration.PoeticsReserve : 0;
+        var spendableCurrency = Math.Max(0L, (long)currencyBalance - reserve);
+        if (cost > spendableCurrency)
         {
-            message = $"Not enough Poetics after reserve. Needed {cost:N0}; spendable {spendablePoetics:N0}.";
+            var currencyName = catalog.FindItem(entry.CurrencyItemId)?.Name ?? $"currency {entry.CurrencyItemId}";
+            message = $"Not enough {currencyName} after reserve. Needed {cost:N0}; spendable {spendableCurrency:N0}.";
             return false;
         }
 
@@ -467,11 +479,13 @@ internal sealed class ExchangeProfileManager
         }
 
         var required = liveListing.CostFor(quantity);
-        var availablePoetics = (long)(poeticsBalance.Current ?? 0u);
-        var spendablePoetics = Math.Max(0L, availablePoetics - configuration.PoeticsReserve);
-        if (required > spendablePoetics)
+        var currencyItemId = SelectedProfile?.CurrencyItemId ?? 28u;
+        var reserve = currencyItemId == 28 ? configuration.PoeticsReserve : 0;
+        var spendableCurrency = Math.Max(0L, (long)shopReader.CurrencyBalance - reserve);
+        if (required > spendableCurrency)
         {
-            message = $"Not enough Poetics after reserve. Needed {required:N0}; spendable {spendablePoetics:N0}.";
+            var currencyName = catalog.FindItem(currencyItemId)?.Name ?? $"currency {currencyItemId}";
+            message = $"Not enough {currencyName} after reserve. Needed {required:N0}; spendable {spendableCurrency:N0}.";
             return false;
         }
 
@@ -521,6 +535,7 @@ internal sealed class ExchangeProfile
     public uint TerritoryId { get; set; }
     public uint NpcBaseId { get; set; }
     public string NpcName { get; set; } = string.Empty;
+    public uint CurrencyItemId { get; set; } = 28;
     public List<ExchangeItemEntry> Items { get; set; } = [];
 }
 
