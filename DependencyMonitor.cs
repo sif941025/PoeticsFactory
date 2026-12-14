@@ -8,6 +8,11 @@ namespace PoeticsFactory;
 internal sealed class DependencyMonitor : IDisposable
 {
     private const string TextAdvanceControlName = "PoeticsFactory";
+    private static readonly string[] RequiredTextAdvanceIpcs =
+    [
+        "TextAdvance.EnableExternalControl",
+        "TextAdvance.DisableExternalControl"
+    ];
     private const string TextAdvanceIpcNamespace = "TextAdvance.";
     private readonly CombatPluginIntegration combat;
     private readonly VnavIntegration vnav;
@@ -39,8 +44,7 @@ internal sealed class DependencyMonitor : IDisposable
     {
         combat.RefreshStatus();
         vnav.RefreshStatus();
-        TextAdvanceReady = commandManager.Commands.Keys.Any(key => string.Equals(key, "/at", StringComparison.OrdinalIgnoreCase))
-            && enableTextAdvanceControl.HasFunction && disableTextAdvanceControl.HasFunction;
+        TextAdvanceReady = enableTextAdvanceControl.HasFunction && disableTextAdvanceControl.HasFunction;
         TextAdvanceStatus = TextAdvanceReady
             ? (textAdvanceControlActive ? "Loaded — temporary Poetics Factory control active" : "Loaded — IPC ready; idle state unchanged")
             : "Not loaded or external-control IPC unavailable";
