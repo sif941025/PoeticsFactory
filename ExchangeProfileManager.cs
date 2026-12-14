@@ -356,19 +356,8 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
-        if (profile.TerritoryId != clientState.TerritoryType)
-        {
-            message = $"This profile belongs to territory {profile.TerritoryId}; current territory is {clientState.TerritoryType}.";
+        if (!TryRecordTargetIsSelectedVendor(out message))
             return false;
-        }
-
-        var target = targetManager.Target;
-        if (target != null && target.IsValid() &&
-            (target.ObjectKind != ObjectKind.EventNpc || target.BaseId != profile.NpcBaseId))
-        {
-            message = "The current target is not the vendor stored in this profile. Target the correct NPC.";
-            return false;
-        }
 
         RefreshInventory(force: true);
         RefreshExchangeShop(force: true);
@@ -393,8 +382,8 @@ internal sealed class ExchangeProfileManager
         }
 
         var cost = listing.CostFor(missing);
-        var availablePoetics = poeticsBalance.Current ?? 0;
-        var spendablePoetics = Math.Max(0, availablePoetics - configuration.PoeticsReserve);
+        var availablePoetics = (long)(poeticsBalance.Current ?? 0u);
+        var spendablePoetics = Math.Max(0L, availablePoetics - configuration.PoeticsReserve);
         if (cost > spendablePoetics)
         {
             message = $"Not enough Poetics after reserve. Needed {cost:N0}; spendable {spendablePoetics:N0}.";
