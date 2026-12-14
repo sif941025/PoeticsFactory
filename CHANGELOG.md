@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.0.13] - 2026-12-15 (Testing)
+
+- Added persistent NPC exchange profiles, captured from a currently targeted Event NPC.
+- Records Territory ID, NPC Base ID and position, plus a player-captured approach waypoint.
+- Added per-profile item targets with item ID, target owned quantity, currency item ID and per-item cost.
+- Added inventory-aware missing-quantity and currency-cost estimates.
+- Inventory scans include bag inventory, equipped gear and Armory items to avoid planning duplicate gear purchases.
+- Added manual VNAV navigation to the saved approach waypoint. Navigation does not interact with NPCs or purchase items.
+- Added the v0.0.13 Exchange tab editor and profile selection/removal controls.
+
 ## [0.0.9] - 2026-12-15 (Testing)
 
 - Replaced the unconditional TextAdvance `/at y` command with the public external-control IPC.
