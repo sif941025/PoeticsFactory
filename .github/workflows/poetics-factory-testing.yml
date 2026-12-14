@@ -1,0 +1,71 @@
+name: Build and publish Poetics Factory testing build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "**"
+      - ".github/workflows/poetics-factory-testing.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release-testing:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Download Dalamud development libraries
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $zip = "dalamud-latest.zip"
+          $path = Join-Path $env:AppData "XIVLauncher/addon/Hooks/dev"
+          Invoke-WebRequest "https://goatcorp.github.io/dalamud-distrib/latest.zip" -OutFile $zip
+          New-Item -ItemType Directory -Path $path -Force | Out-Null
+          Expand-Archive -Path $zip -DestinationPath $path -Force
+          if (!(Test-Path (Join-Path $path "Dalamud.dll"))) { throw "Dalamud libraries missing." }
+      - name: Read and validate version
+        id: version
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content "PoeticsFactory.csproj" -Raw
+          $version = $project.Project.PropertyGroup.Version
+          $assemblyVersion = $project.Project.PropertyGroup.AssemblyVersion
+          $manifest = Get-Content "PoeticsFactory.json" -Raw | ConvertFrom-Json
+          if ($manifest.AssemblyVersion -ne $assemblyVersion) { throw "Manifest and project versions differ." }
+          "value=$version" >> $env:GITHUB_OUTPUT
+          "assembly_version=$assemblyVersion" >> $env:GITHUB_OUTPUT
+      - name: Restore
+        run: dotnet restore PoeticsFactory.csproj
+      - name: Build
+        run: dotnet build PoeticsFactory.csproj --configuration Release --no-restore
+      - name: Package and verify
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dll = Get-ChildItem "bin/Release" -Filter "PoeticsFactory.dll" -File -Recurse | Select-Object -First 1
+          if (!$dll) { throw "PoeticsFactory.dll was not produced." }
+          New-Item -ItemType Directory -Path "package" -Force | Out-Null
+          Copy-Item $dll.FullName "package/PoeticsFactory.dll"
+          Copy-Item "PoeticsFactory.json" "package/PoeticsFactory.json"
+          Compress-Archive -Path "package/PoeticsFactory.dll","package/PoeticsFactory.json" -DestinationPath "poetics-factory-latest.zip" -Force
+          Expand-Archive "poetics-factory-latest.zip" "verify" -Force
+          $dllVersion = [Reflection.AssemblyName]::GetAssemblyName("verify/PoeticsFactory.dll").Version.ToString()
+          $metadata = Get-Content "verify/PoeticsFactory.json" -Raw | ConvertFrom-Json
+          if ($dllVersion -ne $metadata.AssemblyVersion) { throw "DLL and manifest versions differ." }
+      - name: Publish testing release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: poetics-v${{ steps.version.outputs.value }}
+          name: Poetics Factory v${{ steps.version.outputs.value }} (Testing)
+          target_commitish: main
+          body_path: CHANGELOG.md
+          files: poetics-factory-latest.zip
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true
