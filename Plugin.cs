@@ -23,6 +23,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly DependencyMonitor dependencies;
     private readonly StylistIntegration stylist;
     private readonly PoeticsBalanceReader poeticsBalance;
+    private readonly ExchangeProfileManager exchangeProfiles;
     private readonly DutyAutomationController automation;
     private readonly MainWindow mainWindow;
     private DateTime nextDependencyRefreshUtc = DateTime.MinValue;
@@ -66,7 +67,15 @@ public sealed class Plugin : IDalamudPlugin
         if (configuration.Version < 4)
         {
             // v0.0.6 adds party message settings; keep existing farming and gear options intact.
-            configuration.Version = 4;
+            configuration.Version = 5;
+            SaveConfiguration();
+        }
+
+        if (configuration.Version < 5)
+        {
+            configuration.ExchangeProfiles ??= [];
+            configuration.SelectedExchangeProfileId ??= string.Empty;
+            configuration.Version = 5;
             SaveConfiguration();
         }
 
@@ -74,6 +83,7 @@ public sealed class Plugin : IDalamudPlugin
         dependencies.Refresh();
         stylist = new StylistIntegration(pluginInterface, commandManager, log);
         poeticsBalance = new PoeticsBalanceReader(log);
+        exchangeProfiles = new ExchangeProfileManager(configuration, clientState, objectTable, targetManager, log, SaveConfiguration);
         var commendation = new AutoCommendation(sigScanner, partyList, objectTable, clientState, log, Print);
         automation = new DutyAutomationController(
             dependencies,
@@ -89,7 +99,7 @@ public sealed class Plugin : IDalamudPlugin
             partyList,
             SaveConfiguration);
 
-        mainWindow = new MainWindow(configuration, dependencies, automation, poeticsBalance, stylist, SaveConfiguration);
+        mainWindow = new MainWindow(configuration, dependencies, automation, poeticsBalance, stylist, exchangeProfiles, SaveConfiguration);
         windowSystem.AddWindow(mainWindow);
 
         commandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
@@ -115,6 +125,7 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         poeticsBalance.Update(clientState.IsLoggedIn);
+        exchangeProfiles.RefreshInventory(clientState.IsLoggedIn);
         stylist.Update();
         dependencies.TickVnav();
         automation.Update();
