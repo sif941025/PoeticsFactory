@@ -23,6 +23,8 @@ public sealed class Plugin : IDalamudPlugin
     private readonly DependencyMonitor dependencies;
     private readonly StylistIntegration stylist;
     private readonly PoeticsBalanceReader poeticsBalance;
+    private readonly GameDataCatalog gameDataCatalog;
+    private readonly InclusionShopReader inclusionShopReader;
     private readonly ExchangeProfileManager exchangeProfiles;
     private readonly DutyAutomationController automation;
     private readonly MainWindow mainWindow;
@@ -42,7 +44,8 @@ public sealed class Plugin : IDalamudPlugin
         ISigScanner sigScanner,
         IObjectTable objectTable,
         ITargetManager targetManager,
-        IPartyList partyList)
+        IPartyList partyList,
+        IDataManager dataManager)
     {
         this.pluginInterface = pluginInterface;
         this.commandManager = commandManager;
@@ -67,15 +70,23 @@ public sealed class Plugin : IDalamudPlugin
         if (configuration.Version < 4)
         {
             // v0.0.6 adds party message settings; keep existing farming and gear options intact.
-            configuration.Version = 5;
-            SaveConfiguration();
+            configuration.Version = 4;
         }
 
         if (configuration.Version < 5)
         {
             configuration.ExchangeProfiles ??= [];
             configuration.SelectedExchangeProfileId ??= string.Empty;
-            configuration.Version = 5;
+            configuration.Version = 6;
+        }
+
+        if (configuration.Version < 6)
+        {
+            configuration.DeveloperModeEnabled = false;
+            configuration.SelectedGearLevel = 90;
+            configuration.SelectedGearSlot = "All";
+            configuration.GearSearchQuery ??= string.Empty;
+            configuration.Version = 6;
             SaveConfiguration();
         }
 
@@ -83,7 +94,11 @@ public sealed class Plugin : IDalamudPlugin
         dependencies.Refresh();
         stylist = new StylistIntegration(pluginInterface, commandManager, log);
         poeticsBalance = new PoeticsBalanceReader(log);
-        exchangeProfiles = new ExchangeProfileManager(configuration, clientState, objectTable, targetManager, log, SaveConfiguration);
+        gameDataCatalog = new GameDataCatalog(dataManager, log);
+        inclusionShopReader = new InclusionShopReader(gameGui, log, gameDataCatalog);
+        exchangeProfiles = new ExchangeProfileManager(
+            configuration, clientState, targetManager, log, SaveConfiguration,
+            gameDataCatalog, inclusionShopReader, poeticsBalance);
         var commendation = new AutoCommendation(sigScanner, partyList, objectTable, clientState, log, Print);
         automation = new DutyAutomationController(
             dependencies,
@@ -111,7 +126,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.13 loaded. NPC Duty Support, Party Duty Finder, Stylist integration, and live Poetics balance are available.");
+        log.Information("Poetics Factory v0.0.14 loaded. NPC Duty Support, Party Duty Finder, Stylist integration, and live Poetics balance are available.");
     }
 
     private void DrawUI()
@@ -126,6 +141,7 @@ public sealed class Plugin : IDalamudPlugin
 
         poeticsBalance.Update(clientState.IsLoggedIn);
         exchangeProfiles.RefreshInventory(clientState.IsLoggedIn);
+        exchangeProfiles.RefreshExchangeShop();
         stylist.Update();
         dependencies.TickVnav();
         automation.Update();
