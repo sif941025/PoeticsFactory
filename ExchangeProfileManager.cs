@@ -431,6 +431,61 @@ internal sealed class ExchangeProfileManager
 
     public bool IsDeveloperModeEnabled => configuration.DeveloperModeEnabled;
 
+    public void SetDeveloperModeEnabled(bool enabled)
+    {
+        configuration.DeveloperModeEnabled = enabled;
+        saveConfiguration();
+    }
+
+    public ExchangeItemEntry? FindProfileItem(uint itemId) =>
+        SelectedProfile?.Items.FirstOrDefault(x => x.ItemId == itemId);
+
+    public void RemoveProfileItem(uint itemId)
+    {
+        var entry = FindProfileItem(itemId);
+        if (entry != null)
+            RemoveItem(entry);
+    }
+
+    public bool TryRequestDeveloperListingPurchase(ExchangeShopListing listing, int quantity, out string message)
+    {
+        message = string.Empty;
+        if (!configuration.DeveloperModeEnabled)
+        {
+            message = "Enable Developer Mode before using direct exchange tests.";
+            return false;
+        }
+
+        if (!TryRecordTargetIsSelectedVendor(out message))
+            return false;
+
+        RefreshInventory(force: true);
+        RefreshExchangeShop(force: true);
+        var liveListing = FindShopListing(listing.ItemId);
+        if (liveListing == null || liveListing.Index != listing.Index)
+        {
+            message = "The visible Item Exchange offers changed. Scan the window again before testing.";
+            return false;
+        }
+
+        if (quantity <= 0 || (liveListing.MaxAmount > 0 && quantity > liveListing.MaxAmount))
+        {
+            message = $"Quantity must be between 1 and {Math.Max(1, liveListing.MaxAmount)}.";
+            return false;
+        }
+
+        var required = liveListing.CostFor(quantity);
+        var availablePoetics = (long)(poeticsBalance.Current ?? 0u);
+        var spendablePoetics = Math.Max(0L, availablePoetics - configuration.PoeticsReserve);
+        if (required > spendablePoetics)
+        {
+            message = $"Not enough Poetics after reserve. Needed {required:N0}; spendable {spendablePoetics:N0}.";
+            return false;
+        }
+
+        return shopReader.TryRequestPurchaseConfirmation(liveListing.ItemId, quantity, out message);
+    }
+
     private ExchangeProfile CreateEmptyProfile()
     {
         var profile = new ExchangeProfile
