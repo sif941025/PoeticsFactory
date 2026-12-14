@@ -66,7 +66,7 @@ internal sealed class MainWindow : Window
     {
         ImGui.TextColored(AccentColor, "POETICS FACTORY");
         ImGui.SameLine();
-        ImGui.TextDisabled("v0.0.8  |  TESTING");
+        ImGui.TextDisabled("v0.0.13  |  TESTING");
         ImGui.Text("Tomestone farming and exchange manager");
         ImGui.Separator();
     }
@@ -112,7 +112,7 @@ internal sealed class MainWindow : Window
         ImGui.BeginChild("##TextAdvanceCard", new Vector2(0, 66), true, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
         ImGui.TextDisabled("TEXTADVANCE — DIALOGUE");
         ImGui.TextColored(dependencies.TextAdvanceReady ? GoodColor : WarningColor,
-            dependencies.TextAdvanceReady ? "COMMAND AVAILABLE" : "UNAVAILABLE");
+            dependencies.TextAdvanceReady ? "IPC READY" : "UNAVAILABLE");
         ImGui.TextWrapped(dependencies.TextAdvanceStatus);
         ImGui.EndChild();
 
