@@ -1,5 +1,6 @@
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace PoeticsFactory;
 
@@ -361,7 +362,7 @@ internal sealed class ExchangeProfileManager
         if (!TryRecordTargetIsSelectedVendor(out message))
             return false;
 
-        RefreshInventory(force: true);
+        RefreshInventory(clientState.IsLoggedIn, force: true);
         RefreshExchangeShop(force: true);
         var missing = GetMissingCount(entry);
         if (missing <= 0)
