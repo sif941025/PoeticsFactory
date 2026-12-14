@@ -1,12 +1,23 @@
 # Poetics Factory
 
-**Current testing build:** `v0.0.8` — fixed live Poetics currency reading through InventoryManager.
+**Current testing build:** `v0.0.9` — temporary TextAdvance integration via its external-control IPC.
 
 **Source code:** [Browse the Poetics Factory project on GitHub](https://github.com/sif941025/PoeticsFactory).
 
 
 
 **Product site:** [https://sif941025.github.io/PoeticsFactory/](https://sif941025.github.io/PoeticsFactory/)
+
+## v0.0.9 — scoped TextAdvance integration
+
+- Replaces the unconditional `/at y` command with TextAdvance external-control IPC.
+- Temporarily enables cutscene skip confirmation and dialogue skipping only while the farming loop is running.
+- Releases external control on stop, failed start, logout, and plugin unload.
+- Leaves all other TextAdvance features under the user's own settings.
+
+## v0.0.8 — Poetics balance reader fix
+
+- Reads Poetics item ID 28 through InventoryManager.GetInventoryItemCount.
 
 ## v0.0.7 — Duty Support cutscene fallback
 
@@ -71,7 +82,7 @@ In Dalamud, open /xlsettings → Experimental → Custom Plugin Repositories, th
 
 - BossMod/VBM — combat autorotation and AI.
 - vnavmesh — navigation service required by the project.
-- TextAdvance — the plugin sends /at y when the command is available. It deliberately does not disable TextAdvance on stop or unload.
+- TextAdvance — required for its public external-control IPC. Poetics Factory temporarily requests dialogue and cutscene functions only during an active farming loop, then releases control. Other features remain user-configured.
 - Stylist — optional. Required only when the Stylist integration option is enabled or when using the manual gearset update button.
 
 AutoDuty is not a dependency.
