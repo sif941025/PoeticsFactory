@@ -29,6 +29,7 @@ internal sealed class PluginConfiguration : IPluginConfiguration
     public int SelectedGearLevel { get; set; } = 90;
     public string SelectedGearSlot { get; set; } = "All";
     public string GearSearchQuery { get; set; } = string.Empty;
+    public string ExchangeItemSearchQuery { get; set; } = string.Empty;
     public int CommandDelaySeconds { get; set; } = 3;
     public string AfterGearUpgradeCommands { get; set; } = string.Empty;
     public string AfterWorkflowCompleteCommands { get; set; } = string.Empty;
