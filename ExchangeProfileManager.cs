@@ -451,7 +451,7 @@ internal sealed class ExchangeProfileManager
         if (!TryRecordTargetIsSelectedVendor(out message))
             return false;
 
-        RefreshInventory(force: true);
+        RefreshInventory(clientState.IsLoggedIn, force: true);
         RefreshExchangeShop(force: true);
         var liveListing = FindShopListing(listing.ItemId);
         if (liveListing == null || liveListing.Index != listing.Index)
