@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.9] - 2026-12-15 (Testing)
+
+- Replaced the unconditional TextAdvance `/at y` command with the public external-control IPC.
+- TextAdvance dialogue skipping and cutscene skip confirmation are temporarily enabled only during an active farming loop.
+- External control is released on stop, failed startup, logout, and plugin unload.
+- All unspecified TextAdvance features remain under the user's own configuration.
+
 ## [0.0.8] - 2026-12-15 (Testing)
 
 - Fixed the live Poetics balance showing 0 when the character holds tomestones.
