@@ -136,14 +136,14 @@ internal sealed class DependencyMonitor : IDisposable
 
     private sealed class TextAdvanceTerritoryConfig
     {
-        public bool? EnableQuestAccept { get; init; }
-        public bool? EnableQuestComplete { get; init; }
-        public bool? EnableRewardPick { get; init; }
-        public bool? EnableRequestHandin { get; init; }
-        public bool? EnableCutsceneEsc { get; init; }
-        public bool? EnableCutsceneSkipConfirm { get; init; }
-        public bool? EnableTalkSkip { get; init; }
-        public bool? EnableRequestFill { get; init; }
-        public bool? EnableAutoInteract { get; init; }
+        public bool? EnableQuestAccept { get; set; }
+        public bool? EnableQuestComplete { get; set; }
+        public bool? EnableRewardPick { get; set; }
+        public bool? EnableRequestHandin { get; set; }
+        public bool? EnableCutsceneEsc { get; set; }
+        public bool? EnableCutsceneSkipConfirm { get; set; }
+        public bool? EnableTalkSkip { get; set; }
+        public bool? EnableRequestFill { get; set; }
+        public bool? EnableAutoInteract { get; set; }
     }
 }
