@@ -634,7 +634,7 @@ internal sealed class MainWindow : Window
         if (ImGui.Button("Scan current Item Exchange window", new Vector2(260, 30)))
         {
             exchangeProfiles.RefreshExchangeShop(force: true);
-            exchangeProfiles.RefreshInventory(clientStateLoggedIn: true, force: true);
+            exchangeProfiles.RefreshInventory(exchangeProfiles.IsLoggedIn, force: true);
         }
         ImGui.EndDisabled();
 
