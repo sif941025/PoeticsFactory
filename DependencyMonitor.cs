@@ -64,9 +64,15 @@ internal sealed class DependencyMonitor : IDisposable
 
         var requested = new TextAdvanceTerritoryConfig
         {
+            EnableQuestAccept = null,
+            EnableQuestComplete = null,
+            EnableRewardPick = null,
+            EnableRequestHandin = null,
             EnableCutsceneEsc = true,
             EnableCutsceneSkipConfirm = true,
-            EnableTalkSkip = true
+            EnableTalkSkip = true,
+            EnableRequestFill = null,
+            EnableAutoInteract = null
         };
 
         try
