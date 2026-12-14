@@ -1,28 +1,34 @@
-using System.Numerics;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Plugin.Services;
-using FFXIVClientStructs.FFXIV.Client.Game;
 
 namespace PoeticsFactory;
 
 /// <summary>
-/// Stores player-authored exchange routes and calculates inventory-aware purchase requirements.
-/// This component deliberately does not perform purchases or interact with vendor UI.
+/// Persists exchange profiles, performs localized game-data item search,
+/// scans inventory, and exposes a guarded developer-only Item Exchange test path.
 /// </summary>
 internal sealed class ExchangeProfileManager
 {
     private readonly PluginConfiguration configuration;
     private readonly IClientState clientState;
-    private readonly IObjectTable objectTable;
     private readonly ITargetManager targetManager;
     private readonly IPluginLog log;
     private readonly Action saveConfiguration;
+    private readonly GameDataCatalog catalog;
+    private readonly InclusionShopReader shopReader;
+    private readonly PoeticsBalanceReader poeticsBalance;
     private readonly Dictionary<uint, int> inventoryCounts = [];
     private DateTime nextInventoryRefreshUtc = DateTime.MinValue;
     private bool inventoryReadFailed;
 
-    public string Status { get; private set; } = "Record an Event NPC target to create an exchange profile.";
+    public string Status { get; private set; } = "Record an Event NPC vendor to create an exchange profile.";
     public string InventoryStatus { get; private set; } = "Inventory has not been scanned yet.";
+    public IReadOnlyList<ExchangeShopListing> ShopListings => shopReader.Listings;
+    public string ShopStatus => shopReader.Status;
+    public bool IsShopOpen => shopReader.IsShopOpen;
+    public bool IsPurchaseConfirmationOpen => shopReader.IsPurchaseConfirmationOpen;
+    public uint ShopCurrencyBalance => shopReader.CurrencyBalance;
+    public IReadOnlyList<GameJobOption> Jobs => catalog.Jobs;
 
     public IReadOnlyList<ExchangeProfile> Profiles => configuration.ExchangeProfiles;
 
@@ -33,17 +39,21 @@ internal sealed class ExchangeProfileManager
     public ExchangeProfileManager(
         PluginConfiguration configuration,
         IClientState clientState,
-        IObjectTable objectTable,
         ITargetManager targetManager,
         IPluginLog log,
-        Action saveConfiguration)
+        Action saveConfiguration,
+        GameDataCatalog catalog,
+        InclusionShopReader shopReader,
+        PoeticsBalanceReader poeticsBalance)
     {
         this.configuration = configuration;
         this.clientState = clientState;
-        this.objectTable = objectTable;
         this.targetManager = targetManager;
         this.log = log;
         this.saveConfiguration = saveConfiguration;
+        this.catalog = catalog;
+        this.shopReader = shopReader;
+        this.poeticsBalance = poeticsBalance;
         NormalizeProfiles();
     }
 
@@ -65,28 +75,15 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
-        var player = objectTable.LocalPlayer;
-        if (player == null)
-        {
-            message = "Local player position is unavailable.";
-            Status = message;
-            return false;
-        }
-
         var existing = configuration.ExchangeProfiles.FirstOrDefault(x =>
             x.TerritoryId == clientState.TerritoryType && x.NpcBaseId == target.BaseId);
 
         if (existing != null)
         {
             existing.NpcName = target.Name.TextValue;
-            existing.NpcX = target.Position.X;
-            existing.NpcY = target.Position.Y;
-            existing.NpcZ = target.Position.Z;
-            existing.ApproachX = player.Position.X;
-            existing.ApproachY = player.Position.Y;
-            existing.ApproachZ = player.Position.Z;
+            existing.Name = target.Name.TextValue;
             configuration.SelectedExchangeProfileId = existing.Id;
-            Status = $"Updated the recorded location for {existing.NpcName}.";
+            Status = $"Selected existing vendor profile: {existing.Name}.";
             saveConfiguration();
             message = Status;
             return true;
@@ -102,52 +99,17 @@ internal sealed class ExchangeProfileManager
             Name = npcName,
             TerritoryId = clientState.TerritoryType,
             NpcBaseId = target.BaseId,
-            NpcName = npcName,
-            NpcX = target.Position.X,
-            NpcY = target.Position.Y,
-            NpcZ = target.Position.Z,
-            ApproachX = player.Position.X,
-            ApproachY = player.Position.Y,
-            ApproachZ = player.Position.Z,
-            ApproachRange = 2.5f
+            NpcName = npcName
         };
 
         configuration.ExchangeProfiles.Add(profile);
         configuration.SelectedExchangeProfileId = profile.Id;
-        Status = $"Recorded {npcName} in territory {profile.TerritoryId}.";
+        Status = $"Recorded {npcName} (NPC Base ID {profile.NpcBaseId}) in territory {profile.TerritoryId}.";
         saveConfiguration();
         message = Status;
         log.Information(
             "Recorded exchange vendor {NpcName} (BaseId {BaseId}) in territory {TerritoryId}.",
             npcName, target.BaseId, clientState.TerritoryType);
-        return true;
-    }
-
-    public bool CaptureApproachPoint(out string message)
-    {
-        message = string.Empty;
-        var profile = SelectedProfile;
-        var player = objectTable.LocalPlayer;
-        if (profile == null || player == null || !clientState.IsLoggedIn)
-        {
-            message = "Select an exchange profile and make sure a character is logged in.";
-            Status = message;
-            return false;
-        }
-
-        if (profile.TerritoryId != clientState.TerritoryType)
-        {
-            message = $"This profile belongs to territory {profile.TerritoryId}; current territory is {clientState.TerritoryType}.";
-            Status = message;
-            return false;
-        }
-
-        profile.ApproachX = player.Position.X;
-        profile.ApproachY = player.Position.Y;
-        profile.ApproachZ = player.Position.Z;
-        saveConfiguration();
-        Status = "Approach point updated from the current player position.";
-        message = Status;
         return true;
     }
 
@@ -178,20 +140,79 @@ internal sealed class ExchangeProfileManager
         return true;
     }
 
+    public IReadOnlyList<GameItemRecord> SearchItems(
+        string query,
+        int equipmentLevel = 0,
+        string jobAbbreviation = "",
+        string slot = "",
+        int limit = 20) =>
+        catalog.SearchItems(query, equipmentLevel, jobAbbreviation, slot, limit);
+
+    public GameItemRecord? FindItem(uint itemId) => catalog.FindItem(itemId);
+
     public ExchangeItemEntry AddItem()
     {
         var profile = SelectedProfile ?? CreateEmptyProfile();
         var entry = new ExchangeItemEntry
         {
             ItemId = 0,
-            ItemName = "New item",
+            ItemName = string.Empty,
             TargetQuantity = 1,
             CurrencyItemId = 28,
-            CurrencyCostPerItem = 0
+            CurrencyCostPerItem = 0,
+            Enabled = true
         };
         profile.Items.Add(entry);
         saveConfiguration();
         return entry;
+    }
+
+    public bool AddOrSelectItem(uint itemId, out string message)
+    {
+        message = string.Empty;
+        var profile = SelectedProfile;
+        var item = catalog.FindItem(itemId);
+        if (profile == null || item == null)
+        {
+            message = profile == null ? "Record or select a vendor profile first." : "The selected item is not present in the current game data.";
+            return false;
+        }
+
+        var existing = profile.Items.FirstOrDefault(x => x.ItemId == itemId);
+        if (existing != null)
+        {
+            existing.Enabled = true;
+            message = $"{item.Name} is already in this profile; it has been enabled.";
+        }
+        else
+        {
+            profile.Items.Add(new ExchangeItemEntry
+            {
+                ItemId = item.ItemId,
+                ItemName = item.Name,
+                TargetQuantity = item.IsEquipment ? 1 : 1,
+                CurrencyItemId = 28,
+                CurrencyCostPerItem = FindShopListing(item.ItemId)?.CostPerItem is uint cost ? (int)Math.Min(int.MaxValue, cost) : 0,
+                Enabled = true
+            });
+            message = $"Added {item.Name} to the selected exchange profile.";
+        }
+
+        saveConfiguration();
+        return true;
+    }
+
+    public void SetItemEnabled(ExchangeItemEntry entry, bool enabled)
+    {
+        entry.Enabled = enabled;
+        saveConfiguration();
+    }
+
+    public void SetTargetQuantity(ExchangeItemEntry entry, int quantity)
+    {
+        var item = catalog.FindItem(entry.ItemId);
+        entry.TargetQuantity = item?.IsEquipment == true ? 1 : Math.Clamp(quantity, 1, 999);
+        saveConfiguration();
     }
 
     public void RemoveItem(ExchangeItemEntry entry)
@@ -204,7 +225,61 @@ internal sealed class ExchangeProfileManager
         saveConfiguration();
     }
 
+    public string GetCurrentItemName(ExchangeItemEntry entry) =>
+        catalog.FindItem(entry.ItemId)?.Name ?? entry.ItemName;
+
+    public bool IsEquipment(ExchangeItemEntry entry) =>
+        catalog.FindItem(entry.ItemId)?.IsEquipment ?? false;
+
     public void SaveChanges() => saveConfiguration();
+
+    public void RefreshGameData()
+    {
+        catalog.Refresh();
+        Status = $"Game item catalog refreshed ({catalog.LanguageCode}).";
+    }
+
+    public void RefreshExchangeShop(bool force = false)
+    {
+        shopReader.Refresh(force);
+        if (shopReader.IsShopOpen)
+        {
+            foreach (var profile in configuration.ExchangeProfiles)
+            foreach (var entry in profile.Items)
+            {
+                var listing = FindShopListing(entry.ItemId);
+                if (listing != null)
+                    entry.CurrencyCostPerItem = (int)Math.Min(int.MaxValue, listing.CostPerItem);
+            }
+            saveConfiguration();
+        }
+    }
+
+    public ExchangeShopListing? FindShopListing(uint itemId) =>
+        shopReader.Listings.FirstOrDefault(x => x.ItemId == itemId);
+
+    public int GetOwnedCount(uint itemId) =>
+        itemId > 0 && inventoryCounts.TryGetValue(itemId, out var count) ? count : 0;
+
+    public int GetMissingCount(ExchangeItemEntry entry) =>
+        entry.ItemId == 0 ? 0 : Math.Max(0, entry.TargetQuantity - GetOwnedCount(entry.ItemId));
+
+    public long GetRequiredCurrency(ExchangeItemEntry entry)
+    {
+        var listing = FindShopListing(entry.ItemId);
+        var cost = listing?.CostPerItem ?? (uint)Math.Max(0, entry.CurrencyCostPerItem);
+        return (long)GetMissingCount(entry) * cost;
+    }
+
+    public long GetTotalRequiredCurrency(ExchangeProfile? profile, uint currencyItemId)
+    {
+        if (profile == null || currencyItemId == 0)
+            return 0;
+
+        return profile.Items
+            .Where(x => x.Enabled && x.CurrencyItemId == currencyItemId)
+            .Sum(GetRequiredCurrency);
+    }
 
     public void RefreshInventory(bool isLoggedIn, bool force = false)
     {
@@ -222,7 +297,9 @@ internal sealed class ExchangeProfileManager
 
         var itemIds = configuration.ExchangeProfiles
             .SelectMany(x => x.Items)
-            .SelectMany(x => new[] { x.ItemId, x.CurrencyItemId })
+            .Select(x => x.ItemId)
+            .Concat(shopReader.Listings.Select(x => x.ItemId))
+            .Append(28u)
             .Where(x => x > 0)
             .Distinct()
             .ToArray();
@@ -246,7 +323,7 @@ internal sealed class ExchangeProfileManager
             }
 
             inventoryReadFailed = false;
-            InventoryStatus = $"Scanned {itemIds.Length} item/currency IDs from inventory.";
+            InventoryStatus = $"Scanned {itemIds.Length} item IDs from inventory, including equipped and Armory gear.";
         }
         catch (Exception ex)
         {
@@ -257,58 +334,102 @@ internal sealed class ExchangeProfileManager
         }
     }
 
-    public int GetOwnedCount(uint itemId) =>
-        itemId > 0 && inventoryCounts.TryGetValue(itemId, out var count) ? count : 0;
-
-    public int GetMissingCount(ExchangeItemEntry entry) =>
-        entry.ItemId == 0 ? 0 : Math.Max(0, entry.TargetQuantity - GetOwnedCount(entry.ItemId));
-
-    public long GetRequiredCurrency(ExchangeItemEntry entry) =>
-        (long)GetMissingCount(entry) * Math.Max(0, entry.CurrencyCostPerItem);
-
-    public long GetTotalRequiredCurrency(ExchangeProfile? profile, uint currencyItemId)
+    public bool TryRequestDeveloperPurchase(ExchangeItemEntry entry, out string message)
     {
-        if (profile == null || currencyItemId == 0)
-            return 0;
+        message = string.Empty;
+        if (!configuration.DeveloperModeEnabled)
+        {
+            message = "Enable Developer Mode before using direct exchange tests.";
+            return false;
+        }
 
-        return profile.Items
-            .Where(x => x.CurrencyItemId == currencyItemId)
-            .Sum(GetRequiredCurrency);
+        if (!clientState.IsLoggedIn)
+        {
+            message = "Log in before testing an exchange.";
+            return false;
+        }
+
+        var profile = SelectedProfile;
+        if (profile == null || entry.ItemId == 0)
+        {
+            message = "Select a vendor profile and a game item first.";
+            return false;
+        }
+
+        if (profile.TerritoryId != clientState.TerritoryType)
+        {
+            message = $"This profile belongs to territory {profile.TerritoryId}; current territory is {clientState.TerritoryType}.";
+            return false;
+        }
+
+        var target = targetManager.Target;
+        if (target != null && target.IsValid() &&
+            (target.ObjectKind != ObjectKind.EventNpc || target.BaseId != profile.NpcBaseId))
+        {
+            message = "The current target is not the vendor stored in this profile. Target the correct NPC.";
+            return false;
+        }
+
+        RefreshInventory(force: true);
+        RefreshExchangeShop(force: true);
+        var missing = GetMissingCount(entry);
+        if (missing <= 0)
+        {
+            message = "The target quantity is already owned; no exchange is needed.";
+            return false;
+        }
+
+        var listing = FindShopListing(entry.ItemId);
+        if (listing == null)
+        {
+            message = "The selected item is not on the currently open Item Exchange page. Select its category/subcategory in the game window, then scan again.";
+            return false;
+        }
+
+        if (listing.CostPerItem > int.MaxValue)
+        {
+            message = "The exchange cost is outside the supported range.";
+            return false;
+        }
+
+        var cost = listing.CostFor(missing);
+        var availablePoetics = poeticsBalance.Current ?? 0;
+        var spendablePoetics = Math.Max(0, availablePoetics - configuration.PoeticsReserve);
+        if (cost > spendablePoetics)
+        {
+            message = $"Not enough Poetics after reserve. Needed {cost:N0}; spendable {spendablePoetics:N0}.";
+            return false;
+        }
+
+        if (!shopReader.TryRequestPurchaseConfirmation(entry.ItemId, missing, out message))
+            return false;
+
+        Status = message;
+        return true;
     }
 
-    public bool TryNavigateToApproachPoint(DependencyMonitor dependencies, out string message)
+    public bool TryRecordTargetIsSelectedVendor(out string message)
     {
         message = string.Empty;
         var profile = SelectedProfile;
         if (profile == null)
         {
-            message = "Select an exchange profile first.";
+            message = "Select a vendor profile first.";
             return false;
         }
 
-        if (!clientState.IsLoggedIn || clientState.TerritoryType != profile.TerritoryId)
+        var target = targetManager.Target;
+        if (target == null || !target.IsValid() || target.ObjectKind != ObjectKind.EventNpc ||
+            target.BaseId != profile.NpcBaseId || clientState.TerritoryType != profile.TerritoryId)
         {
-            message = $"Travel to territory {profile.TerritoryId} before using this route.";
+            message = "Target the NPC saved in the selected profile before testing this exchange.";
             return false;
         }
 
-        var player = objectTable.LocalPlayer;
-        if (player == null)
-        {
-            message = "Local player position is unavailable.";
-            return false;
-        }
-
-        var destination = new Vector3(profile.ApproachX, profile.ApproachY, profile.ApproachZ);
-        if (Vector3.Distance(player.Position, destination) <= profile.ApproachRange)
-        {
-            message = "Already within the recorded approach range.";
-            Status = message;
-            return false;
-        }
-
-        return dependencies.TryVnavMoveCloseTo(destination, profile.ApproachRange, out message);
+        return true;
     }
+
+    public bool IsDeveloperModeEnabled => configuration.DeveloperModeEnabled;
 
     private ExchangeProfile CreateEmptyProfile()
     {
@@ -317,8 +438,7 @@ internal sealed class ExchangeProfileManager
             Id = Guid.NewGuid().ToString("N"),
             Name = "New exchange profile",
             TerritoryId = clientState.TerritoryType,
-            NpcName = "Unassigned NPC",
-            ApproachRange = 2.5f
+            NpcName = "Unassigned NPC"
         };
         configuration.ExchangeProfiles.Add(profile);
         configuration.SelectedExchangeProfileId = profile.Id;
@@ -333,7 +453,13 @@ internal sealed class ExchangeProfileManager
             if (string.IsNullOrWhiteSpace(profile.Id))
                 profile.Id = Guid.NewGuid().ToString("N");
             profile.Items ??= [];
-            profile.ApproachRange = Math.Clamp(profile.ApproachRange, 1f, 8f);
+            foreach (var entry in profile.Items)
+            {
+                if (entry.ItemId == 0)
+                    entry.Enabled = false;
+                if (entry.TargetQuantity < 1)
+                    entry.TargetQuantity = 1;
+            }
         }
 
         if (!configuration.ExchangeProfiles.Any(x => x.Id == configuration.SelectedExchangeProfileId))
@@ -348,13 +474,6 @@ internal sealed class ExchangeProfile
     public uint TerritoryId { get; set; }
     public uint NpcBaseId { get; set; }
     public string NpcName { get; set; } = string.Empty;
-    public float NpcX { get; set; }
-    public float NpcY { get; set; }
-    public float NpcZ { get; set; }
-    public float ApproachX { get; set; }
-    public float ApproachY { get; set; }
-    public float ApproachZ { get; set; }
-    public float ApproachRange { get; set; } = 2.5f;
     public List<ExchangeItemEntry> Items { get; set; } = [];
 }
 
@@ -365,4 +484,5 @@ internal sealed class ExchangeItemEntry
     public int TargetQuantity { get; set; } = 1;
     public uint CurrencyItemId { get; set; } = 28;
     public int CurrencyCostPerItem { get; set; }
+    public bool Enabled { get; set; } = true;
 }
