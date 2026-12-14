@@ -195,8 +195,15 @@ internal sealed unsafe class DutyAutomationController
             return false;
         }
 
+        if (!dependencies.TryBeginTextAdvanceControl(out var textAdvanceMessage))
+        {
+            Status = $"Cannot start: {textAdvanceMessage}";
+            return false;
+        }
+
         if (!dependencies.TryEnableCombat(out var combatMessage))
         {
+            dependencies.EndTextAdvanceControl();
             Status = $"Cannot start: {combatMessage}";
             return false;
         }
@@ -204,6 +211,7 @@ internal sealed unsafe class DutyAutomationController
         if (!TrySuppressBossModForApproach(out var suppressionMessage))
         {
             dependencies.RestoreCombat();
+            dependencies.EndTextAdvanceControl();
             Status = $"Cannot start safely: {suppressionMessage}";
             log.Warning("Start blocked because BossMod could not be held until the VNAV approach completes: {Reason}", suppressionMessage);
             return false;
@@ -238,6 +246,7 @@ internal sealed unsafe class DutyAutomationController
             {
                 enabled = false;
                 dependencies.RestoreCombat();
+                dependencies.EndTextAdvanceControl();
                 Status = $"Cannot start: {stylistMessage}";
                 return false;
             }
@@ -281,6 +290,7 @@ internal sealed unsafe class DutyAutomationController
         lastLeaveAttemptUtc = DateTime.MinValue;
         ResetBossPhaseState();
         dependencies.RestoreCombat();
+        dependencies.EndTextAdvanceControl();
         Status = reason;
         log.Information("Automation stopped: {Reason}", reason);
     }
