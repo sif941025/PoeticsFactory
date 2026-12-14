@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.0.14] - 2026-12-15 (Testing)
+
+- Removed NPC approach waypoint capture, VNAV navigation and VNAV stop-range controls from exchange profiles. Users walk to the vendor and open its exchange window themselves.
+- Added localized item-name search sourced from the active game client language through Dalamud's game data services.
+- Kept Item IDs internal to inventory and live-shop matching; no manual ID entry is required in the normal UI.
+- Added gear planning filters for combat job, equipment level 50/60/70/80/90 and equipment slot, with per-item checkboxes.
+- Equipment target quantity is fixed at one; non-equipment item targets remain configurable.
+- Added an InclusionShop reader for the currently open Item Exchange page, including listing IDs, cost, owned quantity, maximum quantity and currency balance.
+- Added Developer Mode to scan the visible exchange page and request the game's native purchase confirmation for a selected listing after validating the saved NPC target, live listing, inventory gap and available currency.
+- Purchase confirmation is intentionally not auto-accepted in this first developer build. The user must review and confirm each transaction in-game.
+- Inventory refreshes include equipped and Armory items and avoid redundant configuration writes when the live offer cost is unchanged.
+
 ## [0.0.13] - 2026-12-15 (Testing)
 
 - Added persistent NPC exchange profiles, captured from a currently targeted Event NPC.
