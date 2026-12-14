@@ -6,7 +6,7 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.12` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.13` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
 **Plugin collection:** [SIF Shifts website](https://sif941025.github.io/GuildhestLooper/) · [Guildhest Looper source](https://github.com/sif941025/GuildhestLooper) · [Poetics Factory product page](https://sif941025.github.io/GuildhestLooper/poetics-factory/)
 
@@ -24,6 +24,9 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - Runs The Porta Decumana through Party Duty Finder or NPC Duty Support.
 - Displays the live Allagan Tomestone of Poetics balance.
 - Provides farming thresholds, reserve settings and gear-strategy options.
+- Records NPC exchange vendors by territory and NPC Base ID, including a player-captured approach waypoint.
+- Saves multiple item targets per vendor profile and calculates missing quantities from inventory, including equipped and armory gear.
+- Estimates the currency required for missing quantities and supports manual VNAV navigation to the saved waypoint.
 - Uses cutscene-aware VNAV approach and hands movement back to BossMod.
 - Supports role-based commendation in Party mode.
 - Supports optional NightmareXIV Stylist gearset refresh.
@@ -73,8 +76,8 @@ Both SIF Shifts plugins use the same custom repository URL.
 
 ## Limitations and testing status
 
-- Does not yet purchase Poetics gear or navigate to exchange vendors.
-- Does not yet record custom NPC exchange profiles.
+- Does not yet open vendor exchange windows, select offers, confirm purchases or spend currency automatically.
+- Built-in tomestone-vendor catalogs and gear-slot/job upgrade recommendations are not implemented yet.
 - Stylist does not purchase missing items.
 - CI build/package success is not the same as live-client validation. Duty registration, cutscene detection, VNAV-to-BossMod hand-off, TextAdvance control ownership and Stylist hand-off still require in-game testing.
 
@@ -123,10 +126,17 @@ Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學�
 - **NightmareXIV Stylist**：選用的裝備套裝更新功能。
 - **AutoDuty**：不是必要相依插件。
 
+### 目前已實作的兌換功能
+
+- 可從目前鎖定的 Event NPC 建立兌換設定檔，記錄 Territory、NPC Base ID、NPC 位置與玩家接近點。
+- 每個設定檔可加入多筆商品 ID、目標持有數量、貨幣 Item ID 及單件成本。
+- 掃描背包、已裝備與 Armory 中的持有量，計算缺少數量與預估貨幣需求。
+- 可手動使用 VNAV 前往已記錄的接近點；不會自動互動或購買。
+
 ### 目前限制
 
-- 尚未實作自動購買詩學裝備或前往兌換商人。
-- 尚未實作自訂 NPC 兌換設定檔。
+- 尚未實作自動開啟商人兌換視窗、選擇商品、確認購買或花費貨幣。
+- 尚未完成內建詩學商人商品資料庫，以及依職業／裝備欄位判斷升級的功能。
 - Stylist 不會購買角色尚未持有的物品。
 - CI 編譯與封裝成功不代表遊戲內測試完成；副本登記、過場偵測、VNAV／BossMod 交接、TextAdvance 控制權及 Stylist 整合仍需實測。
 
