@@ -240,7 +240,7 @@ internal sealed class ExchangeProfileManager
 
                 foreach (var itemId in itemIds)
                 {
-                    var count = inventory->GetInventoryItemCount(itemId, false, false, false);
+                    var count = inventory->GetInventoryItemCount(itemId, false, true, true);
                     inventoryCounts[itemId] = Math.Max(0, count);
                 }
             }
