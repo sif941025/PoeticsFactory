@@ -23,6 +23,8 @@ internal sealed class ExchangeProfileManager
 
     public string Status { get; private set; } = "Record an Event NPC vendor to create an exchange profile.";
     public string InventoryStatus { get; private set; } = "Inventory has not been scanned yet.";
+    public string LanguageCode => catalog.LanguageCode;
+    public bool IsLoggedIn => clientState.IsLoggedIn;
     public IReadOnlyList<ExchangeShopListing> ShopListings => shopReader.Listings;
     public string ShopStatus => shopReader.Status;
     public bool IsShopOpen => shopReader.IsShopOpen;
