@@ -1,0 +1,231 @@
+using Dalamud.Game;
+using Dalamud.Plugin.Services;
+using Dalamud.Utility;
+using Lumina.Excel.Sheets;
+
+namespace PoeticsFactory;
+
+internal sealed class GameDataCatalog
+{
+    private static readonly HashSet<uint> CombatJobIds =
+    [
+        19, 20, 21, 22, 23, 24, 25, 27, 28, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42
+    ];
+
+    private static readonly string[] SlotProperties =
+    [
+        "MainHand", "OffHand", "Head", "Body", "Gloves", "Legs", "Feet",
+        "Ears", "Neck", "Wrists", "FingerL", "FingerR"
+    ];
+
+    private readonly IDataManager dataManager;
+    private readonly IPluginLog log;
+    private List<GameItemRecord> items = [];
+    private List<GameJobOption> jobs = [];
+    private ClientLanguage loadedLanguage = (ClientLanguage)(-1);
+    private bool loaded;
+
+    public GameDataCatalog(IDataManager dataManager, IPluginLog log)
+    {
+        this.dataManager = dataManager;
+        this.log = log;
+    }
+
+    public IReadOnlyList<GameJobOption> Jobs
+    {
+        get
+        {
+            EnsureLoaded();
+            return jobs;
+        }
+    }
+
+    public string LanguageCode => dataManager.Language.ToString();
+
+    public void Refresh()
+    {
+        loaded = false;
+        EnsureLoaded(force: true);
+    }
+
+    public GameItemRecord? FindItem(uint itemId)
+    {
+        EnsureLoaded();
+        return items.FirstOrDefault(x => x.ItemId == itemId);
+    }
+
+    public IReadOnlyList<GameItemRecord> SearchItems(
+        string query,
+        int equipmentLevel = 0,
+        string jobAbbreviation = "",
+        string slot = "",
+        int limit = 20)
+    {
+        EnsureLoaded();
+        var normalized = (query ?? string.Empty).Trim();
+        if (normalized.Length == 0 && equipmentLevel == 0 && string.IsNullOrEmpty(slot))
+            return [];
+
+        var results = items.Where(item =>
+            (equipmentLevel <= 0 || item.EquipLevel == equipmentLevel) &&
+            (string.IsNullOrEmpty(slot) || item.Slots.Contains(slot)) &&
+            (string.IsNullOrEmpty(jobAbbreviation) || item.AllJobs || item.JobAbbreviations.Contains(jobAbbreviation)) &&
+            (normalized.Length == 0 || item.Name.Contains(normalized, StringComparison.CurrentCultureIgnoreCase)))
+            .OrderByDescending(item => item.IsPoeticsSeries)
+            .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
+            .Take(Math.Clamp(limit, 1, 100))
+            .ToArray();
+
+        return results;
+    }
+
+    private void EnsureLoaded(bool force = false)
+    {
+        if (!force && loaded && loadedLanguage == dataManager.Language)
+            return;
+
+        var nextItems = new List<GameItemRecord>();
+        var nextJobs = new List<GameJobOption>();
+
+        try
+        {
+            foreach (var row in dataManager.GetExcelSheet<Item>())
+            {
+                var id = row.RowId;
+                if (id == 0)
+                    continue;
+
+                var name = ItemUtil.GetItemName(id, false, dataManager.Language).ToString().Trim();
+                if (string.IsNullOrWhiteSpace(name))
+                    continue;
+
+                var itemType = row.GetType();
+                var level = Convert.ToInt32(itemType.GetProperty("LevelEquip")?.GetValue(row) ?? 0);
+                var slotRow = ResolveExcelReference(itemType.GetProperty("EquipSlotCategory")?.GetValue(row));
+                var slots = ReadEnabledFlags(slotRow, SlotProperties);
+
+                var jobRow = ResolveExcelReference(itemType.GetProperty("ClassJobCategory")?.GetValue(row));
+                var jobFlags = jobRow == null
+                    ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                    : ReadEnabledFlagNames(jobRow);
+
+                var seriesRow = ResolveExcelReference(itemType.GetProperty("ItemSeries")?.GetValue(row));
+                var seriesName = ReadTextProperty(seriesRow, "Name");
+                var seriesSearch = (seriesName + " " + name).ToLowerInvariant();
+                var isPoeticsSeries = new[]
+                {
+                    "ironworks", "shire", "scaevan", "cryptlurker", "credendum",
+                    "augmented ironworks", "augmented shire", "augmented scaevan",
+                    "augmented cryptlurker", "augmented credendum"
+                }.Any(seriesSearch.Contains);
+
+                nextItems.Add(new GameItemRecord(
+                    id,
+                    name,
+                    level,
+                    slots,
+                    jobFlags,
+                    jobFlags.Contains("All"),
+                    seriesName,
+                    isPoeticsSeries));
+            }
+
+            foreach (var row in dataManager.GetExcelSheet<ClassJob>())
+            {
+                if (!CombatJobIds.Contains(row.RowId))
+                    continue;
+
+                var abbreviation = ReadTextProperty(row, "Abbreviation");
+                var name = ReadTextProperty(row, "Name");
+                if (string.IsNullOrWhiteSpace(abbreviation))
+                    continue;
+
+                nextJobs.Add(new GameJobOption(row.RowId, abbreviation, string.IsNullOrWhiteSpace(name) ? abbreviation : name));
+            }
+
+            items = nextItems;
+            jobs = nextJobs.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            loadedLanguage = dataManager.Language;
+            loaded = true;
+            log.Information(
+                "Loaded {ItemCount} localized item rows and {JobCount} combat jobs from the game data ({Language}).",
+                items.Count, jobs.Count, loadedLanguage);
+        }
+        catch (Exception ex)
+        {
+            loaded = false;
+            log.Error(ex, "Could not load localized item and job data from the game sheets.");
+            throw;
+        }
+    }
+
+    private static object? ResolveExcelReference(object? reference)
+    {
+        if (reference == null)
+            return null;
+
+        var type = reference.GetType();
+        return type.GetProperty("Value")?.GetValue(reference)
+               ?? type.GetProperty("Row")?.GetValue(reference);
+    }
+
+    private static HashSet<string> ReadEnabledFlags(object? row, IEnumerable<string> knownFlags)
+    {
+        var enabled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (row == null)
+            return enabled;
+
+        foreach (var name in knownFlags)
+        {
+            var value = row.GetType().GetProperty(name)?.GetValue(row);
+            if (value != null && Convert.ToBoolean(value))
+                enabled.Add(name);
+        }
+
+        return enabled;
+    }
+
+    private static HashSet<string> ReadEnabledFlagNames(object row)
+    {
+        var enabled = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var property in row.GetType().GetProperties())
+        {
+            if (property.PropertyType != typeof(bool))
+                continue;
+
+            if (property.GetValue(row) is true)
+                enabled.Add(property.Name);
+        }
+
+        return enabled;
+    }
+
+    private static string ReadTextProperty(object? row, string propertyName)
+    {
+        if (row == null)
+            return string.Empty;
+
+        var value = row.GetType().GetProperty(propertyName)?.GetValue(row);
+        return value?.ToString()?.Trim() ?? string.Empty;
+    }
+}
+
+internal sealed record GameJobOption(uint Id, string Abbreviation, string Name);
+
+internal sealed record GameItemRecord(
+    uint ItemId,
+    string Name,
+    int EquipLevel,
+    HashSet<string> Slots,
+    HashSet<string> JobAbbreviations,
+    bool AllJobs,
+    string ItemSeries,
+    bool IsPoeticsSeries)
+{
+    public bool IsEquipment => Slots.Count > 0;
+
+    public string DisplayName =>
+        IsEquipment
+            ? $"{Name}  ·  Lv.{EquipLevel}  ·  {string.Join("/", Slots)}"
+            : Name;
+}
