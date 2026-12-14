@@ -275,19 +275,160 @@ internal sealed class MainWindow : Window
         }
 
         ImGui.Spacing();
+        DrawSection("Gear collection planner", "Choose a combat job, tomestone gear level and slot. Check the exact localized item names you want to add to the selected vendor profile.");
+
+        var jobs = exchangeProfiles.Jobs;
+        var selectedJob = jobs.FirstOrDefault(x => x.Id == configuration.SelectedGearJobId);
+        var jobPreview = selectedJob == null ? "Select a job" : $"{selectedJob.Name} ({selectedJob.Abbreviation})";
+        ImGui.SetNextItemWidth(300);
+        if (ImGui.BeginCombo("Combat job", jobPreview))
+        {
+            foreach (var job in jobs)
+            {
+                var isSelected = job.Id == configuration.SelectedGearJobId;
+                if (ImGui.Selectable($"{job.Name} ({job.Abbreviation})", isSelected))
+                {
+                    configuration.SelectedGearJobId = job.Id;
+                    saveConfiguration();
+                }
+                if (isSelected)
+                    ImGui.SetItemDefaultFocus();
+            }
+            ImGui.EndCombo();
+        }
+
+        var gearLevels = new[] { 50, 60, 70, 80, 90 };
+        ImGui.SetNextItemWidth(180);
+        if (ImGui.BeginCombo("Poetics gear level", $"Level {configuration.SelectedGearLevel}"))
+        {
+            foreach (var level in gearLevels)
+            {
+                var isSelected = configuration.SelectedGearLevel == level;
+                if (ImGui.Selectable($"Level {level}", isSelected))
+                {
+                    configuration.SelectedGearLevel = level;
+                    saveConfiguration();
+                }
+                if (isSelected)
+                    ImGui.SetItemDefaultFocus();
+            }
+            ImGui.EndCombo();
+        }
+
+        var slotOptions = new[]
+        {
+            ("All", "All equipment slots"),
+            ("MainHand", "Main Hand"),
+            ("OffHand", "Off Hand / Shield"),
+            ("Head", "Head"),
+            ("Body", "Body"),
+            ("Gloves", "Hands"),
+            ("Legs", "Legs"),
+            ("Feet", "Feet"),
+            ("Ears", "Earrings"),
+            ("Neck", "Necklace"),
+            ("Wrists", "Bracelets"),
+            ("FingerL", "Ring")
+        };
+        var selectedSlotLabel = slotOptions.FirstOrDefault(x => x.Item1 == configuration.SelectedGearSlot).Item2;
+        if (string.IsNullOrWhiteSpace(selectedSlotLabel))
+            selectedSlotLabel = "All equipment slots";
+        ImGui.SetNextItemWidth(220);
+        if (ImGui.BeginCombo("Equipment slot", selectedSlotLabel))
+        {
+            foreach (var slot in slotOptions)
+            {
+                var isSelected = configuration.SelectedGearSlot == slot.Item1;
+                if (ImGui.Selectable(slot.Item2, isSelected))
+                {
+                    configuration.SelectedGearSlot = slot.Item1;
+                    saveConfiguration();
+                }
+                if (isSelected)
+                    ImGui.SetItemDefaultFocus();
+            }
+            ImGui.EndCombo();
+        }
+
+        var gearQuery = configuration.GearSearchQuery;
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.InputText("Filter item names (current client language)", ref gearQuery, 128))
+        {
+            configuration.GearSearchQuery = gearQuery;
+            saveConfiguration();
+        }
+
+        ImGui.TextDisabled($"Item names are read from the game's {exchangeProfiles.LanguageCode} data tables. Item IDs remain internal.");
+        if (selectedJob == null)
+        {
+            ImGui.TextColored(WarningColor, "The current client job sheet did not return a combat job list.");
+        }
+        else
+        {
+            var candidates = exchangeProfiles.SearchItems(
+                configuration.GearSearchQuery,
+                configuration.SelectedGearLevel,
+                selectedJob.Abbreviation,
+                configuration.SelectedGearSlot == "All" ? string.Empty : configuration.SelectedGearSlot,
+                32);
+
+            if (ImGui.BeginChild("##GearPlanCandidates", new Vector2(0, 250), true))
+            {
+                if (candidates.Count == 0)
+                {
+                    ImGui.TextDisabled("No items match this job, level, slot and search text. Try another slot or a shorter name.");
+                }
+
+                foreach (var item in candidates)
+                {
+                    var existing = exchangeProfiles.FindProfileItem(item.ItemId);
+                    var checkedState = existing?.Enabled == true;
+                    ImGui.PushID((int)item.ItemId);
+                    if (ImGui.Checkbox("##AddGearItem", ref checkedState))
+                    {
+                        if (checkedState)
+                        {
+                            if (!exchangeProfiles.AddOrSelectItem(item.ItemId, out var message))
+                                ImGui.SetTooltip(message);
+                        }
+                        else
+                        {
+                            exchangeProfiles.RemoveProfileItem(item.ItemId);
+                        }
+                    }
+                    ImGui.SameLine();
+                    ImGui.Text(item.Name);
+                    ImGui.SameLine();
+                    ImGui.TextDisabled($"Lv.{item.EquipLevel} · {string.Join("/", item.Slots)}");
+                    if (!string.IsNullOrWhiteSpace(item.ItemSeries))
+                    {
+                        ImGui.SameLine();
+                        ImGui.TextDisabled($"[{item.ItemSeries}]");
+                    }
+                    ImGui.PopID();
+                }
+                ImGui.EndChild();
+            }
+        }
+
+        var selectedProfile = exchangeProfiles.SelectedProfile;
+        ImGui.TextDisabled(selectedProfile == null
+            ? "Record a vendor in the Exchange tab before building a saved gear plan."
+            : $"Selected profile: {selectedProfile.Name} · {selectedProfile.Items.Count(x => x.Enabled && x.ItemId > 0)} planned items");
+        ImGui.TextWrapped("Equipment targets are always one per item. The planner reads the current game's localized item names and uses the hidden item ID only for inventory/shop matching.");
+
+        ImGui.Spacing();
         DrawSection("Purchase strategy", "The selected strategy is saved independently from the currency threshold.");
         if (ImGui.RadioButton("Leveling upgrade — buy only gear that improves the current job", configuration.GearStrategy == GearPurchaseStrategy.LevelingUpgrade))
         {
             configuration.GearStrategy = GearPurchaseStrategy.LevelingUpgrade;
             saveConfiguration();
         }
-        if (ImGui.RadioButton("Collection — follow the per-job, per-tier slot selection table", configuration.GearStrategy == GearPurchaseStrategy.Collection))
+        if (ImGui.RadioButton("Collection — follow the manually checked item list", configuration.GearStrategy == GearPurchaseStrategy.Collection))
         {
             configuration.GearStrategy = GearPurchaseStrategy.Collection;
             saveConfiguration();
         }
-        ImGui.Spacing();
-        ImGui.TextDisabled("Automatic tomestone gear purchases are not implemented yet. Use the Exchange tab to record NPC vendors and calculate missing item quantities; Stylist can refresh gearsets from items already available in your inventory.");
 
         ImGui.Spacing();
         DrawSection("Stylist integration", "Optional gear manager integration with NightmareXIV Stylist.");
@@ -308,10 +449,18 @@ internal sealed class MainWindow : Window
         ImGui.TextDisabled("Stylist controls its own item selection and re-equipping preferences. This integration only requests /stylist all and waits for its IsBusy IPC.");
     }
 
-    private void DrawExchangeTab()
+        private void DrawExchangeTab()
     {
         ImGui.Spacing();
-        DrawSection("Exchange profiles", "Record a vendor NPC, save an approach point, and define item targets.");
+        DrawSection("Exchange profiles", "Record the NPC once. Walk to the vendor yourself, open its Item Exchange window, then let Poetics Factory match your saved item list to the live offers.");
+
+        var developerMode = exchangeProfiles.IsDeveloperModeEnabled;
+        if (ImGui.Checkbox("Developer Mode — enable direct exchange tests", ref developerMode))
+            exchangeProfiles.SetDeveloperModeEnabled(developerMode);
+        if (developerMode)
+        {
+            ImGui.TextColored(WarningColor, "Developer Mode is enabled. Test buttons open the game's native purchase confirmation; you must review and confirm it in-game.");
+        }
 
         if (ImGui.Button("Record current target NPC", new Vector2(220, 30)))
         {
@@ -327,11 +476,12 @@ internal sealed class MainWindow : Window
         {
             ImGui.Spacing();
             ImGui.TextDisabled("No exchange profiles yet. Target a vendor NPC and press Record current target NPC.");
+            DrawExchangeDeveloperPanel(developerMode);
             return;
         }
 
         ImGui.Spacing();
-        DrawSection("Saved vendors", "Profiles are saved in this character's Poetics Factory configuration.");
+        DrawSection("Saved vendors", "Profiles are stored in this character's Poetics Factory configuration.");
         if (ImGui.BeginListBox("##ExchangeProfiles", new Vector2(-1, Math.Min(130, 28f * profiles.Count + 8))))
         {
             foreach (var profile in profiles)
@@ -346,10 +496,13 @@ internal sealed class MainWindow : Window
 
         var selectedProfile = exchangeProfiles.SelectedProfile;
         if (selectedProfile == null)
+        {
+            DrawExchangeDeveloperPanel(developerMode);
             return;
+        }
 
         ImGui.Spacing();
-        DrawSection("Vendor profile", "The NPC Base ID and territory identify the vendor. The approach point is a safe waypoint recorded near it.");
+        DrawSection("Vendor profile", "No VNAV stop-range setting is used here. Walk into interaction range yourself and open the vendor's Item Exchange window.");
 
         var profileName = selectedProfile.Name;
         ImGui.SetNextItemWidth(-1);
@@ -360,31 +513,7 @@ internal sealed class MainWindow : Window
         }
 
         ImGui.TextDisabled($"Vendor: {selectedProfile.NpcName}  ·  Base ID: {selectedProfile.NpcBaseId}");
-        ImGui.TextDisabled($"Territory: {selectedProfile.TerritoryId}  ·  NPC position: {selectedProfile.NpcX:F1}, {selectedProfile.NpcY:F1}, {selectedProfile.NpcZ:F1}");
-        ImGui.TextDisabled($"Approach point: {selectedProfile.ApproachX:F1}, {selectedProfile.ApproachY:F1}, {selectedProfile.ApproachZ:F1}");
-
-        var approachRange = selectedProfile.ApproachRange;
-        ImGui.SetNextItemWidth(160);
-        if (ImGui.InputFloat("VNAV stop range", ref approachRange, 0.25f, 0.5f, "%.1f"))
-        {
-            selectedProfile.ApproachRange = Math.Clamp(approachRange, 1f, 8f);
-            exchangeProfiles.SaveChanges();
-        }
-
-        if (ImGui.Button("Capture current position as approach point", new Vector2(280, 28)))
-        {
-            if (!exchangeProfiles.CaptureApproachPoint(out var result))
-                ImGui.SetTooltip(result);
-        }
-        ImGui.SameLine();
-        ImGui.BeginDisabled(automation.IsRunning || !dependencies.VnavReady);
-        if (ImGui.Button("Navigate to saved point", new Vector2(190, 28)))
-        {
-            if (!exchangeProfiles.TryNavigateToApproachPoint(dependencies, out var result))
-                ImGui.SetTooltip(result);
-        }
-        ImGui.EndDisabled();
-        ImGui.TextDisabled("Navigation is manual-start only. It will not interact with the NPC or open a shop.");
+        ImGui.TextDisabled($"Territory: {selectedProfile.TerritoryId}");
 
         if (ImGui.Button("Remove selected profile"))
         {
@@ -394,69 +523,96 @@ internal sealed class MainWindow : Window
         }
 
         ImGui.Spacing();
-        DrawSection("Item targets", "Set the desired owned quantity and the currency cost per missing item. The planner never buys automatically.");
+        DrawSection("Search game items", "Type a name in the language used by your game client. Select a result to add it; the internal Item ID is kept out of the normal UI.");
 
-        if (ImGui.Button("Add item entry", new Vector2(150, 28)))
-            exchangeProfiles.AddItem();
+        var itemSearch = configuration.ExchangeItemSearchQuery;
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.InputText("Search item name", ref itemSearch, 128))
+        {
+            configuration.ExchangeItemSearchQuery = itemSearch;
+            saveConfiguration();
+        }
+
+        if (!string.IsNullOrWhiteSpace(configuration.ExchangeItemSearchQuery))
+        {
+            var suggestions = exchangeProfiles.SearchItems(configuration.ExchangeItemSearchQuery, limit: 12);
+            if (ImGui.BeginChild("##ExchangeItemSearchResults", new Vector2(0, 150), true))
+            {
+                if (suggestions.Count == 0)
+                    ImGui.TextDisabled("No matching game item names. Check the spelling or current client language.");
+
+                foreach (var item in suggestions)
+                {
+                    if (ImGui.Selectable(item.DisplayName))
+                    {
+                        if (!exchangeProfiles.AddOrSelectItem(item.ItemId, out var message))
+                            ImGui.SetTooltip(message);
+                        configuration.ExchangeItemSearchQuery = string.Empty;
+                        saveConfiguration();
+                    }
+                }
+                ImGui.EndChild();
+            }
+        }
+
+        ImGui.Spacing();
+        DrawSection("Purchase list", "Choose the quantity you want to own. Equipment is restricted to one copy. Costs update from the currently open Item Exchange page.");
 
         ImGui.TextDisabled(exchangeProfiles.InventoryStatus);
-
-        long totalPoetics = exchangeProfiles.GetTotalRequiredCurrency(selectedProfile, 28);
+        var totalPoetics = exchangeProfiles.GetTotalRequiredCurrency(selectedProfile, 28);
         ImGui.TextColored(AccentColor, $"Estimated Poetics needed: {totalPoetics:N0}");
-        ImGui.TextDisabled($"Current Poetics: {exchangeProfiles.GetOwnedCount(28):N0}");
+        ImGui.TextDisabled($"Current Poetics: {exchangeProfiles.GetOwnedCount(28):N0}  ·  Reserve: {configuration.PoeticsReserve:N0}");
 
         for (var index = 0; index < selectedProfile.Items.Count; index++)
         {
             var entry = selectedProfile.Items[index];
             ImGui.PushID(index);
             ImGui.Separator();
-            ImGui.TextColored(AccentColor, $"ITEM {index + 1}");
 
-            var itemId = (int)Math.Min(int.MaxValue, entry.ItemId);
-            ImGui.SetNextItemWidth(150);
-            if (ImGui.InputInt("Item ID", ref itemId))
+            var enabled = entry.Enabled;
+            if (ImGui.Checkbox("Buy this item", ref enabled))
+                exchangeProfiles.SetItemEnabled(entry, enabled);
+            ImGui.SameLine();
+            ImGui.Text(exchangeProfiles.GetCurrentItemName(entry));
+
+            if (developerMode)
+                ImGui.TextDisabled($"Internal Item ID: {entry.ItemId}");
+
+            var item = exchangeProfiles.FindItem(entry.ItemId);
+            if (item?.IsEquipment == true)
             {
-                entry.ItemId = (uint)Math.Clamp(itemId, 0, int.MaxValue);
-                exchangeProfiles.SaveChanges();
+                entry.TargetQuantity = 1;
+                ImGui.TextDisabled("Equipment quantity: 1 (fixed)");
             }
-
-            var itemName = entry.ItemName;
-            ImGui.SetNextItemWidth(-1);
-            if (ImGui.InputText("Item name / note", ref itemName, 96))
+            else
             {
-                entry.ItemName = itemName;
-                exchangeProfiles.SaveChanges();
-            }
-
-            var targetQuantity = entry.TargetQuantity;
-            ImGui.SetNextItemWidth(150);
-            if (ImGui.InputInt("Target owned quantity", ref targetQuantity))
-            {
-                entry.TargetQuantity = Math.Clamp(targetQuantity, 0, 999);
-                exchangeProfiles.SaveChanges();
-            }
-
-            var currencyId = (int)Math.Min(int.MaxValue, entry.CurrencyItemId);
-            ImGui.SetNextItemWidth(150);
-            if (ImGui.InputInt("Currency item ID", ref currencyId))
-            {
-                entry.CurrencyItemId = (uint)Math.Clamp(currencyId, 0, int.MaxValue);
-                exchangeProfiles.SaveChanges();
-            }
-
-            var currencyCost = entry.CurrencyCostPerItem;
-            ImGui.SetNextItemWidth(150);
-            if (ImGui.InputInt("Currency cost per item", ref currencyCost))
-            {
-                entry.CurrencyCostPerItem = Math.Clamp(currencyCost, 0, 999999);
-                exchangeProfiles.SaveChanges();
+                var targetQuantity = entry.TargetQuantity;
+                ImGui.SetNextItemWidth(150);
+                if (ImGui.InputInt("Target owned quantity", ref targetQuantity))
+                    exchangeProfiles.SetTargetQuantity(entry, targetQuantity);
             }
 
             var owned = exchangeProfiles.GetOwnedCount(entry.ItemId);
             var missing = exchangeProfiles.GetMissingCount(entry);
-            ImGui.TextDisabled($"Owned: {owned:N0}  ·  Missing: {missing:N0}  ·  Estimated cost: {exchangeProfiles.GetRequiredCurrency(entry):N0}");
+            var listing = exchangeProfiles.FindShopListing(entry.ItemId);
+            if (listing != null)
+            {
+                ImGui.TextDisabled($"Owned: {owned:N0}  ·  Missing: {missing:N0}  ·  Cost: {listing.CostPerItem:N0} Poetics each  ·  Estimated: {exchangeProfiles.GetRequiredCurrency(entry):N0}");
+            }
+            else
+            {
+                ImGui.TextDisabled($"Owned: {owned:N0}  ·  Missing: {missing:N0}  ·  Not on the currently visible exchange page");
+            }
 
-            if (ImGui.Button("Remove this item"))
+            ImGui.BeginDisabled(!developerMode || !enabled || missing <= 0 || listing == null);
+            if (ImGui.Button("Open purchase confirmation (test)", new Vector2(260, 27)))
+            {
+                if (!exchangeProfiles.TryRequestDeveloperPurchase(entry, out var result))
+                    ImGui.SetTooltip(result);
+            }
+            ImGui.EndDisabled();
+
+            if (ImGui.Button("Remove item"))
             {
                 exchangeProfiles.RemoveItem(entry);
                 ImGui.PopID();
@@ -466,12 +622,56 @@ internal sealed class MainWindow : Window
             ImGui.PopID();
         }
 
-        ImGui.Spacing();
-        ImGui.TextColored(WarningColor, "Safety boundary");
-        ImGui.TextWrapped("This build records profiles, scans inventory and calculates missing quantities and currency estimates. It does not interact with vendor windows, confirm exchanges, or spend currency.");
+        DrawExchangeDeveloperPanel(developerMode);
     }
 
-    private void DrawCommandsTab()
+    private void DrawExchangeDeveloperPanel(bool developerMode)
+    {
+        ImGui.Spacing();
+        DrawSection("Developer tools", "Scan the game's currently open Item Exchange offers. This never guesses a category or subcategory; change the page in-game, then scan again.");
+
+        ImGui.BeginDisabled(!developerMode);
+        if (ImGui.Button("Scan current Item Exchange window", new Vector2(260, 30)))
+        {
+            exchangeProfiles.RefreshExchangeShop(force: true);
+            exchangeProfiles.RefreshInventory(clientStateLoggedIn: true, force: true);
+        }
+        ImGui.EndDisabled();
+
+        ImGui.TextWrapped(exchangeProfiles.ShopStatus);
+        ImGui.TextDisabled($"Purchase confirmation open: {(exchangeProfiles.IsPurchaseConfirmationOpen ? "YES" : "NO")}");
+
+        if (exchangeProfiles.ShopListings.Count > 0)
+        {
+            ImGui.TextColored(AccentColor, $"Current page offers: {exchangeProfiles.ShopListings.Count} · Currency balance: {exchangeProfiles.ShopCurrencyBalance:N0}");
+            if (developerMode)
+            {
+                var maxRows = Math.Min(exchangeProfiles.ShopListings.Count, 24);
+                for (var i = 0; i < maxRows; i++)
+                {
+                    var listing = exchangeProfiles.ShopListings[i];
+                    ImGui.PushID($"shop-test-{listing.ItemId}");
+                    ImGui.Text($"{listing.Name}  ·  {listing.CostPerItem:N0} each  ·  owned {listing.Owned:N0}");
+                    ImGui.SameLine();
+                    if (ImGui.SmallButton("Test ×1"))
+                    {
+                        if (!exchangeProfiles.TryRequestDeveloperListingPurchase(listing, 1, out var result))
+                            ImGui.SetTooltip(result);
+                    }
+                    ImGui.PopID();
+                }
+            }
+        }
+
+        if (exchangeProfiles.IsPurchaseConfirmationOpen)
+        {
+            ImGui.TextColored(WarningColor, "The game's purchase confirmation is open. Verify the item and quantity in-game before pressing Exchange.");
+        }
+
+        ImGui.TextDisabled("After you confirm a test purchase in-game, wait for the inventory scan to update and compare the new owned count.");
+    }
+
+        private void DrawCommandsTab()
     {
         ImGui.Spacing();
         DrawSection("Custom command hooks", "Commands are user-defined; Poetics Factory does not include AutoDuty-specific integrations.");
