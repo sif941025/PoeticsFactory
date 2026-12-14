@@ -17,6 +17,7 @@ internal sealed class MainWindow : Window
     private readonly DutyAutomationController automation;
     private readonly PoeticsBalanceReader poeticsBalance;
     private readonly StylistIntegration stylist;
+    private readonly ExchangeProfileManager exchangeProfiles;
     private readonly Action saveConfiguration;
 
     public MainWindow(
@@ -25,6 +26,7 @@ internal sealed class MainWindow : Window
         DutyAutomationController automation,
         PoeticsBalanceReader poeticsBalance,
         StylistIntegration stylist,
+        ExchangeProfileManager exchangeProfiles,
         Action saveConfiguration)
         : base("Poetics Factory")
     {
@@ -33,6 +35,7 @@ internal sealed class MainWindow : Window
         this.automation = automation;
         this.poeticsBalance = poeticsBalance;
         this.stylist = stylist;
+        this.exchangeProfiles = exchangeProfiles;
         this.saveConfiguration = saveConfiguration;
         Size = new Vector2(760, 760);
         SizeCondition = ImGuiCond.FirstUseEver;
@@ -308,15 +311,164 @@ internal sealed class MainWindow : Window
     private void DrawExchangeTab()
     {
         ImGui.Spacing();
-        DrawSection("Exchange profiles", "Built-in vendor presets and player-created NPC exchange routes.");
-        ImGui.TextWrapped("Planned: record a Territory and vnavmesh approach point, select an NPC by its internal data ID, then add multiple Item IDs with target quantities and currency costs.");
-        ImGui.BulletText("Built-in tomestone vendor profiles for each expansion tier.");
-        ImGui.BulletText("Custom NPC profiles for special materials, including relic-weapon materials.");
-        ImGui.BulletText("Inventory-aware purchase quantities and duplicate prevention.");
-        ImGui.BulletText("Bounded navigation, NPC interaction and exchange-state verification.");
+        DrawSection("Exchange profiles", "Record a vendor NPC, save an approach point, and define item targets.");
+
+        if (ImGui.Button("Record current target NPC", new Vector2(220, 30)))
+        {
+            if (!exchangeProfiles.TryRecordTargetNpc(out var result))
+                ImGui.SetTooltip(result);
+        }
+        ImGui.SameLine();
+        ImGui.TextDisabled("Target an Event NPC vendor before recording.");
+        ImGui.TextWrapped(exchangeProfiles.Status);
+
+        var profiles = exchangeProfiles.Profiles;
+        if (profiles.Count == 0)
+        {
+            ImGui.Spacing();
+            ImGui.TextDisabled("No exchange profiles yet. Target a vendor NPC and press Record current target NPC.");
+            return;
+        }
+
         ImGui.Spacing();
-        ImGui.TextColored(WarningColor, "Not implemented in v0.0.6");
-        ImGui.TextWrapped("This build does not navigate to vendors, interact with NPCs, open exchange windows or purchase items.");
+        DrawSection("Saved vendors", "Profiles are saved in this character's Poetics Factory configuration.");
+        if (ImGui.BeginListBox("##ExchangeProfiles", new Vector2(-1, Math.Min(130, 28f * profiles.Count + 8))))
+        {
+            foreach (var profile in profiles)
+            {
+                var selected = exchangeProfiles.SelectedProfile?.Id == profile.Id;
+                var label = $"{profile.Name}  ·  Territory {profile.TerritoryId}  ·  NPC {profile.NpcBaseId}";
+                if (ImGui.Selectable(label, selected))
+                    exchangeProfiles.SelectProfile(profile.Id);
+            }
+            ImGui.EndListBox();
+        }
+
+        var selectedProfile = exchangeProfiles.SelectedProfile;
+        if (selectedProfile == null)
+            return;
+
+        ImGui.Spacing();
+        DrawSection("Vendor profile", "The NPC Base ID and territory identify the vendor. The approach point is a safe waypoint recorded near it.");
+
+        var profileName = selectedProfile.Name;
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.InputText("Profile name", ref profileName, 128))
+        {
+            selectedProfile.Name = profileName;
+            exchangeProfiles.SaveChanges();
+        }
+
+        ImGui.TextDisabled($"Vendor: {selectedProfile.NpcName}  ·  Base ID: {selectedProfile.NpcBaseId}");
+        ImGui.TextDisabled($"Territory: {selectedProfile.TerritoryId}  ·  NPC position: {selectedProfile.NpcX:F1}, {selectedProfile.NpcY:F1}, {selectedProfile.NpcZ:F1}");
+        ImGui.TextDisabled($"Approach point: {selectedProfile.ApproachX:F1}, {selectedProfile.ApproachY:F1}, {selectedProfile.ApproachZ:F1}");
+
+        var approachRange = selectedProfile.ApproachRange;
+        ImGui.SetNextItemWidth(160);
+        if (ImGui.InputFloat("VNAV stop range", ref approachRange, 0.25f, 0.5f, "%.1f"))
+        {
+            selectedProfile.ApproachRange = Math.Clamp(approachRange, 1f, 8f);
+            exchangeProfiles.SaveChanges();
+        }
+
+        if (ImGui.Button("Capture current position as approach point", new Vector2(280, 28)))
+        {
+            if (!exchangeProfiles.CaptureApproachPoint(out var result))
+                ImGui.SetTooltip(result);
+        }
+        ImGui.SameLine();
+        ImGui.BeginDisabled(automation.IsRunning || !dependencies.VnavReady);
+        if (ImGui.Button("Navigate to saved point", new Vector2(190, 28)))
+        {
+            if (!exchangeProfiles.TryNavigateToApproachPoint(dependencies, out var result))
+                ImGui.SetTooltip(result);
+        }
+        ImGui.EndDisabled();
+        ImGui.TextDisabled("Navigation is manual-start only. It will not interact with the NPC or open a shop.");
+
+        if (ImGui.Button("Remove selected profile"))
+        {
+            if (!exchangeProfiles.RemoveSelectedProfile(out var result))
+                ImGui.SetTooltip(result);
+            return;
+        }
+
+        ImGui.Spacing();
+        DrawSection("Item targets", "Set the desired owned quantity and the currency cost per missing item. The planner never buys automatically.");
+
+        if (ImGui.Button("Add item entry", new Vector2(150, 28)))
+            exchangeProfiles.AddItem();
+
+        ImGui.TextDisabled(exchangeProfiles.InventoryStatus);
+
+        long totalPoetics = exchangeProfiles.GetTotalRequiredCurrency(selectedProfile, 28);
+        ImGui.TextColored(AccentColor, $"Estimated Poetics needed: {totalPoetics:N0}");
+        ImGui.TextDisabled($"Current Poetics: {exchangeProfiles.GetOwnedCount(28):N0}");
+
+        for (var index = 0; index < selectedProfile.Items.Count; index++)
+        {
+            var entry = selectedProfile.Items[index];
+            ImGui.PushID(index);
+            ImGui.Separator();
+            ImGui.TextColored(AccentColor, $"ITEM {index + 1}");
+
+            var itemId = (int)Math.Min(int.MaxValue, entry.ItemId);
+            ImGui.SetNextItemWidth(150);
+            if (ImGui.InputInt("Item ID", ref itemId))
+            {
+                entry.ItemId = (uint)Math.Clamp(itemId, 0, int.MaxValue);
+                exchangeProfiles.SaveChanges();
+            }
+
+            var itemName = entry.ItemName;
+            ImGui.SetNextItemWidth(-1);
+            if (ImGui.InputText("Item name / note", ref itemName, 96))
+            {
+                entry.ItemName = itemName;
+                exchangeProfiles.SaveChanges();
+            }
+
+            var targetQuantity = entry.TargetQuantity;
+            ImGui.SetNextItemWidth(150);
+            if (ImGui.InputInt("Target owned quantity", ref targetQuantity))
+            {
+                entry.TargetQuantity = Math.Clamp(targetQuantity, 0, 999);
+                exchangeProfiles.SaveChanges();
+            }
+
+            var currencyId = (int)Math.Min(int.MaxValue, entry.CurrencyItemId);
+            ImGui.SetNextItemWidth(150);
+            if (ImGui.InputInt("Currency item ID", ref currencyId))
+            {
+                entry.CurrencyItemId = (uint)Math.Clamp(currencyId, 0, int.MaxValue);
+                exchangeProfiles.SaveChanges();
+            }
+
+            var currencyCost = entry.CurrencyCostPerItem;
+            ImGui.SetNextItemWidth(150);
+            if (ImGui.InputInt("Currency cost per item", ref currencyCost))
+            {
+                entry.CurrencyCostPerItem = Math.Clamp(currencyCost, 0, 999999);
+                exchangeProfiles.SaveChanges();
+            }
+
+            var owned = exchangeProfiles.GetOwnedCount(entry.ItemId);
+            var missing = exchangeProfiles.GetMissingCount(entry);
+            ImGui.TextDisabled($"Owned: {owned:N0}  ·  Missing: {missing:N0}  ·  Estimated cost: {exchangeProfiles.GetRequiredCurrency(entry):N0}");
+
+            if (ImGui.Button("Remove this item"))
+            {
+                exchangeProfiles.RemoveItem(entry);
+                ImGui.PopID();
+                break;
+            }
+
+            ImGui.PopID();
+        }
+
+        ImGui.Spacing();
+        ImGui.TextColored(WarningColor, "Safety boundary");
+        ImGui.TextWrapped("This build records profiles, scans inventory and calculates missing quantities and currency estimates. It does not interact with vendor windows, confirm exchanges, or spend currency.");
     }
 
     private void DrawCommandsTab()
