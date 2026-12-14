@@ -1,105 +1,152 @@
+<p align="center"><img src="https://raw.githubusercontent.com/sif941025/GuildhestLooper/main/docs/assets/sif-shifts-logo.webp" width="120" alt="SIF Shifts logo"></p>
+
+<p align="center"><strong>SIF SHIFTS · FFXIV DALAMUD PLUGINS</strong></p>
+
 # Poetics Factory
 
-**Current testing build:** `v0.0.9` — temporary TextAdvance integration via its external-control IPC.
+A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Source code:** [Browse the Poetics Factory project on GitHub](https://github.com/sif941025/PoeticsFactory).
+**Current testing build:** `v0.0.12` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
+**Plugin collection:** [SIF Shifts website](https://sif941025.github.io/GuildhestLooper/) · [Guildhest Looper source](https://github.com/sif941025/GuildhestLooper) · [Poetics Factory product page](https://sif941025.github.io/GuildhestLooper/poetics-factory/)
 
+> Third-party community plugin; not affiliated with Square Enix. Automated gameplay may be subject to the game's rules and plugin policies. Use at your own discretion.
 
-**Product site:** [https://sif941025.github.io/PoeticsFactory/](https://sif941025.github.io/PoeticsFactory/)
+## Plugin overview
 
-## v0.0.9 — scoped TextAdvance integration
+| Plugin | Purpose | Current channel |
+|---|---|---|
+| [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.12` |
 
-- Replaces the unconditional `/at y` command with TextAdvance external-control IPC.
-- Temporarily enables cutscene skip confirmation and dialogue skipping only while the farming loop is running.
-- Releases external control on stop, failed start, logout, and plugin unload.
-- Leaves all other TextAdvance features under the user's own settings.
+## Features
 
-## v0.0.8 — Poetics balance reader fix
+- Runs The Porta Decumana through Party Duty Finder or NPC Duty Support.
+- Displays the live Allagan Tomestone of Poetics balance.
+- Provides farming thresholds, reserve settings and gear-strategy options.
+- Uses cutscene-aware VNAV approach and hands movement back to BossMod.
+- Supports role-based commendation in Party mode.
+- Supports optional NightmareXIV Stylist gearset refresh.
+- Provides `/pf`, `/pf status`, `/pf start npc`, `/pf start party` and `/pf stop`.
 
-- Reads Poetics item ID 28 through InventoryManager.GetInventoryItemCount.
+## Requirements
 
-## v0.0.7 — Duty Support cutscene fallback
+- Final Fantasy XIV with Dalamud enabled.
+- Dalamud API 15 compatible environment.
+- Original BossMod/VBM.
+- vnavmesh.
+- TextAdvance with its external-control IPC available.
+- NightmareXIV Stylist is optional.
 
-- Fixes a permanent VNAV wait when Duty Support has no normal player-party roster in GroupManager.
-- Uses the local player's complete cutscene-related ConditionFlags in NPC Duty Support.
-- Uses GroupManager.GetGroup(false) for player-party data and accounts for the local player slot if it is not yet populated.
-- Keeps the full party-member flag gate for Party Duty Finder runs.
+Plugins must be enabled and loaded; merely installed is not sufficient.
 
+## Install in Dalamud (shared custom repository)
 
-## v0.0.6 — phase-aware VNAV approach and party messages
+Repository URL:
 
-- Waits for party-member cutscene flags to clear before every Boss approach phase.
-- Uses VNAV to approach the current Boss to a hitbox-safe distance, with BossMod movement and actions suppressed during the approach.
-- Restores BossMod movement and actions only after VNAV has stopped inside approach range.
-- Repeats the cutscene gate and VNAV approach when the Boss target changes or another party cutscene is detected.
-- Adds Guildhest Looper's English/Japanese party greeting and completion-message presets.
+`https://raw.githubusercontent.com/sif941025/GuildhestLooper/main/pluginmaster.json`
 
+1. In FFXIV, open Dalamud settings with `/xlsettings`.
+2. Open the **Experimental** tab.
+3. Paste the repository URL into **Custom Plugin Repositories** and save.
+4. Open `/xlplugins`, search for **Poetics Factory**, and enable testing builds if prompted.
 
-## v0.0.5 — package metadata consistency fix
-
-- The bundled plugin manifest AssemblyVersion now matches the DLL AssemblyVersion.
-- The build workflow rejects mismatched project, DLL, bundled manifest, or pluginmaster versions.
-- Fixed settings migration so configuration remains at schema version 3.
-
-
-A Dalamud plugin for Poetics farming, gear progression, NPC exchange routes, and configurable workflow hand-offs.
-
-## v0.0.4 — NPC Duty Support and Stylist integration
-
-- Adds a separate Duty Support registration flow for The Porta Decumana.
-- Opens the game's Duty Support menu, selects the requested duty, registers, and handles the Commence confirmation.
-- Reuses completion detection, configurable delayed exit, and re-registration timing.
-- Adds optional NightmareXIV Stylist integration through /stylist all and Stylist.IsBusy IPC.
-- Allows a Stylist gearset refresh to be requested manually or automatically before starting a farming loop.
-- Stylist is optional. The integration respects Stylist's own item selection and re-equipping preferences.
-- Keeps Party Duty Finder and NPC Duty Support as separate operating modes.
-
-## v0.0.3 — role-based commendation
-
-- Includes the live Poetics balance and The Porta Decumana Party Duty Finder loop from v0.0.2.
-- Adds optional automatic commendation selection based on party roles.
-- No preferred-player list, player-name targeting, or commendation statistics are included.
-- Waits for the game's commendation candidate list and confirms the selected candidate is consumed.
-
-## Install
-
-Use the existing custom plugin repository:
-
-https://raw.githubusercontent.com/sif941025/GuildhestLooper/main/pluginmaster.json
-
-In Dalamud, open /xlsettings → Experimental → Custom Plugin Repositories, then open /xlplugins and enable testing builds.
+Both SIF Shifts plugins use the same custom repository URL.
 
 ## Commands
 
-- /pf — open the UI.
-- /pf status — print current Poetics and automation/dependency status.
-- /pf start npc — start The Porta Decumana Duty Support loop.
-- /pf start party — start The Porta Decumana Duty Finder loop.
-- /pf stop — stop the active loop.
+| Command | Action |
+|---|---|
+| `/pf` | Open the plugin window |
+| `/pf status` | Show Poetics and dependency status |
+| `/pf start npc` | Start the NPC Duty Support loop |
+| `/pf start party` | Start the Party Duty Finder loop |
+| `/pf stop` | Stop the active loop |
 
-## Runtime plugins
+## Runtime integrations
 
-- BossMod/VBM — combat autorotation and AI.
-- vnavmesh — navigation service required by the project.
-- TextAdvance — required for its public external-control IPC. Poetics Factory temporarily requests dialogue and cutscene functions only during an active farming loop, then releases control. Other features remain user-configured.
-- Stylist — optional. Required only when the Stylist integration option is enabled or when using the manual gearset update button.
+- **BossMod/VBM** — combat autorotation and AI.
+- **vnavmesh** — navigation service.
+- **TextAdvance** — external-control IPC temporarily enables dialogue skipping and cutscene skip confirmation while the farming loop is active, then releases control. Other settings remain user-configured.
+- **NightmareXIV Stylist** — optional gearset refresh. It only refreshes using items already available to the character.
+- **AutoDuty** — not a dependency.
 
-AutoDuty is not a dependency.
+## Limitations and testing status
 
-## Safety and limitations
-
-This is an unofficial third-party plugin. Automated gameplay may violate the game's rules or policies and may result in account penalties. Use is at the user's own risk.
-
-The NPC mode uses the game's Duty Support registration UI for The Porta Decumana and requires the duty to be unlocked and available for the current character. You must not be in a player party when starting NPC mode. The Party mode continues to use Duty Finder. Both modes share the existing duty completion, delayed exit, and repeat-loop safeguards.
-
-This build does not yet buy Poetics gear, navigate to exchange vendors, or record custom NPC exchange profiles. Stylist only refreshes existing gearsets using items already available to the character; it does not purchase missing gear.
-
-The code is intended as a testing prerelease. CI build/package success is not the same as live-client validation; the Duty Support fallback, party cutscene flags, phase transition detection, VNAV-to-BossMod hand-off, NPC registration and Stylist hand-off still need in-game testing.
+- Does not yet purchase Poetics gear or navigate to exchange vendors.
+- Does not yet record custom NPC exchange profiles.
+- Stylist does not purchase missing items.
+- CI build/package success is not the same as live-client validation. Duty registration, cutscene detection, VNAV-to-BossMod hand-off, TextAdvance control ownership and Stylist hand-off still require in-game testing.
 
 ## Build from source
 
-Requirements: Windows, .NET 10 SDK, and Dalamud SDK 15 development libraries.
+Requirements: Windows, .NET 10 SDK and Dalamud SDK 15 development libraries.
 
-    dotnet restore PoeticsFactory.csproj
-    dotnet build PoeticsFactory.csproj -c Release
+```powershell
+dotnet restore PoeticsFactory.csproj
+dotnet build PoeticsFactory.csproj -c Release
+```
+
+The GitHub Actions workflow builds the plugin, verifies the DLL/manifest version match and publishes a testing release.
+
+## Version history
+
+See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941025/PoeticsFactory/releases).
+
+## License
+
+[MIT License](LICENSE)
+
+---
+
+## 繁體中文
+
+Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
+
+**目前測試版本：** `v0.0.12` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+
+### 功能
+
+- 透過 Party Duty Finder 或 NPC Duty Support 執行終末神殿。
+- 顯示即時詩學點數。
+- 提供農場門檻、保留數量與裝備策略設定。
+- 支援過場判斷、VNAV 接近 Boss，再交由 BossMod 接手移動。
+- Party 模式支援職能推薦。
+- 可選擇整合 NightmareXIV Stylist 更新裝備套裝。
+- 提供 `/pf`、`/pf status`、`/pf start npc`、`/pf start party`、`/pf stop` 指令。
+
+### 相依插件
+
+- **BossMod/VBM**：戰鬥循環與 AI。
+- **vnavmesh**：尋路服務。
+- **TextAdvance**：透過 External Control IPC，在農場流程執行期間暫時啟用對話跳過與過場確認，停止後釋放控制權；其他設定仍由使用者自行管理。
+- **NightmareXIV Stylist**：選用的裝備套裝更新功能。
+- **AutoDuty**：不是必要相依插件。
+
+### 目前限制
+
+- 尚未實作自動購買詩學裝備或前往兌換商人。
+- 尚未實作自訂 NPC 兌換設定檔。
+- Stylist 不會購買角色尚未持有的物品。
+- CI 編譯與封裝成功不代表遊戲內測試完成；副本登記、過場偵測、VNAV／BossMod 交接、TextAdvance 控制權及 Stylist 整合仍需實測。
+
+### 安裝
+
+兩個 SIF Shifts 插件共用同一個 Dalamud 自訂插件來源：
+
+`https://raw.githubusercontent.com/sif941025/GuildhestLooper/main/pluginmaster.json`
+
+在遊戲內輸入 `/xlsettings`，進入 Experimental，將網址加入 Custom Plugin Repositories 並儲存；接著輸入 `/xlplugins` 搜尋 Poetics Factory。若需要測試版本，請啟用 Testing Builds。
+
+### 編譯
+
+在 Windows 安裝 .NET 10 SDK 與 Dalamud SDK 15，於專案目錄執行：
+
+```powershell
+dotnet restore PoeticsFactory.csproj
+dotnet build PoeticsFactory.csproj -c Release
+```
+
+### 授權
+
+本專案採用 [MIT License](LICENSE)。
