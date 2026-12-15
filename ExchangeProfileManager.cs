@@ -1,4 +1,5 @@
-using System.Numerics;\nusing Dalamud.Game.ClientState.Objects.Enums;
+using System.Numerics;
+using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
@@ -110,6 +111,9 @@ internal sealed class ExchangeProfileManager
         {
             existing.NpcName = target.Name.TextValue;
             existing.Name = target.Name.TextValue;
+            existing.NpcPositionX = target.Position.X;
+            existing.NpcPositionY = target.Position.Y;
+            existing.NpcPositionZ = target.Position.Z;
             configuration.SelectedExchangeProfileId = existing.Id;
             Status = $"Selected existing vendor profile: {existing.Name}.";
             saveConfiguration();
@@ -127,7 +131,10 @@ internal sealed class ExchangeProfileManager
             Name = npcName,
             TerritoryId = clientState.TerritoryType,
             NpcBaseId = target.BaseId,
-            NpcName = npcName
+            NpcName = npcName,
+            NpcPositionX = target.Position.X,
+            NpcPositionY = target.Position.Y,
+            NpcPositionZ = target.Position.Z
         };
 
         configuration.ExchangeProfiles.Add(profile);
