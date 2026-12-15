@@ -7,7 +7,16 @@ namespace PoeticsFactory;
 internal sealed class InclusionShopReader
 {
     private const string ShopAddonName = "InclusionShop";
+    private const string CurrencyShopAddonName = "ShopExchangeCurrency";
     private const string ConfirmAddonName = "ShopExchangeItemDialog";
+
+    // ShopExchangeCurrency is the separate "Currency Exchange" UI used by
+    // Auriana and the other Poetics vendors. Its live rows are not InclusionShop rows.
+    private const int CurrencyEntryCountValueIndex = 4;
+    private const int CurrencyBalanceValueIndex = 86;
+    private const int CurrencyItemIdStartIndex = 1066;
+    private const int CurrencyCostStartIndex = 456;
+    private const int CurrencyRowIndexStartIndex = 1310;
     private const int EntryCountValueIndex = 298;
     private const int FirstEntryValueIndex = 300;
     private const int EntryStride = 18;
@@ -25,7 +34,11 @@ internal sealed class InclusionShopReader
     private readonly IPluginLog log;
     private readonly GameDataCatalog catalog;
     private DateTime nextScanUtc = DateTime.MinValue;
+    private ExchangeShopKind shopKind;
 
+    private enum ExchangeShopKind { None, InclusionShop, CurrencyExchange }
+
+    public bool IsCurrencyExchangeShop => shopKind == ExchangeShopKind.CurrencyExchange;
     public string Status { get; private set; } = "Open an NPC Item Exchange window to scan its offers.";
     public uint CurrencyBalance { get; private set; }
     public bool IsShopOpen { get; private set; }
@@ -47,59 +60,109 @@ internal sealed class InclusionShopReader
         nextScanUtc = DateTime.UtcNow.AddMilliseconds(400);
         unsafe
         {
-            var addon = gameGui.GetAddonByName<AtkUnitBase>(ShopAddonName, 1);
-            if (addon == null || !addon->IsVisible || !addon->IsReady ||
-                addon->UldManager.LoadedState != AtkLoadState.Loaded || !addon->IsFullyLoaded())
+            var currencyAddon = gameGui.GetAddonByName<AtkUnitBase>(CurrencyShopAddonName, 1);
+            if (currencyAddon != null && currencyAddon->IsVisible &&
+                currencyAddon->IsReady &&
+                currencyAddon->UldManager.LoadedState == AtkLoadState.Loaded &&
+                currencyAddon->IsFullyLoaded())
             {
-                IsShopOpen = false;
-                Listings = [];
-                CurrencyBalance = 0;
-                Status = "Item Exchange window is not open. Manually interact with the vendor first.";
-            }
-            else if (addon->AtkValues == null || addon->AtkValuesCount <= EntryCountValueIndex)
-            {
-                IsShopOpen = false;
-                Listings = [];
-                Status = "Item Exchange window is open, but its data array is not ready.";
+                var count = currencyAddon->AtkValues == null || currencyAddon->AtkValuesCount <= CurrencyEntryCountValueIndex
+                    ? -1
+                    : (int)currencyAddon->AtkValues[CurrencyEntryCountValueIndex].UInt;
+                var lastRequiredIndex = count <= 0 ? CurrencyRowIndexStartIndex :
+                    CurrencyRowIndexStartIndex + Math.Min(count, MaxVisibleEntries) - 1;
+                if (count < 0 || currencyAddon->AtkValuesCount <= lastRequiredIndex)
+                {
+                    IsShopOpen = false;
+                    Listings = [];
+                    CurrencyBalance = 0;
+                    shopKind = ExchangeShopKind.None;
+                    Status = "Currency Exchange window is visible, but its offer data is not ready.";
+                }
+                else
+                {
+                    IsShopOpen = true;
+                    shopKind = ExchangeShopKind.CurrencyExchange;
+                    CurrencyBalance = currencyAddon->AtkValues[CurrencyBalanceValueIndex].UInt;
+                    var entryCount = Math.Min(count, MaxVisibleEntries);
+                    var results = new List<ExchangeShopListing>(entryCount);
+                    for (var i = 0; i < entryCount; i++)
+                    {
+                        var itemId = currencyAddon->AtkValues[CurrencyItemIdStartIndex + i].UInt;
+                        if (itemId == 0)
+                            continue;
+
+                        var item = catalog.FindItem(itemId);
+                        var name = item?.Name ?? $"Unknown item {itemId}";
+                        var cost = currencyAddon->AtkValues[CurrencyCostStartIndex + i].UInt;
+                        var rowIndex = currencyAddon->AtkValues[CurrencyRowIndexStartIndex + i].UInt;
+                        results.Add(new ExchangeShopListing(
+                            (int)rowIndex, itemId, name, 0, cost, 99, true));
+                    }
+
+                    Listings = results;
+                    Status = $"Currency Exchange detected — {results.Count} offers on the currently selected category.";
+                }
             }
             else
             {
-                IsShopOpen = true;
-                CurrencyBalance = addon->AtkValues[CurrencyBalanceValueIndex].UInt;
-                var entryCount = Math.Min((int)addon->AtkValues[EntryCountValueIndex].UInt, MaxVisibleEntries);
-                var results = new List<ExchangeShopListing>(entryCount);
-
-                for (var i = 0; i < entryCount; i++)
+                var addon = gameGui.GetAddonByName<AtkUnitBase>(ShopAddonName, 1);
+                if (addon == null || !addon->IsVisible || !addon->IsReady ||
+                    addon->UldManager.LoadedState != AtkLoadState.Loaded || !addon->IsFullyLoaded())
                 {
-                    var baseIndex = FirstEntryValueIndex + (i * EntryStride);
-                    var requiredIndex = baseIndex + IndexOffset;
-                    if (addon->AtkValuesCount <= requiredIndex)
-                        break;
-
-                    var itemId = addon->AtkValues[baseIndex + ItemIdOffset].UInt;
-                    if (itemId == 0)
-                        continue;
-
-                    var item = catalog.FindItem(itemId);
-                    var name = item?.Name ?? $"Unknown item {itemId}";
-                    var owned = addon->AtkValues[baseIndex + OwnedOffset].UInt;
-                    var cost = addon->AtkValues[baseIndex + CostOffset].UInt;
-                    var maxAmount = addon->AtkValues[baseIndex + MaxAmountOffset].UInt;
-                    var flags = addon->AtkValues[baseIndex + FlagsOffset].UInt;
-                    var rowIndex = addon->AtkValues[requiredIndex].UInt;
-
-                    results.Add(new ExchangeShopListing(
-                        (int)rowIndex,
-                        itemId,
-                        name,
-                        (int)Math.Min(int.MaxValue, owned),
-                        cost,
-                        (int)Math.Min(int.MaxValue, maxAmount),
-                        (flags & CanSelectAmountFlag) != 0));
+                    IsShopOpen = false;
+                    Listings = [];
+                    CurrencyBalance = 0;
+                    shopKind = ExchangeShopKind.None;
+                    Status = "No supported exchange window is open. Open the vendor's Currency Exchange or Item Exchange page.";
                 }
+                else if (addon->AtkValues == null || addon->AtkValuesCount <= EntryCountValueIndex)
+                {
+                    IsShopOpen = false;
+                    Listings = [];
+                    shopKind = ExchangeShopKind.None;
+                    Status = "Item Exchange window is open, but its data array is not ready.";
+                }
+                else
+                {
+                    IsShopOpen = true;
+                    shopKind = ExchangeShopKind.InclusionShop;
+                    CurrencyBalance = addon->AtkValues[CurrencyBalanceValueIndex].UInt;
+                    var entryCount = Math.Min((int)addon->AtkValues[EntryCountValueIndex].UInt, MaxVisibleEntries);
+                    var results = new List<ExchangeShopListing>(entryCount);
 
-                Listings = results;
-                Status = $"Item Exchange detected — {results.Count} offers on the currently selected category.";
+                    for (var i = 0; i < entryCount; i++)
+                    {
+                        var baseIndex = FirstEntryValueIndex + (i * EntryStride);
+                        var requiredIndex = baseIndex + IndexOffset;
+                        if (addon->AtkValuesCount <= requiredIndex)
+                            break;
+
+                        var itemId = addon->AtkValues[baseIndex + ItemIdOffset].UInt;
+                        if (itemId == 0)
+                            continue;
+
+                        var item = catalog.FindItem(itemId);
+                        var name = item?.Name ?? $"Unknown item {itemId}";
+                        var owned = addon->AtkValues[baseIndex + OwnedOffset].UInt;
+                        var cost = addon->AtkValues[baseIndex + CostOffset].UInt;
+                        var maxAmount = addon->AtkValues[baseIndex + MaxAmountOffset].UInt;
+                        var flags = addon->AtkValues[baseIndex + FlagsOffset].UInt;
+                        var rowIndex = addon->AtkValues[requiredIndex].UInt;
+
+                        results.Add(new ExchangeShopListing(
+                            (int)rowIndex,
+                            itemId,
+                            name,
+                            (int)Math.Min(int.MaxValue, owned),
+                            cost,
+                            (int)Math.Min(int.MaxValue, maxAmount),
+                            (flags & CanSelectAmountFlag) != 0));
+                    }
+
+                    Listings = results;
+                    Status = $"Item Exchange detected — {results.Count} offers on the currently selected category.";
+                }
             }
 
             var confirm = gameGui.GetAddonByName<AtkUnitBase>(ConfirmAddonName, 1);
@@ -118,6 +181,12 @@ internal sealed class InclusionShopReader
     {
         selectionChanged = false;
         message = string.Empty;
+
+        if (IsCurrencyExchangeShop)
+        {
+            message = "This vendor uses the Currency Exchange window. Select the Weapons, Armor or Accessories category in-game, then scan the visible offers.";
+            return false;
+        }
 
         var agent = AgentInclusionShop.Instance();
         if (agent == null || agent->Data == null)
@@ -271,19 +340,39 @@ internal sealed class InclusionShopReader
         {
             unsafe
             {
-                var addon = gameGui.GetAddonByName<AtkUnitBase>(ShopAddonName, 1);
-                if (addon == null || !addon->IsVisible || !addon->IsReady)
+                if (shopKind == ExchangeShopKind.CurrencyExchange)
                 {
-                    message = "The Item Exchange window closed before the request could be sent.";
-                    return false;
-                }
+                    var addon = gameGui.GetAddonByName<AtkUnitBase>(CurrencyShopAddonName, 1);
+                    if (addon == null || !addon->IsVisible || !addon->IsReady ||
+                        addon->UldManager.LoadedState != AtkLoadState.Loaded || !addon->IsFullyLoaded())
+                    {
+                        message = "The Currency Exchange window closed before the request could be sent.";
+                        return false;
+                    }
 
-                // InclusionShop's selection callback is event 14 with the listing index and quantity.
-                var values = stackalloc AtkValue[3];
-                values[0] = new AtkValue { Type = AtkValueType.Int, Int = 14 };
-                values[1] = new AtkValue { Type = AtkValueType.UInt, UInt = (uint)listing.Index };
-                values[2] = new AtkValue { Type = AtkValueType.UInt, UInt = (uint)quantity };
-                addon->FireCallback(3, values);
+                    // ShopExchangeCurrency uses callback (0, row index, quantity).
+                    var values = stackalloc AtkValue[3];
+                    values[0] = new AtkValue { Type = AtkValueType.Int, Int = 0 };
+                    values[1] = new AtkValue { Type = AtkValueType.UInt, UInt = (uint)listing.Index };
+                    values[2] = new AtkValue { Type = AtkValueType.UInt, UInt = (uint)quantity };
+                    addon->FireCallback(3, values);
+                }
+                else
+                {
+                    var addon = gameGui.GetAddonByName<AtkUnitBase>(ShopAddonName, 1);
+                    if (addon == null || !addon->IsVisible || !addon->IsReady)
+                    {
+                        message = "The Item Exchange window closed before the request could be sent.";
+                        return false;
+                    }
+
+                    // InclusionShop's selection callback is event 14 with the listing index and quantity.
+                    var values = stackalloc AtkValue[3];
+                    values[0] = new AtkValue { Type = AtkValueType.Int, Int = 14 };
+                    values[1] = new AtkValue { Type = AtkValueType.UInt, UInt = (uint)listing.Index };
+                    values[2] = new AtkValue { Type = AtkValueType.UInt, UInt = (uint)quantity };
+                    addon->FireCallback(3, values);
+                }
             }
 
             message = $"Requested the in-game confirmation for {listing.Name} × {quantity}. Review the native dialog before confirming.";
