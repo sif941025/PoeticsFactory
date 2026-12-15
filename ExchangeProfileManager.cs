@@ -83,7 +83,7 @@ internal sealed class ExchangeProfileManager
     public int PlannedVendorCount => configuration.ExchangeProfiles
         .Count(x => x.Items.Any(i => i.ItemId > 0 && i.Enabled));
 
-    public bool CanPlanItem(GameItemRecord item) => PoeticsVendorCatalog.FindForItem(item) != null;
+    public bool CanPlanItem(GameItemRecord item) => PoeticsVendorCatalog.IsSupportedPoeticsGear(item);
 
     public string GetVendorSummary(GameItemRecord item)
     {
@@ -225,7 +225,9 @@ internal sealed class ExchangeProfileManager
         string jobAbbreviation = "",
         string slot = "",
         int limit = 20) =>
-        catalog.SearchItems(query, equipmentLevel, jobAbbreviation, slot, limit);
+        catalog.SearchItems(query, equipmentLevel, jobAbbreviation, slot, limit)
+            .Where(PoeticsVendorCatalog.IsSupportedPoeticsGear)
+            .ToArray();
 
     public GameItemRecord? FindItem(uint itemId) => catalog.FindItem(itemId);
 
@@ -257,17 +259,16 @@ internal sealed class ExchangeProfileManager
         }
 
         var preset = PoeticsVendorCatalog.FindForItem(item);
-        var targetProfile = preset != null
-            ? configuration.ExchangeProfiles.FirstOrDefault(x => x.VendorKey == preset.Key)
-            : SelectedProfile is { IsBuiltInPreset: false } customProfile
-                ? customProfile
-                : null;
+        if (!PoeticsVendorCatalog.IsSupportedPoeticsGear(item) || preset == null)
+        {
+            message = $"{item.Name} is not in the supported Allagan Tomestones of Poetics gear sets. Gear purchased with other currencies is excluded.";
+            return false;
+        }
 
+        var targetProfile = configuration.ExchangeProfiles.FirstOrDefault(x => x.IsBuiltInPreset && x.VendorKey == preset.Key);
         if (targetProfile == null)
         {
-            message = preset == null
-                ? $"{item.Name} is not standard Poetics gear. Select or record a custom vendor profile in the Exchange tab to add it."
-                : $"The built-in vendor profile for {preset.GearSeries} could not be initialized.";
+            message = $"The built-in Poetics vendor profile for {preset.GearSeries} could not be initialized.";
             return false;
         }
 
@@ -293,7 +294,7 @@ internal sealed class ExchangeProfileManager
                 ItemId = item.ItemId,
                 ItemName = item.Name,
                 TargetQuantity = 1,
-                CurrencyItemId = targetProfile.CurrencyItemId,
+                CurrencyItemId = PoeticsVendorCatalog.CurrencyItemId,
                 CurrencyCostPerItem = FindShopListing(item.ItemId)?.CostPerItem is uint cost
                     ? (int)Math.Min(int.MaxValue, cost)
                     : 0,
@@ -474,6 +475,12 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
+        if (!IsSupportedPoeticsEntry(entry))
+        {
+            message = "Only supported equipment purchased with Allagan Tomestones of Poetics can be exchanged by Poetics Factory.";
+            return false;
+        }
+
         if (!TryRecordTargetIsSelectedVendor(out message))
             return false;
 
@@ -563,14 +570,15 @@ internal sealed class ExchangeProfileManager
         }
 
         var profile = SelectedProfile;
-        if (profile == null)
+        if (profile == null || !profile.IsBuiltInPreset || profile.CurrencyItemId != PoeticsVendorCatalog.CurrencyItemId)
         {
-            message = "Select a vendor profile first.";
+            message = "Automatic purchasing is restricted to the built-in Poetics vendors and Allagan Tomestones of Poetics.";
+            AutomaticPurchaseStatus = message;
             return false;
         }
 
         automaticPurchaseQueue = profile.Items
-            .Where(x => x.Enabled && x.ItemId > 0 && GetMissingCount(x) > 0)
+            .Where(x => x.Enabled && IsSupportedPoeticsEntry(x) && GetMissingCount(x) > 0)
             .Select(x => x.ItemId)
             .Distinct()
             .ToList();
@@ -627,9 +635,10 @@ internal sealed class ExchangeProfileManager
         }
 
         var profile = SelectedProfile;
-        if (profile == null || profile.Id != automaticPurchaseProfileId)
+        if (profile == null || profile.Id != automaticPurchaseProfileId ||
+            !profile.IsBuiltInPreset || profile.CurrencyItemId != PoeticsVendorCatalog.CurrencyItemId)
         {
-            StopAutomaticPurchase("Stopped because the selected vendor changed during automatic purchasing.");
+            StopAutomaticPurchase("Stopped because the selected vendor is not a built-in Poetics exchange profile.");
             return;
         }
 
@@ -712,6 +721,12 @@ internal sealed class ExchangeProfileManager
             {
                 automaticPurchaseCursor++;
                 continue;
+            }
+
+            if (!IsSupportedPoeticsEntry(entry))
+            {
+                StopAutomaticPurchase($"Stopped: {entry.ItemName} is not supported Poetics-currency equipment.");
+                return;
             }
 
             var item = catalog.FindItem(itemId);
@@ -1017,9 +1032,19 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
+        var currentProfile = SelectedProfile;
+        var liveItem = catalog.FindItem(liveListing.ItemId);
+        if (currentProfile == null || !currentProfile.IsBuiltInPreset ||
+            currentProfile.CurrencyItemId != PoeticsVendorCatalog.CurrencyItemId ||
+            !PoeticsVendorCatalog.IsSupportedPoeticsGear(liveItem))
+        {
+            message = "Only gear sold directly for Allagan Tomestones of Poetics is supported.";
+            return false;
+        }
+
         var required = liveListing.CostFor(quantity);
-        var currencyItemId = SelectedProfile?.CurrencyItemId ?? 28u;
-        var reserve = currencyItemId == 28 ? configuration.PoeticsReserve : 0;
+        var currencyItemId = PoeticsVendorCatalog.CurrencyItemId;
+        var reserve = configuration.PoeticsReserve;
         var spendableCurrency = Math.Max(0L, (long)shopReader.CurrencyBalance - reserve);
         if (required > spendableCurrency)
         {
@@ -1029,6 +1054,15 @@ internal sealed class ExchangeProfileManager
         }
 
         return shopReader.TryRequestPurchaseConfirmation(liveListing.ItemId, quantity, out message);
+    }
+
+    private bool IsSupportedPoeticsEntry(ExchangeItemEntry entry)
+    {
+        if (entry.CurrencyItemId != PoeticsVendorCatalog.CurrencyItemId)
+            return false;
+
+        var item = catalog.FindItem(entry.ItemId);
+        return PoeticsVendorCatalog.IsSupportedPoeticsGear(item);
     }
 
     private ExchangeProfile CreateEmptyProfile()
@@ -1048,33 +1082,24 @@ internal sealed class ExchangeProfileManager
     private void NormalizeProfiles()
     {
         configuration.ExchangeProfiles ??= [];
-        foreach (var profile in configuration.ExchangeProfiles)
+        var originalProfiles = configuration.ExchangeProfiles.ToArray();
+        foreach (var profile in originalProfiles)
         {
             if (string.IsNullOrWhiteSpace(profile.Id))
                 profile.Id = Guid.NewGuid().ToString("N");
             profile.Items ??= [];
             profile.AdditionalNpcBaseIds ??= [];
-            foreach (var entry in profile.Items)
-            {
-                if (entry.ItemId == 0)
-                    entry.Enabled = false;
-                if (entry.TargetQuantity < 1)
-                    entry.TargetQuantity = 1;
-            }
         }
 
         var changed = false;
+        var builtInProfiles = new Dictionary<string, ExchangeProfile>(StringComparer.Ordinal);
         foreach (var preset in PoeticsVendorCatalog.All)
         {
-            var profile = configuration.ExchangeProfiles.FirstOrDefault(x => x.VendorKey == preset.Key);
+            var profile = originalProfiles.FirstOrDefault(x => string.Equals(x.VendorKey, preset.Key, StringComparison.Ordinal))
+                          ?? originalProfiles.FirstOrDefault(x => string.Equals(x.Id, preset.Key, StringComparison.Ordinal));
             if (profile == null)
             {
-                profile = new ExchangeProfile
-                {
-                    Id = preset.Key,
-                    VendorKey = preset.Key
-                };
-                configuration.ExchangeProfiles.Add(profile);
+                profile = new ExchangeProfile { Id = preset.Key, VendorKey = preset.Key };
                 changed = true;
             }
 
@@ -1091,95 +1116,89 @@ internal sealed class ExchangeProfileManager
             profile.MapId = preset.MapId;
             profile.MapX = preset.MapX;
             profile.MapY = preset.MapY;
-            profile.CurrencyItemId = 28;
+            profile.CurrencyItemId = PoeticsVendorCatalog.CurrencyItemId;
+            builtInProfiles[preset.Key] = profile;
         }
 
-        // Migrate standard augmented Poetics gear selections from legacy user-recorded
-        // vendor profiles into the built-in primary vendor profiles without losing checks.
-        foreach (var sourceProfile in configuration.ExchangeProfiles.Where(x => !x.IsBuiltInPreset).ToArray())
+        // Re-route every saved selection through the strict Poetics gear whitelist.
+        // Eligible equipment is moved to its built-in Poetics vendor; all other-currency
+        // gear, non-equipment items, and custom/obsolete vendor entries are discarded.
+        var savedEntries = originalProfiles.SelectMany(x => x.Items).ToArray();
+        var removedCount = 0;
+        var migratedCount = 0;
+        foreach (var profile in builtInProfiles.Values)
+            profile.Items.Clear();
+
+        foreach (var entry in savedEntries)
         {
-            foreach (var entry in sourceProfile.Items.ToArray())
+            if (entry.ItemId == 0)
             {
-                var item = catalog.FindItem(entry.ItemId);
-                var preset = item == null ? null : PoeticsVendorCatalog.FindForItem(item);
-                var destination = preset == null
-                    ? null
-                    : configuration.ExchangeProfiles.FirstOrDefault(x => x.VendorKey == preset.Key);
-
-                if (destination == null || destination == sourceProfile)
-                    continue;
-
-                var duplicate = destination.Items.FirstOrDefault(x => x.ItemId == entry.ItemId);
-                if (duplicate == null)
-                    destination.Items.Add(entry);
-                else
-                {
-                    duplicate.Enabled |= entry.Enabled;
-                    duplicate.TargetQuantity = 1;
-                    if (duplicate.CurrencyCostPerItem <= 0)
-                        duplicate.CurrencyCostPerItem = entry.CurrencyCostPerItem;
-                }
-
-                sourceProfile.Items.Remove(entry);
-                changed = true;
+                removedCount++;
+                continue;
             }
-        }
 
-        // Migrate pre-release split weapon profiles (Eschina/Fathard) into the
-        // primary Poetics exchange vendor profiles. The actual Poetics gear items
-        // are sold directly by Enna/Aymark; token-exchange NPCs are not required.
-        var obsoleteBuiltIns = configuration.ExchangeProfiles
-            .Where(x => x.IsBuiltInPreset &&
-                        !PoeticsVendorCatalog.All.Any(p => string.Equals(p.Key, x.VendorKey, StringComparison.Ordinal)))
-            .ToArray();
-
-        foreach (var obsolete in obsoleteBuiltIns)
-        {
-            foreach (var entry in obsolete.Items.ToArray())
+            var item = catalog.FindItem(entry.ItemId);
+            var preset = item == null ? null : PoeticsVendorCatalog.FindForItem(item);
+            if (!PoeticsVendorCatalog.IsSupportedPoeticsGear(item) || preset == null ||
+                !builtInProfiles.TryGetValue(preset.Key, out var destination))
             {
-                var item = catalog.FindItem(entry.ItemId);
-                var targetPreset = item == null ? null : PoeticsVendorCatalog.FindForItem(item);
-                var target = targetPreset == null
-                    ? null
-                    : configuration.ExchangeProfiles.FirstOrDefault(x => x.VendorKey == targetPreset.Key);
+                removedCount++;
+                continue;
+            }
 
-                if (target == null)
-                    continue;
-
-                if (!target.Items.Any(x => x.ItemId == entry.ItemId))
-                    target.Items.Add(entry);
-                obsolete.Items.Remove(entry);
+            if (entry.CurrencyItemId != PoeticsVendorCatalog.CurrencyItemId)
+            {
+                entry.CurrencyCostPerItem = 0;
                 changed = true;
             }
 
-            if (obsolete.Items.Count == 0)
+            entry.CurrencyItemId = PoeticsVendorCatalog.CurrencyItemId;
+            entry.ItemName = item.Name;
+            entry.TargetQuantity = 1;
+
+            var duplicate = destination.Items.FirstOrDefault(x => x.ItemId == entry.ItemId);
+            if (duplicate == null)
             {
-                configuration.ExchangeProfiles.Remove(obsolete);
-                changed = true;
+                destination.Items.Add(entry);
             }
             else
             {
-                // Keep any unmapped legacy entries available for manual review rather than deleting them.
-                obsolete.IsBuiltInPreset = false;
-                obsolete.VendorKey = string.Empty;
-                obsolete.Name = $"Legacy vendor profile — {obsolete.Name}";
+                duplicate.Enabled |= entry.Enabled;
+                duplicate.TargetQuantity = 1;
+                duplicate.CurrencyItemId = PoeticsVendorCatalog.CurrencyItemId;
+                if (duplicate.CurrencyCostPerItem <= 0)
+                    duplicate.CurrencyCostPerItem = entry.CurrencyCostPerItem;
                 changed = true;
             }
+
+            if (!string.Equals(entry.Id, destination.Id, StringComparison.Ordinal))
+                migratedCount++;
         }
+
+        if (removedCount > 0 || migratedCount > 0 ||
+            originalProfiles.Length != builtInProfiles.Count ||
+            originalProfiles.Any(x => !x.IsBuiltInPreset))
+            changed = true;
+
+        configuration.ExchangeProfiles = builtInProfiles.Values
+            .OrderBy(x => x.GearLevel)
+            .ToList();
 
         if (!configuration.ExchangeProfiles.Any(x => x.Id == configuration.SelectedExchangeProfileId))
         {
-            configuration.SelectedExchangeProfileId = configuration.ExchangeProfiles
-                .FirstOrDefault(x => x.IsBuiltInPreset)?.Id
-                ?? configuration.ExchangeProfiles.FirstOrDefault()?.Id
-                ?? string.Empty;
+            configuration.SelectedExchangeProfileId =
+                configuration.ExchangeProfiles.FirstOrDefault()?.Id ?? string.Empty;
             changed = true;
         }
 
         if (changed)
+        {
             saveConfiguration();
-    }
-}
+            log.Information(
+                "Enforced Poetics-only gear planning: retained {ItemCount} supported equipment item(s), removed {RemovedCount} unsupported or non-Poetics item(s), migrated {MigratedCount} item(s) to built-in vendors.",
+                configuration.ExchangeProfiles.Sum(x => x.Items.Count), removedCount, migratedCount);
+        }
+    }}
 
 internal sealed class ExchangeProfile
 {
@@ -1202,7 +1221,7 @@ internal sealed class ExchangeProfile
     public float MapX { get; set; }
     public float MapY { get; set; }
     public bool MatchesNpc(uint npcBaseId) => NpcBaseId == npcBaseId || AdditionalNpcBaseIds.Contains(npcBaseId);
-    public uint CurrencyItemId { get; set; } = 28;
+    public uint CurrencyItemId { get; set; } = PoeticsVendorCatalog.CurrencyItemId;
     public List<ExchangeItemEntry> Items { get; set; } = [];
 }
 
