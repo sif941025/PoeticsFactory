@@ -3,6 +3,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
 using Dalamud.Plugin.Services;
 using Dalamud.Utility;
+using Lumina.Excel;
 using Lumina.Excel.Sheets;
 
 namespace PoeticsFactory;
@@ -200,27 +201,28 @@ internal sealed class LifestreamTravelService
 
     private static Vector3? ReadLevelPosition(Aetheryte row)
     {
-        try
+        foreach (var levelRef in row.Level)
         {
-            foreach (var levelRef in row.Level)
+            try
             {
-                var level = levelRef.GetType().GetProperty("ValueNullable")?.GetValue(levelRef);
-                if (level == null)
+                // Aetheryte.Level is exposed as a non-generic RowRef by current Lumina.
+                // Its data is accessed through GetValueOrDefault<T>/TryGetValue<T>, not
+                // through the generic RowRef<T>.ValueNullable property. The old reflection
+                // path silently returned null for every untyped reference and discarded
+                // otherwise valid aetherytes such as Radz-at-Han (territory 963).
+                var reference = (RowRef)levelRef;
+                if (!reference.TryGetValue<Level>(out var level))
                     continue;
 
-                var type = level.GetType();
-                var x = type.GetProperty("X")?.GetValue(level);
-                var y = type.GetProperty("Y")?.GetValue(level);
-                var z = type.GetProperty("Z")?.GetValue(level);
-                if (x == null || y == null || z == null)
-                    continue;
-
-                return new Vector3(Convert.ToSingle(x), Convert.ToSingle(y), Convert.ToSingle(z));
+                return new Vector3(
+                    Convert.ToSingle(level.X),
+                    Convert.ToSingle(level.Y),
+                    Convert.ToSingle(level.Z));
             }
-        }
-        catch
-        {
-            // A missing level position only excludes this aetheryte from nearest-position selection.
+            catch
+            {
+                // A missing or incompatible level reference only excludes this candidate.
+            }
         }
 
         return null;
