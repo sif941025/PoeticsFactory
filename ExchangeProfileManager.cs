@@ -1123,14 +1123,18 @@ internal sealed class ExchangeProfileManager
         // Re-route every saved selection through the strict Poetics gear whitelist.
         // Eligible equipment is moved to its built-in Poetics vendor; all other-currency
         // gear, non-equipment items, and custom/obsolete vendor entries are discarded.
-        var savedEntries = originalProfiles.SelectMany(x => x.Items).ToArray();
+        var savedEntries = originalProfiles
+            .SelectMany(profile => profile.Items.Select(entry => (SourceProfile: profile, Entry: entry)))
+            .ToArray();
         var removedCount = 0;
         var migratedCount = 0;
         foreach (var profile in builtInProfiles.Values)
             profile.Items.Clear();
 
-        foreach (var entry in savedEntries)
+        foreach (var saved in savedEntries)
         {
+            var sourceProfile = saved.SourceProfile;
+            var entry = saved.Entry;
             if (entry.ItemId == 0)
             {
                 removedCount++;
@@ -1171,7 +1175,7 @@ internal sealed class ExchangeProfileManager
                 changed = true;
             }
 
-            if (!string.Equals(entry.Id, destination.Id, StringComparison.Ordinal))
+            if (!string.Equals(sourceProfile.Id, destination.Id, StringComparison.Ordinal))
                 migratedCount++;
         }
 
