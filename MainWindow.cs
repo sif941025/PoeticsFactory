@@ -402,7 +402,7 @@ internal sealed class MainWindow : Window
                     ImGui.SameLine();
                     ImGui.Text(item.Name);
                     ImGui.SameLine();
-                    ImGui.TextDisabled($"Lv.{item.EquipLevel} · {string.Join("/", item.Slots)}");
+                    ImGui.TextDisabled($"iLvl {item.ItemLevel} · Req. Lv.{item.EquipLevel} · {string.Join("/", item.Slots)}");
                     if (!string.IsNullOrWhiteSpace(item.ItemSeries))
                     {
                         ImGui.SameLine();
