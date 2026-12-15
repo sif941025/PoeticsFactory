@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.0.38] - 2026-12-15 (Testing)
+
+- Fixed the Currency Exchange page-resolution stall by reading both supported `ShopExchangeCurrency` AtkValue layouts: standard offsets `1066/456/1310` and the client variant shifted two values earlier `1064/454/1308`.
+- The reader compares both candidate offer sets, prioritizes the exact expected Item ID, and scores remaining rows using live game item data and supported Poetics gear mappings. The selected layout's matching callback row index is retained for purchase.
+- Currency Exchange status and Dalamud logs now report selected layout, expected Item ID, matching result, and scanned Item IDs/names/costs/callback rows.
+- Vendor page-opening timeouts now include target Item ID and parsed live offers. Automatic purchasing stops with explicit diagnostics if a Currency Exchange target cannot be resolved; it no longer silently skips the item.
+- Developer Tools now displays Vendor interaction, Purchase engine and Live shop reader states while the global checked-gear workflow runs.
+- The v0.0.37 SelectYesno item/name/currency/price validation and zero-cost purchase guard remain in place.
+- CI success verifies compilation and package integrity only. The user's current no-purchase scenario must be retested in-game to verify that the correct layout is selected and the transaction is completed.
+
 ## [0.0.37] - 2026-12-15 (Testing)
 
 - Fixed the Currency Exchange purchase callback to use the game's observed argument types: `Int 0`, `UInt callback row`, `Int quantity`, with `close=true`. This replaces the previous UInt quantity and non-closing callback that could produce an invalid zero-cost confirmation.
