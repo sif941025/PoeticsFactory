@@ -575,11 +575,14 @@ internal sealed class InclusionShopReader
                     values[0] = new AtkValue { Type = AtkValueType.Int, Int = 0 };
                     values[1] = new AtkValue { Type = AtkValueType.UInt, UInt = (uint)listing.Index };
                     values[2] = new AtkValue { Type = AtkValueType.Int, Int = quantity };
-                    if (!addon->FireCallback(3, values, true))
-                    {
-                        message = "The game rejected the Currency Exchange purchase callback.";
-                        return false;
-                    }
+                    // FireCallback's bool is not a reliable transaction result for this addon.
+                    // The native callback can open SelectYesno even when FireCallback returns false.
+                    // Treat the callback as dispatched and let the next purchase-state tick verify
+                    // the exact item-bearing confirmation dialog before any Yes action is attempted.
+                    var callbackAccepted = addon->FireCallback(3, values, true);
+                    log.Information(
+                        "Currency Exchange purchase callback dispatched for item {ItemId} x{Quantity}, row {RowIndex}; FireCallback returned {CallbackAccepted}. Confirmation will be verified from the live addon.",
+                        itemId, quantity, listing.Index, callbackAccepted);
                 }
                 else
                 {
