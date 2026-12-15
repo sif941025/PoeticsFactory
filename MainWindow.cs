@@ -72,7 +72,7 @@ internal sealed class MainWindow : Window
     {
         ImGui.TextColored(AccentColor, "POETICS FACTORY");
         ImGui.SameLine();
-        ImGui.TextDisabled("v0.0.26  |  TESTING");
+        ImGui.TextDisabled("v0.0.27  |  TESTING");
         ImGui.Text("Tomestone farming and exchange manager");
         ImGui.Separator();
     }
@@ -547,7 +547,7 @@ internal sealed class MainWindow : Window
             ImGui.TextDisabled($"Nearest aetheryte: unavailable — {travelMessage}");
 
         ImGui.Spacing();
-        DrawSection("Open selected Poetics shop", "At the selected vendor, the plugin interacts with the live NPC and selects the Poetics exchange menu for your first enabled missing item.");
+        DrawSection("Open selected Poetics shop", "At the selected vendor, the plugin interacts with the live NPC directly, chooses its Poetics menu option, and uses the game's InclusionShop agent data to select the exact category/subcategory for your saved gear.");
         ImGui.BeginDisabled(automation.IsRunning || exchangeProfiles.IsVendorShopOpening || exchangeProfiles.IsShopOpen);
         if (ImGui.Button("Open selected vendor's Poetics shop", new Vector2(300, 32)))
         {
@@ -563,7 +563,7 @@ internal sealed class MainWindow : Window
         ImGui.TextWrapped(exchangeProfiles.VendorShopOpeningStatus);
 
         ImGui.Spacing();
-        DrawSection("Travel to selected vendor", "Lifestream handles the aetheryte transfer. After arriving, Poetics Factory finds the live NPC and uses VNAV to walk into interaction range.");
+        DrawSection("Travel to selected vendor", "Lifestream handles the aetheryte transfer. As soon as the live NPC is visible, Poetics Factory stops VNAV, interacts directly, and opens the Poetics shop. VNAV is only used until the NPC becomes visible.");
         ImGui.BeginDisabled(automation.IsRunning || exchangeProfiles.IsVendorNavigationRunning);
         if (ImGui.Button("Travel to selected vendor", new Vector2(260, 32)))
         {
@@ -635,7 +635,7 @@ internal sealed class MainWindow : Window
         DrawSection("Purchase list", "Choose the quantity you want to own. Equipment is restricted to one copy. Costs update from the currently open Item Exchange page.");
 
         ImGui.Spacing();
-        DrawSection("Automatic Poetics purchasing", "Automatically selects enabled Poetics gear found on the currently open exchange page, confirms the native dialog, and verifies the inventory change before continuing.");
+        DrawSection("Automatic Poetics purchasing", "Automatically switches the InclusionShop category and subcategory for each enabled Poetics gear item, requests the native exchange confirmation, and verifies each inventory increase before continuing.");
         ImGui.BeginDisabled(developerMode || exchangeProfiles.IsAutomaticPurchaseRunning || !exchangeProfiles.IsShopOpen);
         if (ImGui.Button("Start automatic purchasing", new Vector2(240, 30)))
         {
@@ -649,7 +649,7 @@ internal sealed class MainWindow : Window
             exchangeProfiles.StopAutomaticPurchase("Stopped by user.");
         ImGui.EndDisabled();
         ImGui.TextWrapped(exchangeProfiles.AutomaticPurchaseStatus);
-        ImGui.TextDisabled("Only offers on the currently visible shop category can be purchased. If some selected items are on another category, switch to that category and start the process again.");
+        ImGui.TextDisabled("The plugin locates each saved gear item in the vendor's live InclusionShop data and switches categories/subcategories automatically. Items not present in that vendor's live catalogue are reported as unavailable.");
 
         ImGui.TextDisabled(exchangeProfiles.InventoryStatus);
         var totalPoetics = exchangeProfiles.GetTotalRequiredCurrency(selectedProfile, 28);
