@@ -148,7 +148,7 @@ internal sealed class DeveloperWindow : Window
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.TextColored(AccentColor, "LIVE OFFER TESTS");
-        ImGui.TextDisabled("These controls test the current visible shop listing directly, one unit at a time.");
+        ImGui.TextDisabled("These controls test one equipment offer from the current page. Poetics Factory opens the native confirmation, clicks Exchange, and verifies the acquired item automatically.");
 
         if (exchangeProfiles.ShopListings.Count == 0)
         {
