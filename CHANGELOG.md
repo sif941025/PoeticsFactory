@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.0.16] - 2026-12-15 (Testing)
+
+- Removed Blue Mage from the standard combat-job gear planner because it is a limited job and does not use the normal Poetics gear progression.
+- Added equipment item-level (iLvl) display alongside required character level in gear search results and item suggestions.
+- Added a dedicated Developer Tools window, accessible when Developer Mode is enabled.
+- Added developer execution controls to scan the live Item Exchange window, refresh game item data, test saved gear/profile entries, and request single-item live-offer confirmations.
+- Developer exchange tests continue to use the game's native confirmation dialog and require manual in-game confirmation.
+
+# Changelog
+
 ## [0.0.15] - 2026-12-15 (Testing)
 
 - Added normal-mode automatic purchasing for enabled exchange-list items on the currently visible Item Exchange page.
