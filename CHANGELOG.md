@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.0.40] - 2026-12-15 (Testing)
+
+- Replaced the SelectYesno registered-event "success" path with the actual native `FireCallbackInt(0)` Yes callback. A dispatched UI event is not treated as proof that the Yes action ran. The callback result is logged and shown in the purchase state.
+- Added support for `AtkValueType.WideString` when reading the item name from the native item-bearing confirmation data.
+- Fixed the automatic purchase state machine: it no longer stops merely because the parent Currency Exchange addon closed after the purchase callback opened the confirmation prompt. WaitingForConfirmation and WaitingForInventory are processed even when the shop addon is no longer visible.
+- Inventory verification now reports separately whether the confirmation prompt remained open after the Yes callback or the prompt closed without an inventory increase.
+- Currency Exchange Armor / Accessories radio tabs now use the native `AtkComponentRadioButton.SetActive()` commit path after dispatching the registered node event, and log the resulting selection state.
+- Preserves exact item ID/name, currency and total-price checks; no confirmation is sent for a mismatched or zero-cost prompt. Purchase callbacks are never automatically resent.
+- CI success verifies compilation and packaging only. User must retest the 345-Poetics Armor confirmation and a single Accessories purchase in game.
+
 ## [0.0.39] - 2026-12-15 (Testing)
 
 - Fixed the Currency Exchange confirmation parser to use the real item-bearing `AddonSelectYesno` layout: 16 AtkValues (the generic yes/no layout has 12), not the previously assumed 22.
