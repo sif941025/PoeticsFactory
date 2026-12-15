@@ -1,6 +1,6 @@
 # AI_LOG — Poetics Factory 專案持續交接紀錄
 
-## Latest active development state — v0.0.48 automatic farming resume (2026-12-15)
+## Latest active development state — v0.0.48 automatic farming resume (2026-12-15; CI and testing release published)
 
 - Current source branch: `fix/threshold-exchange-resume-loop`.
 - Branch HEAD at handoff: `6252e5900203c35a69968ab8ade830d98cee711f`.
@@ -10,8 +10,9 @@
 - No-missing-gear is treated as a successful no-op and resumes farming. A failed start, failed vendor route, or cancelled exchange leaves farming paused and reports the reason.
 - Added a threshold latch; after triggering, it only re-arms after live Poetics falls below the configured threshold. This prevents repeated empty-exchange loops.
 - Version metadata / README / CHANGELOG / build workflow updated to v0.0.48. The build workflow is configured to build and publish from this branch.
-- Push CI run [49573083424](https://github.com/sif941025/PoeticsFactory/actions/runs/49573083424) was still in progress when this entry was written. Do not claim build success, Release publication or manifest update until verified.
-- No v0.0.48 release or GuildhestLooper pluginmaster update has been confirmed yet.
+- Push CI run [49573083424](https://github.com/sif941025/PoeticsFactory/actions/runs/49573083424) completed successfully: .NET 10 setup, Dalamud API 15 installation, restore/build, package verification, artifact upload, testing tag move and GitHub Release upload all succeeded.
+- Testing release: https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.48; package: https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.48/poetics-factory-latest.zip. CI artifact `PoeticsFactory-v0.0.48`, 121,380 bytes, SHA-256 `70119acc4648141fe04356551e859878b6a5577445cb5f6e704c244e633c4ca8`.
+- Shared `sif941025/GuildhestLooper/main/pluginmaster.json` updated to `0.0.48.0` and verified; commit `285434507b1ba2c2ac2f953c7f91fbe069933796`. Install / Update / Testing all point to the v0.0.48 ZIP.
 - Live FFXIV farm → threshold → all vendors → automatic resume validation is still required. CI can only prove compilation/package integrity.
 - Canonical source for this work is the branch above; `main` remains the handoff-log branch and is not the active plugin source.
 
@@ -501,3 +502,14 @@
 - PR #9 opened as Draft against the v0.0.47 source branch: https://github.com/sif941025/PoeticsFactory/pull/9. Not merged.
 - CI push run `49573083424` was still in progress at log time. Release, artifact and pluginmaster are pending CI result and post-build verification.
 - Not yet validated in game. Required live test: start a known farming mode, trigger the threshold, verify current duty completes, verify every selected missing item is delivered and Poetics deducted, then verify the same farming mode queues/starts again. Also test no-missing-items no-op and an exchange failure path.
+
+
+### 2026-12-15 22:20 Asia/Taipei — v0.0.48 CI and testing release completed
+
+- Rechecked GitHub Actions run `49573083424` on branch HEAD `6252e5900203c35a69968ab8ade830d98cee711f`: completed with conclusion `success`.
+- All steps passed: Setup .NET 10, install Dalamud API 15 development assemblies, Restore and build, verify packaged plugin, upload testing plugin package, move testing tag, create GitHub Release and upload package.
+- Artifact `PoeticsFactory-v0.0.48` uploaded, 121,380 bytes; reported SHA-256 `70119acc4648141fe04356551e859878b6a5577445cb5f6e704c244e633c4ca8`.
+- Testing release published at https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.48; ZIP at https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.48/poetics-factory-latest.zip.
+- Updated and re-read GuildhestLooper `main/pluginmaster.json`: Poetics Factory `AssemblyVersion` and `TestingAssemblyVersion` are `0.0.48.0`; Install / Update / Testing URLs all point to the v0.0.48 ZIP. Manifest commit `285434507b1ba2c2ac2f953c7f91fbe069933796`.
+- PR #9 remains Open / Draft / not merged. Source branch HEAD remains `6252e5900203c35a69968ab8ade830d98cee711f`.
+- **Still awaiting user in-game validation.** The successful build/release does not prove the complete farming → threshold → multi-vendor exchange → same-mode resume loop. Test that sequence, and report whether the original NPC Support or Party Duty Finder mode resumes as expected. Also test the no-missing-items branch and a controlled exchange failure.
