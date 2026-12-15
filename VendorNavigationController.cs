@@ -85,7 +85,7 @@ internal sealed class VendorNavigationController
         if (clientState.TerritoryType == profile.TerritoryId)
         {
             phase = NavigationPhase.WaitingForVendorObject;
-            deadlineUtc = DateTime.UtcNow.AddSeconds(30);
+            deadlineUtc = DateTime.UtcNow.AddSeconds(90);
             Status = $"In {profile.LocationName}; locating {vendorName}...";
             message = Status;
             TryBeginApproach();
@@ -155,7 +155,7 @@ internal sealed class VendorNavigationController
                 return;
 
             phase = NavigationPhase.WaitingForVendorObject;
-            deadlineUtc = now.AddSeconds(30);
+            deadlineUtc = now.AddSeconds(90);
             Status = $"Arrived in {selectedProfile.LocationName}; locating {vendorName}...";
         }
 
@@ -221,6 +221,18 @@ internal sealed class VendorNavigationController
         {
             phase = NavigationPhase.Completed;
             Status = $"Already within interaction range of {vendorName}. Interact with the NPC to open Item Exchange.";
+            return;
+        }
+
+        if (!dependencies.VnavReady)
+        {
+            Status = "vnavmesh is not loaded. Waiting for its movement IPC...";
+            return;
+        }
+
+        if (!dependencies.VnavNavmeshReady)
+        {
+            Status = "Waiting for the destination navmesh to finish loading...";
             return;
         }
 
