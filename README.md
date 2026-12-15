@@ -6,7 +6,7 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.40` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.41` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
@@ -19,7 +19,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.40` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.41` |
 
 ## Features
 
@@ -33,7 +33,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - Scans the currently open Item Exchange page, matches live offers to selected items, and calculates inventory gaps and currency costs.
 - Starts a multi-vendor gear exchange automatically when the configured Poetics trigger is reached: it finishes the current duty, stops re-queueing, visits each built-in vendor needed by the checked gear list, switches Weapons / Armor / Accessories tabs, purchases missing items and verifies inventory.
 - Developer Tools now puts **TEST ALL CHECKED GEAR — ALL VENDORS** at the top, immediately below the Developer Mode checkbox. It immediately runs every checked, missing item across all required vendor locations without waiting for the Poetics trigger. It uses real Poetics and skips items already owned. The same entry point is also available from the Gear tab.
-- Provides a separate Developer Tools window for live offer scans and single-visible-offer tests. These test actions click the native Exchange confirmation button once and verify the acquired item in the inventory.
+- Provides a separate Developer Tools window for live offer scans and single-visible-offer tests. These actions dispatch the exact native ButtonClick registered on the Exchange / Yes button, verify the acquired item in inventory, and expose the real Automatic Purchase state used by the global checked-gear test.
 - Uses cutscene-aware VNAV approach and hands movement back to BossMod.
 - Supports role-based commendation in Party mode.
 - Supports optional NightmareXIV Stylist gearset refresh.
@@ -92,7 +92,7 @@ The vendor map positions also support nearest-aetheryte lookup through Lifestrea
 ## Limitations and testing status
 
 - The threshold-triggered workflow spans all required built-in vendor locations and switches the required Currency Exchange tab and InclusionShop category/subcategory for every checked item. Developer Tools live-offer scans and single visible-listing tests still operate on the currently displayed page.
-- Currency Exchange purchases use the native item-bearing SelectYesno layout (16 AtkValues, with item ID and item name fields). Before confirming, the plugin verifies the requested item ID (including the client's +500,000 encoded form), localized item name, Poetics currency wording (including English singular/plural) and exact total cost, then invokes the native Yes callback 0 directly. Confirmation and inventory verification continue even if the game closes the parent shop addon after opening the prompt; a prompt that remains open after callback is reported separately. A zero-cost or mismatched prompt is left untouched, and purchase requests are never resent automatically.
+- Currency Exchange purchases use the native item-bearing SelectYesno data (item ID and item name fields). Before confirming, the plugin verifies the requested item ID (including the client's +500,000 encoded form), localized item name, Poetics currency wording (including English singular/plural) and exact total cost, then dispatches the actual ButtonClick registered on the native Yes button (with callback 0 as fallback). The automatic state machine no longer depends on the NPC remaining targeted after a request. If the game closes the parent shop after a confirmed purchase, the plugin reopens that vendor's exchange before processing the next queued item. A zero-cost or mismatched prompt is left untouched, and purchase requests are never resent automatically.
 - The planner identifies augmented Poetics gear through stable game Item IDs and uses the current client language only for display. Unaugmented legacy pieces are not offered as direct Poetics shop purchases.
 - Stylist does not purchase missing items.
 - CI build/package success is not the same as live-client validation. Duty registration, cutscene detection, VNAV-to-BossMod hand-off, TextAdvance control ownership and Stylist hand-off still require in-game testing.
@@ -122,7 +122,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941
 
 Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
 
-**目前測試版本：** `v0.0.40` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+**目前測試版本：** `v0.0.41` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
 
 ### 功能
 
@@ -156,14 +156,14 @@ Gear 頁籤是一份全局裝備清單，不需要手動記錄或選擇 NPC。�
 - 裝備目標數量固定為 1；非裝備道具可自訂目標持有數量。
 - 讀取目前開啟的 Item Exchange 頁面，將清單中的商品與選取的 Item 對應，計算缺少數量及目前兌換貨幣成本。
 - 當詩學數量達到「Start purchase at Poetics」門檻時，會先完成目前副本並停止下一輪排隊，再依勾選清單自動前往需要的詩學商人，逐站開啟交易介面、切換分頁、兌換尚未持有的裝備並驗證背包數量。
-- Developer Tools 視窗最上方、Developer Mode 勾選框下方提供「TEST ALL CHECKED GEAR — ALL VENDORS」按鈕，可不等待門檻，直接跨 NPC 測試所有已勾選且尚未持有的裝備；仍會使用真實詩學，並保留詩學保留量與購買前檢查。Gear 頁也保留相同入口。
+- Developer Tools 視窗最上方、Developer Mode 勾選框下方提供「TEST ALL CHECKED GEAR — ALL VENDORS」按鈕，可不等待門檻，直接跨 NPC 測試所有已勾選且尚未持有的裝備；仍會使用真實詩學，並保留詩學保留量與購買前檢查。Gear 頁也保留相同入口。全域測試使用 Automatic Purchase 狀態機，Developer Purchase 狀態只代表單件測試。
 - Developer Tools 仍可測試目前畫面上可見的單筆商品；執行前會檢查商人、商品、背包數量與詩學餘額。Currency Exchange 會核對遊戲原生 SelectYesno 的商品 ID、名稱、詩學貨幣及總成本，完全相符才會按 Yes；零成本或不符的視窗不會被確認。
 
 ### 目前限制
 
 - 門檻觸發後的跨 NPC 兌換會依勾選物品自動切換 Currency Exchange 的 Weapons → Armor → Accessories 分頁，以及 InclusionShop 的分類／子分類。Developer Tools 的即時商品掃描與單筆可見商品測試，仍以目前畫面顯示的分頁為準。
 - 跨 NPC 兌換完成後，刷本會維持停止狀態；需要再次開始農場時，請手動啟動。
-- Currency Exchange 同時讀取標準 AtkValue 版位與部分客戶端使用的前移兩格版位（1064/454/1308），依目標 Item ID 與有效商品資料選擇正確資料組。兌換前仍會比對原生 SelectYesno 的商品 ID、名稱、詩學貨幣及總成本；零成本或不符時不按 Yes。成功確認後仍須驗證背包數量增加才回報成功。
+- Currency Exchange 同時讀取標準 AtkValue 版位與部分客戶端使用的前移兩格版位（1064/454/1308），依目標 Item ID 與有效商品資料選擇正確資料組。分頁與 Yes 按鈕只派送所屬 addon 上註冊的 ButtonClick 事件，不再派送任意事件或直接修改 radio 選取狀態。購買後若商店關閉，會重新開啟同一商人以繼續佇列；成功仍須驗證背包數量增加才回報。
 - 裝備候選使用遊戲內 Item／ClassJob／裝備欄位資料表，Poetics Item Series 的分類仍需要不同語言客戶端與版本實測。
 - Stylist 不會購買角色尚未持有的物品。
 - CI 編譯與封裝成功不代表遊戲內測試完成；副本登記、過場偵測、VNAV／BossMod 交接、TextAdvance 控制權及 Stylist 整合仍需實測。

@@ -1,14 +1,15 @@
 # Changelog
 
-## [0.0.40] - 2026-12-15 (Testing)
+## [0.0.41] - 2026-12-15 (Testing)
 
-- Replaced the SelectYesno registered-event "success" path with the actual native `FireCallbackInt(0)` Yes callback. A dispatched UI event is not treated as proof that the Yes action ran. The callback result is logged and shown in the purchase state.
-- Added support for `AtkValueType.WideString` when reading the item name from the native item-bearing confirmation data.
-- Fixed the automatic purchase state machine: it no longer stops merely because the parent Currency Exchange addon closed after the purchase callback opened the confirmation prompt. WaitingForConfirmation and WaitingForInventory are processed even when the shop addon is no longer visible.
-- Inventory verification now reports separately whether the confirmation prompt remained open after the Yes callback or the prompt closed without an inventory increase.
-- Currency Exchange Armor / Accessories radio tabs now use the native `AtkComponentRadioButton.SetActive()` commit path after dispatching the registered node event, and log the resulting selection state.
-- Preserves exact item ID/name, currency and total-price checks; no confirmation is sent for a mismatched or zero-cost prompt. Purchase callbacks are never automatically resent.
-- CI success verifies compilation and packaging only. User must retest the 345-Poetics Armor confirmation and a single Accessories purchase in game.
+- Fixed Currency Exchange Armor / Accessories selection to dispatch only the actual `ButtonClick` event registered on the radio component for the current `ShopExchangeCurrency` addon. The previous v0.0.40 helper dispatched the first event belonging to the addon without checking its event type, and also mutated `IsSelected` / called `SetActive()` without guaranteeing the game's page-change callback.
+- Reworked the shared native button dispatcher to match the established Dalamud click pattern: verify component type and readiness, find the exact addon's registered `ButtonClick`, copy the event, detach the linked-list pointer, clear transient flags and invoke the registered listener.
+- Uses the same verified ButtonClick path for the native SelectYesno Yes button; native callback 0 remains a fallback only if the Yes button has no registered click.
+- The automatic purchase engine no longer requires the NPC to remain the current Target after the purchase request has been sent. The vendor profile is captured at queue start; confirmation and inventory verification remain bound to that profile even if FFXIV clears the target while replacing the shop with SelectYesno.
+- If the Currency Exchange shop closes after a purchase is confirmed, the automatic queue reopens the same vendor's exchange for the next selected item instead of stopping after the first purchase.
+- Global Developer Tools status now clarifies that `TEST ALL CHECKED GEAR — ALL VENDORS` uses the shared Automatic Purchase engine; the separate Developer Purchase status is only for single-item tests.
+- Preserves item ID/name/currency/total-price checks, zero-price rejection, Poetics reserve checks and inventory-increase verification. No purchase callback is automatically resent.
+- CI success verifies compilation and package integrity only. In-game validation must confirm the Armor Yes button closes the prompt and inventory increases, then confirm Accessories page selection and purchase.
 
 ## [0.0.39] - 2026-12-15 (Testing)
 

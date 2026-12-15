@@ -58,7 +58,7 @@ jobs:
             throw "Plugin manifest not found at $manifest"
           }
           $manifestData = Get-Content $manifest -Raw | ConvertFrom-Json
-          if ($manifestData.AssemblyVersion -ne '0.0.40.0') {
+          if ($manifestData.AssemblyVersion -ne '0.0.41.0') {
             throw "Manifest AssemblyVersion mismatch: $($manifestData.AssemblyVersion)"
           }
           if (-not (Test-Path 'bin/Release/PoeticsFactory.dll')) {
@@ -69,7 +69,7 @@ jobs:
       - name: Upload testing plugin package
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.40
+          name: PoeticsFactory-v0.0.41
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
@@ -77,18 +77,18 @@ jobs:
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach')
         shell: pwsh
         run: |
-          git tag --force poetics-v0.0.40 $env:GITHUB_SHA
-          git push origin --force refs/tags/poetics-v0.0.40
+          git tag --force poetics-v0.0.41 $env:GITHUB_SHA
+          git push origin --force refs/tags/poetics-v0.0.41
 
       - name: Create GitHub Release and upload plugin package
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: poetics-v0.0.40
-          name: Poetics Factory v0.0.40
+          tag_name: poetics-v0.0.41
+          name: Poetics Factory v0.0.41
           target_commitish: ${{ github.sha }}
           body: |
-            Poetics Factory v0.0.40 testing release.
+            Poetics Factory v0.0.41 testing release.
 
             - Automatic Poetics gear exchange for the currently visible Item Exchange page.
             - Poetics threshold stops further duty re-queueing after the current duty.
@@ -105,12 +105,13 @@ jobs:
             - Cross-vendor workflow switches Weapons / Armor / Accessories and InclusionShop categories, confirms purchases and verifies inventory before advancing.
             - Currency Exchange reads both standard and two-AtkValue-shifted item/cost/callback arrays, prioritizing the expected Item ID so the selected page can resolve the correct live offer on client variants.
             - Currency Exchange validates the real 16-value item-bearing SelectYesno layout (item ID + name), accepts the documented +500,000 item-ID encoding only with a matching item name, and handles singular/plural English Poetics currency wording.
-            - After all validation passes, the plugin invokes native SelectYesno callback 0 directly; it does not treat a registered UI event dispatch as proof that Yes ran.
+            - Currency Exchange radio tabs and SelectYesno Yes use the exact ButtonClick registered on the owning addon; native SelectYesno callback 0 is only a fallback when no Yes-button click is registered.
             - Waiting-for-confirmation and inventory-verification states continue even when the Currency Exchange shop addon closes after opening the confirmation prompt. A still-visible prompt after callback is reported separately.
-            - Currency Exchange Armor / Accessories radio tabs commit selection through native AtkComponentRadioButton.SetActive() and log the resulting selected state.
+            - Purchase confirmation and inventory verification are bound to the captured vendor profile and continue if FFXIV clears the NPC Target during the confirmation transition.
+            - If the parent Currency Exchange addon closes after a confirmed purchase, the queue reopens that same vendor's exchange before continuing to the next selected item.
             - Vendor page timeouts log the expected Item ID and all parsed live offers; unresolved Currency Exchange targets stop safely instead of being silently skipped.
             - Zero-cost, mismatched or unreadable confirmation prompts are left untouched; suspicious zero-price offer rows are rejected.
-            - Developer Tools shows live vendor opener, purchase engine and shop-reader states during the global checked-gear workflow.
+            - Developer Tools distinguishes the global Automatic Purchase engine from the single-item Developer Purchase state.
             - Developer Tools and the Gear tab both provide an immediate test for all checked gear across required vendor locations; it uses real Poetics and respects the reserve.
             - Farming remains stopped after the exchange workflow completes; restarting farming is a manual action.
             - Migrate valid saved gear to the built-in Poetics vendor profiles and remove unsupported non-Poetics entries.
