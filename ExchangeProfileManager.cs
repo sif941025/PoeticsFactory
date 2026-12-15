@@ -346,6 +346,7 @@ internal sealed class ExchangeProfileManager
                 var inventory = InventoryManager.Instance();
                 if (inventory == null)
                 {
+                    inventoryReadFailed = true;
                     InventoryStatus = "Inventory manager is not available.";
                     return;
                 }
@@ -459,6 +460,13 @@ internal sealed class ExchangeProfileManager
             return false;
 
         RefreshInventory(clientState.IsLoggedIn, force: true);
+        if (inventoryReadFailed)
+        {
+            message = "Inventory could not be read safely; automatic purchasing was not started.";
+            AutomaticPurchaseStatus = message;
+            return false;
+        }
+
         RefreshExchangeShop(force: true);
         if (!shopReader.IsShopOpen)
         {
@@ -581,6 +589,12 @@ internal sealed class ExchangeProfileManager
         if (automaticPurchasePhase == AutomaticPurchasePhase.WaitingForInventory)
         {
             RefreshInventory(clientState.IsLoggedIn, force: true);
+            if (inventoryReadFailed)
+            {
+                StopAutomaticPurchase("Stopped because inventory could not be read for purchase verification.");
+                return;
+            }
+
             var currentCount = GetOwnedCount(automaticPurchaseItemId);
             if (currentCount > automaticPurchaseBaselineCount)
             {
@@ -652,6 +666,12 @@ internal sealed class ExchangeProfileManager
             }
 
             RefreshInventory(clientState.IsLoggedIn, force: true);
+            if (inventoryReadFailed)
+            {
+                StopAutomaticPurchase("Stopped because inventory could not be read before the next purchase.");
+                return;
+            }
+
             automaticPurchaseItemId = itemId;
             automaticPurchaseBaselineCount = GetOwnedCount(itemId);
 
