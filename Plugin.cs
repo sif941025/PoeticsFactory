@@ -91,6 +91,14 @@ public sealed class Plugin : IDalamudPlugin
             SaveConfiguration();
         }
 
+        if (configuration.Version < 7)
+        {
+            // v0.0.20 adds built-in Poetics vendor profiles while preserving existing exchange lists.
+            configuration.ExchangeProfiles ??= [];
+            configuration.Version = 7;
+            SaveConfiguration();
+        }
+
         // Blue Mage (ClassJob row 36) is not supported by the standard Poetics gear planner.
         if (configuration.SelectedGearJobId == 36)
         {
@@ -139,7 +147,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.16 loaded. NPC Duty Support, Party Duty Finder, Stylist integration, and live Poetics balance are available.");
+        log.Information("Poetics Factory v0.0.20 loaded. NPC Duty Support, Party Duty Finder, Stylist integration, and live Poetics balance are available.");
     }
 
     private void DrawUI()
@@ -168,7 +176,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         try
         {
-            configuration.Version = 6;
+            configuration.Version = 7;
             pluginInterface.SavePluginConfig(configuration);
         }
         catch (Exception ex)
