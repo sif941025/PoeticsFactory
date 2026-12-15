@@ -98,7 +98,7 @@ public sealed class Plugin : IDalamudPlugin
         inclusionShopReader = new InclusionShopReader(gameGui, log, gameDataCatalog);
         exchangeProfiles = new ExchangeProfileManager(
             configuration, clientState, targetManager, log, SaveConfiguration,
-            gameDataCatalog, inclusionShopReader, poeticsBalance);
+            gameDataCatalog, inclusionShopReader, poeticsBalance, dependencies);
         var commendation = new AutoCommendation(sigScanner, partyList, objectTable, clientState, log, Print);
         automation = new DutyAutomationController(
             dependencies,
