@@ -6,7 +6,7 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.38` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.39` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
@@ -19,7 +19,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.38` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.39` |
 
 ## Features
 
@@ -92,7 +92,7 @@ The vendor map positions also support nearest-aetheryte lookup through Lifestrea
 ## Limitations and testing status
 
 - The threshold-triggered workflow spans all required built-in vendor locations and switches the required Currency Exchange tab and InclusionShop category/subcategory for every checked item. Developer Tools live-offer scans and single visible-listing tests still operate on the currently displayed page.
-- Currency Exchange purchases use the native SelectYesno dialog. Before clicking Yes, the plugin verifies the requested item ID, localized item name, Poetics currency name and exact total cost. A zero-cost or mismatched prompt is left untouched. The separate ShopExchangeItemDialog path remains distinct. After a confirmed purchase, the plugin verifies the expected inventory increase and never resends a purchase callback automatically.
+- Currency Exchange purchases use the native item-bearing SelectYesno layout (16 AtkValues, with item ID and item name fields). Before clicking Yes, the plugin verifies the requested item ID (including the client's +500,000 encoded form), localized item name, Poetics currency wording (including English singular/plural) and exact total cost. It dispatches the control's registered event and falls back to native SelectYesno callback 0 only after every check passes. A zero-cost or mismatched prompt is left untouched. After confirmation, the plugin verifies the expected inventory increase and never resends a purchase request automatically.
 - The planner identifies augmented Poetics gear through stable game Item IDs and uses the current client language only for display. Unaugmented legacy pieces are not offered as direct Poetics shop purchases.
 - Stylist does not purchase missing items.
 - CI build/package success is not the same as live-client validation. Duty registration, cutscene detection, VNAV-to-BossMod hand-off, TextAdvance control ownership and Stylist hand-off still require in-game testing.
@@ -122,7 +122,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941
 
 Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
 
-**目前測試版本：** `v0.0.38` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+**目前測試版本：** `v0.0.39` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
 
 ### 功能
 
