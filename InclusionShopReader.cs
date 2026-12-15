@@ -647,8 +647,8 @@ internal sealed class InclusionShopReader
                     return true;
                 }
 
-                if (gameGui.GetAddonByName<AtkUnitBase>("ShopExchangeCurrencyDialog", 1) is { } currencyDialog &&
-                    currencyDialog->IsVisible && currencyDialog->IsReady)
+                var currencyDialog = gameGui.GetAddonByName<AtkUnitBase>("ShopExchangeCurrencyDialog", 1);
+                if (currencyDialog != null && currencyDialog->IsVisible && currencyDialog->IsReady)
                 {
                     message = "The game opened ShopExchangeCurrencyDialog, which requires a separately validated quantity layout. It was left untouched.";
                     return false;
