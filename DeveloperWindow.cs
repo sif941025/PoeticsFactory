@@ -39,14 +39,18 @@ internal sealed class DeveloperWindow : Window
         {
             exchangeProfiles.RefreshExchangeShop(force: true);
             exchangeProfiles.RefreshInventory(exchangeProfiles.IsLoggedIn, force: true);
+            lastActionMessage = "Shop and inventory scan requested.";
         }
         ImGui.SameLine();
         if (ImGui.Button("Refresh game item data", new Vector2(210, 32)))
+        {
             exchangeProfiles.RefreshGameData();
+            lastActionMessage = exchangeProfiles.Status;
+        }
 
         ImGui.TextWrapped(exchangeProfiles.ShopStatus);
         ImGui.TextDisabled(exchangeProfiles.InventoryStatus);
-        ImGui.TextDisabled($"Shop open: {(exchangeProfiles.IsShopOpen ? "YES" : "NO")}  ·  Confirmation open: {(exchangeProfiles.IsPurchaseConfirmationOpen ? "YES" : "NO")}  ·  Currency balance: {exchangeProfiles.ShopCurrencyBalance:N0}");
+        ImGui.TextDisabled($"Shop open: {(exchangeProfiles.IsShopOpen ? "YES" : "NO")}  ·  Confirmation open: {(exchangeProfiles.IsPurchaseConfirmationOpen ? "YES" : "NO")}  ·  Currency balance: {exchangeProfiles.ShopCurrencyBalance:N0}");\n        ImGui.TextWrapped(lastActionMessage);
 
         ImGui.Spacing();
         ImGui.Separator();
@@ -105,7 +109,9 @@ internal sealed class DeveloperWindow : Window
                 ImGui.BeginDisabled(!entry.Enabled || missing <= 0 || listing == null);
                 if (ImGui.Button("Request exchange for this item", new Vector2(260, 27)))
                 {
-                    if (!exchangeProfiles.TryRequestDeveloperPurchase(entry, out var result))
+                    var success = exchangeProfiles.TryRequestDeveloperPurchase(entry, out var result);
+                    lastActionMessage = result;
+                    if (!success)
                         ImGui.SetTooltip(result);
                 }
                 ImGui.EndDisabled();
@@ -138,7 +144,9 @@ internal sealed class DeveloperWindow : Window
                 ImGui.BeginDisabled(!exchangeProfiles.IsShopOpen);
                 if (ImGui.SmallButton("Test exchange ×1"))
                 {
-                    if (!exchangeProfiles.TryRequestDeveloperListingPurchase(listing, 1, out var result))
+                    var success = exchangeProfiles.TryRequestDeveloperListingPurchase(listing, 1, out var result);
+                    lastActionMessage = result;
+                    if (!success)
                         ImGui.SetTooltip(result);
                 }
                 ImGui.EndDisabled();
