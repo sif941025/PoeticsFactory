@@ -2,7 +2,7 @@
   "Author": "SIF Shifts",
   "Name": "Poetics Factory",
   "InternalName": "PoeticsFactory",
-  "AssemblyVersion": "0.0.35.0",
+  "AssemblyVersion": "0.0.36.0",
   "Description": "Poetics-only gear exchange for all five built-in vendor levels, strict item-level route matching and reliable vendor interaction, automatic Currency Exchange page switching, native Exchange confirmation and inventory verification.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
