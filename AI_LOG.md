@@ -4,7 +4,7 @@
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-15 17:24 (Asia/Taipei)**
+> Last updated: **2026-12-15 17:28 (Asia/Taipei)**
 
 ---
 
@@ -48,7 +48,7 @@
 - Base：`feature/automatic-exchange-purchasing`
 - Head：`test/v0.0.21-vnav-vendor-approach`
 - 狀態：**Open / Draft / 尚未合併**
-- PR head SHA：`e4e42e41f0920db97f5600e3996f8b15c3d41a74`
+- PR head SHA：`7e0f9cf9a9525b45bfb6db59610a6f7874c62cf7`
 - 不要宣稱 PR 已合併。若後續 PR 狀態改變，請重新查 GitHub。
 
 ### 最新測試版
@@ -77,7 +77,7 @@
 ### 預設 main 分支注意事項
 
 - Repository default branch：`main`
-- main HEAD（建立交接紀錄後）：`c7dadf1415c3c31a0977d543268ba3b25336636f`
+- main HEAD（本次 AI_LOG 與 README commits 完成後）：`d1c0e5990f3283215b9abfeb55af7da08d351e61`
 - 已修改 `.github/workflows/poetics-factory-testing.yml`，對 `AI_LOG.md`、`README.md`、`CHANGELOG.md` 設定 `paths-ignore`，避免純交接紀錄／文件更新不斷觸發舊版 main 的測試封裝工作。
 - main 的 `PoeticsFactory.csproj` 仍為 v0.0.14。
 - main README / CHANGELOG 也仍描述 v0.0.14。
@@ -240,5 +240,6 @@
 - active branch README commit / current HEAD：`7e0f9cf9a9525b45bfb6db59610a6f7874c62cf7`。
 - README-only branch build runs 49507894181 與 49507884247 均成功；v0.0.37 Release ZIP 被重新封裝，最新資產大小 124,111 bytes。
 - 修改 main 的 `.github/workflows/poetics-factory-testing.yml`，對 AI_LOG / README / CHANGELOG 文件更新設定 `paths-ignore`，避免後續只追加 AI log 時觸發舊版 main 的測試封裝。
+- main workflow run 49508100201 是 workflow 檔本身變更所觸發，執行舊版 main 的 v0.0.14 build/release；它不代表 v0.0.37 來源更新，也不會改 GuildhestLooper 的 v0.0.37 pluginmaster URL。純 AI_LOG / README / CHANGELOG 更新已被 paths-ignore 排除。
 - 最新 v0.0.37 Release URL 與 GuildhestLooper pluginmaster 仍指向相同版本。
 - v0.0.37 遊戲內購買驗證仍等待使用者回報。
