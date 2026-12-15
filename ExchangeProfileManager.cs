@@ -852,6 +852,15 @@ internal sealed class ExchangeProfileManager
                     {
                         if (now >= automaticPurchasePageSwitchDeadlineUtc)
                         {
+                            if (shopReader.IsCurrencyExchangeShop)
+                            {
+                                var offers = string.Join(" | ", shopReader.Listings.Select(x =>
+                                    $"{x.ItemId}:{x.Name} ({x.CostPerItem}, row {x.Index})"));
+                                StopAutomaticPurchase(
+                                    $"Stopped: the selected Currency Exchange page did not expose {item?.Name ?? entry.ItemName} (Item ID {itemId}). {shopReader.Status} Offers: {offers}");
+                                return;
+                            }
+
                             var unavailableName = item?.Name ?? entry.ItemName;
                             if (!automaticPurchaseUnavailable.Contains(unavailableName, StringComparer.Ordinal))
                                 automaticPurchaseUnavailable.Add(unavailableName);
@@ -871,6 +880,15 @@ internal sealed class ExchangeProfileManager
                 {
                     if (now >= automaticPurchasePageSwitchDeadlineUtc)
                     {
+                        if (shopReader.IsCurrencyExchangeShop)
+                        {
+                            var offers = string.Join(" | ", shopReader.Listings.Select(x =>
+                                $"{x.ItemId}:{x.Name} ({x.CostPerItem}, row {x.Index})"));
+                            StopAutomaticPurchase(
+                                $"Stopped: the selected Currency Exchange page could not be resolved for {item?.Name ?? entry.ItemName} (Item ID {itemId}). {pageMessage} {shopReader.Status} Offers: {offers}");
+                            return;
+                        }
+
                         var unavailableName = item?.Name ?? entry.ItemName;
                         if (!automaticPurchaseUnavailable.Contains(unavailableName, StringComparer.Ordinal))
                             automaticPurchaseUnavailable.Add(unavailableName);
