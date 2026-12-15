@@ -133,6 +133,7 @@ public sealed class Plugin : IDalamudPlugin
             stylist,
             partyList,
             poeticsBalance,
+            exchangeProfiles,
             SaveConfiguration);
 
         developerWindow = new DeveloperWindow(exchangeProfiles);
