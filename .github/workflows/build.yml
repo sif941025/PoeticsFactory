@@ -120,7 +120,8 @@ jobs:
             - Vendor page timeouts log the expected Item ID and all parsed live offers; unresolved Currency Exchange targets stop safely instead of being silently skipped.
             - Zero-cost, mismatched or unreadable confirmation prompts are left untouched; suspicious zero-price offer rows are rejected.
             - The Gear tab exposes one manual entry point to run the same production multi-vendor purchase workflow used by the Poetics threshold trigger.
-            - Farming remains stopped after the exchange workflow completes; restarting farming is a manual action.
+            - After every required vendor exchange is verified, automatically resume the same farming mode (NPC Duty Support or Party Duty Finder) that was active before the threshold trigger. If no checked gear is missing, resume without starting a vendor route. If an exchange fails or is cancelled, keep farming paused and report the reason.
+            - Latch the Poetics threshold after a trigger and re-arm it only after the live balance falls below the configured threshold, preventing repeated no-op exchange cycles.
             - Migrate valid saved gear to the built-in Poetics vendor profiles and remove unsupported non-Poetics entries.
             - Currency Exchange callback handling: FireCallback's boolean return is diagnostic only; continue to the live item-bearing SelectYesno validation because the client can open the prompt while returning false.
             - Currency Exchange callback fix: FireCallback's boolean return is diagnostic only. Continue to inspect the live item-bearing SelectYesno dialog, then validate the expected item ID, localized name, currency and exact total cost before dispatching the native Yes event.
