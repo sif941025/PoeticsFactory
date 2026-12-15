@@ -116,8 +116,7 @@ jobs:
             - If the parent Currency Exchange addon closes after a confirmed purchase, the queue reopens that same vendor's exchange before continuing to the next selected item.
             - Vendor page timeouts log the expected Item ID and all parsed live offers; unresolved Currency Exchange targets stop safely instead of being silently skipped.
             - Zero-cost, mismatched or unreadable confirmation prompts are left untouched; suspicious zero-price offer rows are rejected.
-            - Developer Tools distinguishes the global Automatic Purchase engine from the single-item Developer Purchase state.
-            - Developer Tools and the Gear tab both provide an immediate test for all checked gear across required vendor locations; it uses real Poetics and respects the reserve.
+            - The Gear tab exposes one manual entry point to run the same production multi-vendor purchase workflow used by the Poetics threshold trigger.
             - Farming remains stopped after the exchange workflow completes; restarting farming is a manual action.
             - Migrate valid saved gear to the built-in Poetics vendor profiles and remove unsupported non-Poetics entries.
             - Navigation timeouts, stop control, logout and profile-change safeguards.
