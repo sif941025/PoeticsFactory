@@ -8,6 +8,7 @@ on:
       - test/v0.0.21-vnav-vendor-approach
       - test/v0.0.45-framework-update
       - test/v0.0.46-eventdata-restore
+      - test/v0.0.47-currency-exchange-callback
   pull_request:
     branches:
       - main
@@ -60,7 +61,7 @@ jobs:
             throw "Plugin manifest not found at $manifest"
           }
           $manifestData = Get-Content $manifest -Raw | ConvertFrom-Json
-          if ($manifestData.AssemblyVersion -ne '0.0.46.0') {
+          if ($manifestData.AssemblyVersion -ne '0.0.47.0') {
             throw "Manifest AssemblyVersion mismatch: $($manifestData.AssemblyVersion)"
           }
           if (-not (Test-Path 'bin/Release/PoeticsFactory.dll')) {
@@ -71,26 +72,26 @@ jobs:
       - name: Upload testing plugin package
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.46
+          name: PoeticsFactory-v0.0.47
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
       - name: Move testing tag to this commit
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/test/v0.0.47-currency-exchange-callback')
         shell: pwsh
         run: |
-          git tag --force poetics-v0.0.46 $env:GITHUB_SHA
-          git push origin --force refs/tags/poetics-v0.0.46
+          git tag --force poetics-v0.0.47 $env:GITHUB_SHA
+          git push origin --force refs/tags/poetics-v0.0.47
 
       - name: Create GitHub Release and upload plugin package
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/test/v0.0.47-currency-exchange-callback')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: poetics-v0.0.46
-          name: Poetics Factory v0.0.46
+          tag_name: poetics-v0.0.47
+          name: Poetics Factory v0.0.47
           target_commitish: ${{ github.sha }}
           body: |
-            Poetics Factory v0.0.46 testing release.
+            Poetics Factory v0.0.47 testing release.
 
             - Automatic Poetics gear exchange for the currently visible Item Exchange page.
             - Poetics threshold stops further duty re-queueing after the current duty.
@@ -121,7 +122,9 @@ jobs:
             - The Gear tab exposes one manual entry point to run the same production multi-vendor purchase workflow used by the Poetics threshold trigger.
             - Farming remains stopped after the exchange workflow completes; restarting farming is a manual action.
             - Migrate valid saved gear to the built-in Poetics vendor profiles and remove unsupported non-Poetics entries.
-            - v0.0.46 native event fix: validates the owning addon listener, selects only the unique non-global registered ButtonClick, preserves the full AtkEvent, and passes a non-null initialized AtkEventData pointer to ReceiveEvent. Retains the v0.0.45 IFramework.Update execution context; UiBuilder.Draw only renders the plugin window.
+            - Currency Exchange callback handling: FireCallback's boolean return is diagnostic only; continue to the live item-bearing SelectYesno validation because the client can open the prompt while returning false.
+            - Currency Exchange callback fix: FireCallback's boolean return is diagnostic only. Continue to inspect the live item-bearing SelectYesno dialog, then validate the expected item ID, localized name, currency and exact total cost before dispatching the native Yes event.
+            - v0.0.47 native event fix: validates the owning addon listener, selects only the unique non-global registered ButtonClick, preserves the full AtkEvent, and passes a non-null initialized AtkEventData pointer to ReceiveEvent. Retains the v0.0.45 IFramework.Update execution context; UiBuilder.Draw only renders the plugin window.
             - Navigation timeouts, stop control, logout and profile-change safeguards.
             - Gear planner, item-level display, and developer testing tools.
           files: poetics-factory-latest.zip

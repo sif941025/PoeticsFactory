@@ -6,9 +6,9 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.46` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.47` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
-**v0.0.46 native event fix:** Restored the v0.0.42 listener validation and `ButtonClick` event-chain filtering, and restored the initialized, non-null `AtkEventData` pointer passed to `ReceiveEvent`. Retains the v0.0.45 `IFramework.Update` execution context; `UiBuilder.Draw` only renders the plugin window.
+**v0.0.47 Currency Exchange callback fix:** `FireCallback()` returning `false` no longer aborts a purchase request. The callback result is logged for diagnostics; the purchase state machine instead waits for the live item-bearing confirmation dialog, validates the item ID, localized name, Poetics currency and exact total cost, then dispatches the registered native Yes event. A purchase is counted only after both the Poetics deduction and inventory increase are verified. The v0.0.46 native event validation and `IFramework.Update` execution context are retained.
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
@@ -21,7 +21,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.46` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.47` |
 
 ## Features
 
@@ -124,7 +124,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941
 
 Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
 
-**目前測試版本：** `v0.0.46` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+**目前測試版本：** `v0.0.47` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
 
 ### 功能
 
