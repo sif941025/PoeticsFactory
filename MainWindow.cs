@@ -520,7 +520,7 @@ internal sealed class MainWindow : Window
             {
                 var selected = exchangeProfiles.SelectedProfile?.Id == profile.Id;
                 var label = profile.IsBuiltInPreset
-                    ? $"Lv.{profile.GearLevel} · {profile.NpcName} · {profile.Name.Split('·').Last().Trim()}"
+                    ? $"Lv.{profile.GearLevel} · {profile.Name} · {profile.LocationName}"
                     : $"{profile.Name}  ·  Territory {profile.TerritoryId}  ·  NPC {profile.NpcBaseId}";
                 if (ImGui.Selectable(label, selected))
                     exchangeProfiles.SelectProfile(profile.Id);
