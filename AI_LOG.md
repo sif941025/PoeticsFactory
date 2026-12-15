@@ -4,7 +4,20 @@
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-15 19:20 (Asia/Taipei)**
+> Last updated: **2026-12-15 21:12 (Asia/Taipei)**
+
+## Latest active testing state — v0.0.47 (supersedes older release snapshots)
+
+- Latest tested source base: `test/v0.0.46-eventdata-restore`, commit `14c64f1cd19743da5d391cc0be1b5f89e35791d4` (Poetics Factory v0.0.46).
+- Current fix branch: `test/v0.0.47-currency-exchange-callback`.
+- Current branch HEAD: `a17f6dbe6ef88ae6695738a630cc8c0197ca1c38`.
+- v0.0.47 fixes the Currency Exchange request gate: the game can open the item-bearing SelectYesno dialog while `FireCallback()` returns `false`; the return value is now diagnostic only, and the state machine proceeds to validate the live prompt.
+- The existing item ID, localized item name, Poetics currency, exact total price, native Yes-button dispatch, and dual inventory/currency verification remain required. The purchase request itself is still sent once; it is not retried automatically.
+- v0.0.47 build/package verification: GitHub Actions run `49547556500` — success.
+- Testing release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.47>
+- ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.47/poetics-factory-latest.zip> (120,974 bytes).
+- Shared Dalamud manifest updated to `0.0.47.0` in `sif941025/GuildhestLooper` commit `43a069f43c96bdd372a342fdc76c75baca19e27a`; Install / Update / Testing all point to the v0.0.47 ZIP.
+- Important: CI verifies compilation and packaging only. Live FFXIV validation is still pending. Success must be confirmed by the confirmation dialog closing, Poetics decreasing by the exact price, and the item count increasing by one.
 
 ---
 
@@ -433,3 +446,17 @@
 - Custom GuildhestLooper plugin manifest updated to `0.0.44.0`; Install / Update / Testing URLs all point to the v0.0.44 ZIP.
 - PR #3 remains Open / Draft / not merged; head SHA is `9e41acd77f4d98aacc7a555f98483307e9aede67`.
 - **In-game purchase remains unverified.** CI proves compile/package only. The next test should check one missing item with sufficient Poetics, trigger the single production selected-gear exchange, and verify that the native confirmation closes, Poetics decreases by the exact price, and the target item count increases by one. Do not mark success from callback dispatch alone.
+
+
+### 2026-12-15 21:12 Asia/Taipei — v0.0.47 Currency Exchange callback return fix and testing release
+
+- User reported the purchase confirmation dialog remains open and the plugin status says the game rejected the Currency Exchange purchase callback.
+- Started from the actual latest v0.0.46 branch `test/v0.0.46-eventdata-restore` at `14c64f1cd19743da5d391cc0be1b5f89e35791d4`; did not use the older v0.0.44-era branch.
+- Root cause found in v0.0.46 `InclusionShopReader.TryRequestPurchaseConfirmation`: it treated `addon->FireCallback(3, values, true) == false` as a definitive rejection and returned before moving `TickAutomaticPurchase` into `WaitingForConfirmation`. The user's screenshot demonstrated the native item-bearing confirmation can nevertheless be opened by the game.
+- Created `test/v0.0.47-currency-exchange-callback` from the v0.0.46 branch. Changed the Currency Exchange callback bool to diagnostic-only, logged its result, and allowed the existing purchase state machine to wait for the live confirmation dialog. The request is still sent once; no duplicate purchase request was introduced.
+- Retained v0.0.46 safety: validate item-bearing SelectYesno layout, expected Item ID (including supported encoded form), localized item name, Poetics currency and exact total cost; use validated native Yes ButtonClick dispatch with the full AtkEvent and initialized non-null AtkEventData; require both exact currency deduction and inventory increase to count success.
+- Updated version metadata to 0.0.47.0, corrected the in-game header from stale v0.0.44 to v0.0.47, and updated README, CHANGELOG and the release workflow.
+- Build/package CI run `49547556500` succeeded, including manifest/package verification, artifact upload, testing tag move and GitHub Release creation.
+- Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.47>; ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.47/poetics-factory-latest.zip>.
+- Updated GuildhestLooper `pluginmaster.json` to `0.0.47.0` and the v0.0.47 download URL in commit `43a069f43c96bdd372a342fdc76c75baca19e27a`.
+- Live in-game transaction validation remains pending; do not claim the purchase is fixed until the native prompt closes, Poetics decreases by the expected cost, and the item enters inventory.
