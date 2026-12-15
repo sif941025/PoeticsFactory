@@ -102,11 +102,12 @@ public sealed class Plugin : IDalamudPlugin
         dependencies.Refresh();
         stylist = new StylistIntegration(pluginInterface, commandManager, log);
         poeticsBalance = new PoeticsBalanceReader(log);
+        var travelService = new LifestreamTravelService(pluginInterface, dataManager, log);
         gameDataCatalog = new GameDataCatalog(dataManager, log);
         inclusionShopReader = new InclusionShopReader(gameGui, log, gameDataCatalog);
         exchangeProfiles = new ExchangeProfileManager(
             configuration, clientState, targetManager, log, SaveConfiguration,
-            gameDataCatalog, inclusionShopReader, poeticsBalance);
+            gameDataCatalog, inclusionShopReader, poeticsBalance, travelService);
         var commendation = new AutoCommendation(sigScanner, partyList, objectTable, clientState, log, Print);
         automation = new DutyAutomationController(
             dependencies,
