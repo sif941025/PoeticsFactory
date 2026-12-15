@@ -168,7 +168,7 @@ internal sealed class VendorNavigationController
         if (phase == NavigationPhase.MovingToVendor)
         {
             var vendor = FindVendor();
-            var player = clientState.LocalPlayer;
+            var player = objectTable.LocalPlayer;
             if (vendor != null && player != null)
             {
                 var distance = Vector3.Distance(player.Position, vendor.Position);
@@ -209,7 +209,7 @@ internal sealed class VendorNavigationController
             return;
         }
 
-        var player = clientState.LocalPlayer;
+        var player = objectTable.LocalPlayer;
         if (player == null)
         {
             Status = "Waiting for the local player object...";
