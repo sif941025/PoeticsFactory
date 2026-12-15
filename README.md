@@ -8,6 +8,8 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 
 **Current testing build:** `v0.0.14` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
+**AI development handoff:** [Read AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before continuing development. The default `main` source is an older v0.0.14 snapshot; the active v0.0.37 implementation is maintained on [`test/v0.0.21-vnav-vendor-approach`](https://github.com/sif941025/PoeticsFactory/tree/test/v0.0.21-vnav-vendor-approach).
+
 **Plugin collection:** [SIF Shifts website](https://sif941025.github.io/GuildhestLooper/) · [Guildhest Looper source](https://github.com/sif941025/GuildhestLooper) · [Poetics Factory product page](https://sif941025.github.io/GuildhestLooper/poetics-factory/)
 
 > Third-party community plugin; not affiliated with Square Enix. Automated gameplay may be subject to the game's rules and plugin policies. Use at your own discretion.
