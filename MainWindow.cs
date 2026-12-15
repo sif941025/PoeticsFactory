@@ -547,6 +547,22 @@ internal sealed class MainWindow : Window
             ImGui.TextDisabled($"Nearest aetheryte: unavailable — {travelMessage}");
 
         ImGui.Spacing();
+        DrawSection("Open selected Poetics shop", "At the selected vendor, the plugin interacts with the live NPC and selects the Poetics exchange menu for your first enabled missing item.");
+        ImGui.BeginDisabled(automation.IsRunning || exchangeProfiles.IsVendorShopOpening || exchangeProfiles.IsShopOpen);
+        if (ImGui.Button("Open selected vendor's Poetics shop", new Vector2(300, 32)))
+        {
+            if (!exchangeProfiles.TryOpenSelectedVendorShop(out var result))
+                ImGui.SetTooltip(result);
+        }
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.BeginDisabled(!exchangeProfiles.IsVendorShopOpening);
+        if (ImGui.Button("Stop shop opening", new Vector2(160, 32)))
+            exchangeProfiles.StopVendorShopOpener();
+        ImGui.EndDisabled();
+        ImGui.TextWrapped(exchangeProfiles.VendorShopOpeningStatus);
+
+        ImGui.Spacing();
         DrawSection("Travel to selected vendor", "Lifestream handles the aetheryte transfer. After arriving, Poetics Factory finds the live NPC and uses VNAV to walk into interaction range.");
         ImGui.BeginDisabled(automation.IsRunning || exchangeProfiles.IsVendorNavigationRunning);
         if (ImGui.Button("Travel to selected vendor", new Vector2(260, 32)))
