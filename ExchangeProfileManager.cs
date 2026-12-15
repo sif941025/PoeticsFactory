@@ -6,7 +6,7 @@ namespace PoeticsFactory;
 
 /// <summary>
 /// Persists exchange profiles, performs localized game-data item search,
-/// scans inventory, and exposes a guarded developer-only Item Exchange test path.
+/// scans inventory, and coordinates guarded automatic and developer Item Exchange purchases.
 /// </summary>
 internal sealed class ExchangeProfileManager
 {
@@ -495,7 +495,6 @@ internal sealed class ExchangeProfileManager
         automaticPurchaseProfileId = profile.Id;
         automaticPurchaseCursor = 0;
         automaticPurchaseItemId = 0;
-        automaticPurchaseQuantity = 0;
         automaticPurchaseBaselineCount = 0;
         automaticPurchaseSuccessCount = 0;
         automaticPurchaseUnavailable.Clear();
