@@ -170,6 +170,7 @@ public sealed class Plugin : IDalamudPlugin
         exchangeProfiles.TickVendorShopOpener();
         exchangeProfiles.TickDeveloperPurchase();
         exchangeProfiles.TickAutomaticPurchase();
+        exchangeProfiles.TickGearExchangeWorkflow();
         stylist.Update();
         dependencies.TickVnav();
         automation.Update();
