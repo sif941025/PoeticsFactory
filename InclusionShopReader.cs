@@ -21,6 +21,12 @@ internal sealed class InclusionShopReader
     private const int CurrencyItemIdStartIndex = 1066;
     private const int CurrencyCostStartIndex = 456;
     private const int CurrencyRowIndexStartIndex = 1310;
+    // Some client versions expose ShopExchangeCurrency item/cost/callback arrays
+    // two AtkValue slots earlier. Keep both layouts and select by target Item ID
+    // and the amount of valid game-item data rather than assuming one client layout.
+    private const int CurrencyItemIdFallbackStartIndex = 1064;
+    private const int CurrencyCostFallbackStartIndex = 454;
+    private const int CurrencyRowIndexFallbackStartIndex = 1308;
     private const int EntryCountValueIndex = 298;
     private const int FirstEntryValueIndex = 300;
     private const int EntryStride = 18;
@@ -39,6 +45,7 @@ internal sealed class InclusionShopReader
     private readonly GameDataCatalog catalog;
     private DateTime nextScanUtc = DateTime.MinValue;
     private ExchangeShopKind shopKind;
+    private uint preferredCurrencyItemId;
 
     private enum ExchangeShopKind { None, InclusionShop, CurrencyExchange }
 
@@ -74,7 +81,9 @@ internal sealed class InclusionShopReader
                     ? -1
                     : (int)currencyAddon->AtkValues[CurrencyEntryCountValueIndex].UInt;
                 var lastRequiredIndex = count <= 0 ? CurrencyRowIndexStartIndex :
-                    CurrencyRowIndexStartIndex + Math.Min(count, MaxVisibleEntries) - 1;
+                    Math.Max(
+                        CurrencyRowIndexStartIndex,
+                        CurrencyRowIndexFallbackStartIndex) + Math.Min(count, MaxVisibleEntries) - 1;
                 if (count < 0 || currencyAddon->AtkValuesCount <= lastRequiredIndex)
                 {
                     IsShopOpen = false;
@@ -89,37 +98,47 @@ internal sealed class InclusionShopReader
                     shopKind = ExchangeShopKind.CurrencyExchange;
                     CurrencyBalance = currencyAddon->AtkValues[CurrencyBalanceValueIndex].UInt;
                     var entryCount = Math.Min(count, MaxVisibleEntries);
-                    var results = new List<ExchangeShopListing>(entryCount);
-                    var seenItemIds = new HashSet<uint>();
-                    var seenCallbackRows = new HashSet<uint>();
-                    for (var i = 0; i < entryCount; i++)
-                    {
-                        var itemId = currencyAddon->AtkValues[CurrencyItemIdStartIndex + i].UInt;
-                        if (itemId == 0)
-                            continue;
 
-                        var item = catalog.FindItem(itemId);
-                        var name = item?.Name ?? $"Unknown item {itemId}";
-                        var cost = currencyAddon->AtkValues[CurrencyCostStartIndex + i].UInt;
-                        var rowIndex = currencyAddon->AtkValues[CurrencyRowIndexStartIndex + i].UInt;
+                    var standard = ReadCurrencyExchangeListings(
+                        currencyAddon,
+                        entryCount,
+                        CurrencyItemIdStartIndex,
+                        CurrencyCostStartIndex,
+                        CurrencyRowIndexStartIndex,
+                        "standard +0");
+                    var shifted = ReadCurrencyExchangeListings(
+                        currencyAddon,
+                        entryCount,
+                        CurrencyItemIdFallbackStartIndex,
+                        CurrencyCostFallbackStartIndex,
+                        CurrencyRowIndexFallbackStartIndex,
+                        "shifted -2");
 
-                        // The shop exposes visible-row arrays and a separate callback-row array.
-                        // Reject ambiguous or empty-cost rows instead of ever submitting an invalid exchange.
-                        if (cost == 0 || rowIndex >= 122 ||
-                            !seenItemIds.Add(itemId) || !seenCallbackRows.Add(rowIndex))
-                        {
-                            log.Warning(
-                                "Rejected suspicious Currency Exchange row {VisibleRow}: item {ItemId}, cost {Cost}, callback row {CallbackRow}.",
-                                i, itemId, cost, rowIndex);
-                            continue;
-                        }
+                    var standardHasTarget = preferredCurrencyItemId > 0 &&
+                                            standard.Any(x => x.ItemId == preferredCurrencyItemId);
+                    var shiftedHasTarget = preferredCurrencyItemId > 0 &&
+                                           shifted.Any(x => x.ItemId == preferredCurrencyItemId);
+                    var standardScore = ScoreCurrencyExchangeListings(standard);
+                    var shiftedScore = ScoreCurrencyExchangeListings(shifted);
 
-                        results.Add(new ExchangeShopListing(
-                            (int)rowIndex, itemId, name, 0, cost, 99, true));
-                    }
+                    var useShifted = shiftedHasTarget && !standardHasTarget ||
+                                     shiftedHasTarget == standardHasTarget && shiftedScore > standardScore;
+                    Listings = useShifted ? shifted : standard;
+                    var selectedLayout = useShifted ? "shifted -2 (1064/454/1308)" : "standard +0 (1066/456/1310)";
+                    var targetStatus = preferredCurrencyItemId == 0
+                        ? "no target item supplied"
+                        : (Listings.Any(x => x.ItemId == preferredCurrencyItemId)
+                            ? $"target {preferredCurrencyItemId} matched"
+                            : $"target {preferredCurrencyItemId} not found");
+                    Status = $"Currency Exchange detected — {Listings.Count} offers on the currently selected category; layout {selectedLayout}; {targetStatus}.";
 
-                    Listings = results;
-                    Status = $"Currency Exchange detected — {results.Count} offers on the currently selected category.";
+                    log.Information(
+                        "Currency Exchange layout scan: entries {EntryCount}; standard rows {StandardCount} score {StandardScore} target {StandardHasTarget}; shifted rows {ShiftedCount} score {ShiftedScore} target {ShiftedHasTarget}; selected {SelectedLayout}; expected Item ID {ExpectedItemId}. Offers: {Offers}",
+                        entryCount,
+                        standard.Count, standardScore, standardHasTarget,
+                        shifted.Count, shiftedScore, shiftedHasTarget,
+                        selectedLayout, preferredCurrencyItemId,
+                        string.Join(" | ", Listings.Select(x => $"{x.ItemId}:{x.Name}@{x.CostPerItem}/row{x.Index}")));
                 }
             }
             else
@@ -132,6 +151,7 @@ internal sealed class InclusionShopReader
                     Listings = [];
                     CurrencyBalance = 0;
                     shopKind = ExchangeShopKind.None;
+                    preferredCurrencyItemId = 0;
                     Status = "No supported exchange window is open. Open the vendor's Currency Exchange or Item Exchange page.";
                 }
                 else if (addon->AtkValues == null || addon->AtkValuesCount <= EntryCountValueIndex)
@@ -143,6 +163,7 @@ internal sealed class InclusionShopReader
                 }
                 else
                 {
+                    preferredCurrencyItemId = 0;
                     IsShopOpen = true;
                     shopKind = ExchangeShopKind.InclusionShop;
                     CurrencyBalance = addon->AtkValues[InclusionCurrencyBalanceValueIndex].UInt;
@@ -194,6 +215,64 @@ internal sealed class InclusionShopReader
         }
 
         return IsShopOpen;
+    }
+
+    private List<ExchangeShopListing> ReadCurrencyExchangeListings(
+        AtkUnitBase* addon,
+        int entryCount,
+        int itemIdStartIndex,
+        int costStartIndex,
+        int rowIndexStartIndex,
+        string layoutName)
+    {
+        var results = new List<ExchangeShopListing>(entryCount);
+        var seenItemIds = new HashSet<uint>();
+        var seenCallbackRows = new HashSet<uint>();
+
+        for (var i = 0; i < entryCount; i++)
+        {
+            var itemId = addon->AtkValues[itemIdStartIndex + i].UInt;
+            if (itemId == 0)
+                continue;
+
+            var item = catalog.FindItem(itemId);
+            var name = item?.Name ?? $"Unknown item {itemId}";
+            var cost = addon->AtkValues[costStartIndex + i].UInt;
+            var rowIndex = addon->AtkValues[rowIndexStartIndex + i].UInt;
+
+            if (cost == 0 || rowIndex >= 122 ||
+                !seenItemIds.Add(itemId) || !seenCallbackRows.Add(rowIndex))
+            {
+                log.Warning(
+                    "Rejected suspicious Currency Exchange row {VisibleRow} in {Layout}: item {ItemId}, cost {Cost}, callback row {CallbackRow}.",
+                    i, layoutName, itemId, cost, rowIndex);
+                continue;
+            }
+
+            results.Add(new ExchangeShopListing(
+                (int)rowIndex, itemId, name, 0, cost, 99, true));
+        }
+
+        return results;
+    }
+
+    private int ScoreCurrencyExchangeListings(IReadOnlyList<ExchangeShopListing> listings)
+    {
+        var score = listings.Count;
+        foreach (var listing in listings)
+        {
+            var item = catalog.FindItem(listing.ItemId);
+            if (item == null)
+                continue;
+
+            score += 10;
+            if (item.IsEquipment)
+                score += 100;
+            if (PoeticsVendorCatalog.IsSupportedPoeticsGear(item))
+                score += 1000;
+        }
+
+        return score;
     }
 
     /// <summary>
@@ -346,6 +425,11 @@ internal sealed class InclusionShopReader
             message = "The Currency Exchange window is not the active shop.";
             return false;
         }
+
+        // Remember the exact planned item so Refresh can select the correct client
+        // AtkValue layout if both the standard and shifted arrays contain plausible rows.
+        preferredCurrencyItemId = itemId;
+        Refresh(force: true);
 
         var item = catalog.FindItem(itemId);
         if (item is not { IsEquipment: true })
