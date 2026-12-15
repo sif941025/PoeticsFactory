@@ -72,7 +72,7 @@ internal sealed class MainWindow : Window
     {
         ImGui.TextColored(AccentColor, "POETICS FACTORY");
         ImGui.SameLine();
-        ImGui.TextDisabled("v0.0.30  |  TESTING");
+        ImGui.TextDisabled("v0.0.31  |  TESTING");
         ImGui.Text("Tomestone farming and exchange manager");
         ImGui.Separator();
     }
@@ -636,7 +636,7 @@ internal sealed class MainWindow : Window
         DrawSection("Purchase list", "Choose the quantity you want to own. Equipment is restricted to one copy. Costs update from the currently open Item Exchange page.");
 
         ImGui.Spacing();
-        DrawSection("Automatic Poetics purchasing", "Automatically switches InclusionShop categories for supported Poetics gear, requests the native exchange confirmation, and verifies each inventory increase. Currency Exchange tabs are currently selected manually.");
+        DrawSection("Automatic Poetics purchasing", "Automatically switches InclusionShop categories for supported Poetics gear, requests the native exchange confirmation, and verifies each inventory increase. Currency Exchange Weapons, Armor and Accessories tabs are selected automatically in purchase order.");
         ImGui.BeginDisabled(developerMode || exchangeProfiles.IsAutomaticPurchaseRunning || !exchangeProfiles.IsShopOpen);
         if (ImGui.Button("Start automatic purchasing", new Vector2(240, 30)))
         {
