@@ -52,7 +52,7 @@ internal sealed class DeveloperWindow : Window
         ImGui.TextWrapped(exchangeProfiles.ShopStatus);
         ImGui.TextDisabled(exchangeProfiles.InventoryStatus);
         ImGui.TextDisabled($"Shop open: {(exchangeProfiles.IsShopOpen ? "YES" : "NO")}  ·  Confirmation open: {(exchangeProfiles.IsPurchaseConfirmationOpen ? "YES" : "NO")}  ·  Currency balance: {exchangeProfiles.ShopCurrencyBalance:N0}");
-        ImGui.TextWrapped(lastActionMessage);\n        ImGui.TextWrapped(lastActionMessage);
+        ImGui.TextWrapped(lastActionMessage);
 
         ImGui.Spacing();
         ImGui.Separator();
