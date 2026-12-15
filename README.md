@@ -26,7 +26,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - Provides farming thresholds, reserve settings and gear-strategy options.
 - Includes built-in Poetics gear vendors and map positions for levels 50/60/70/80/90; no manual NPC recording is required for standard Poetics gear.
 - Searches item names from the active game data language (Japanese, English, German or French) and keeps Item IDs internal.
-- Plans Poetics equipment by combat job (excluding limited jobs such as Blue Mage), equipment level (50/60/70/80/90), item level and slot, with checkboxes for individual items.
+- Plans Poetics equipment globally by combat job (excluding limited jobs such as Blue Mage), equipment level (50/60/70/80/90), item level and slot; each checked item is automatically assigned to the correct built-in vendor.
 - Fixes equipment target quantity to one; non-equipment items can use custom target quantities.
 - Scans the currently open Item Exchange page, matches live offers to selected items, and calculates inventory gaps and currency costs.
 - Provides normal-mode automatic purchasing: selects the current-page offer, requests the native exchange dialog, confirms it, and verifies the inventory increase before moving to the next item.
