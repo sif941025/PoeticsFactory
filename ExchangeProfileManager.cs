@@ -604,16 +604,22 @@ internal sealed class ExchangeProfileManager
         if (!automaticPurchaseRunning || DateTime.UtcNow < nextAutomaticPurchaseTickUtc)
             return;
 
-        var profile = SelectedProfile;
-        if (!clientState.IsLoggedIn || profile == null || profile.Id != automaticPurchaseProfileId)
+        if (!clientState.IsLoggedIn)
         {
-            StopAutomaticPurchase("Stopped because the character logged out or the selected vendor profile changed.");
+            StopAutomaticPurchase("Stopped because the character logged out.");
             return;
         }
 
         if (!TryRecordTargetIsSelectedVendor(out var targetError))
         {
             StopAutomaticPurchase($"Stopped: {targetError}");
+            return;
+        }
+
+        var profile = SelectedProfile;
+        if (profile == null || profile.Id != automaticPurchaseProfileId)
+        {
+            StopAutomaticPurchase("Stopped because the selected vendor changed during automatic purchasing.");
             return;
         }
 
