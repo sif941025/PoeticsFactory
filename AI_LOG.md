@@ -414,3 +414,22 @@
 - GuildhestLooper custom plugin manifest updated from v0.0.42 to v0.0.43 in the main branch; Install / Update / Testing links point to the v0.0.43 ZIP.
 - PR #3 remains Open / Draft / not merged; branch head is `fd21e400f1b32ec30474e0483cbecd6836a2ce6f`.
 - **In-game testing remains required.** The CI runs prove compilation and release packaging only. The next live check is one Accessories item: start the all-checked-gear workflow with that single item, ensure the shop moves to ready and the purchase confirmation appears, then verify Poetics decreases and inventory increases by one. Only after that can the v0.0.42 native Yes-button fix be evaluated in-game.
+
+
+### 2026-12-15 — v0.0.44 purchase-core cleanup and native click refactor
+
+- User requested removal of unnecessary test controls and duplicate code so the next live validation can focus only on the key purchase action.
+- Removed `DeveloperWindow.cs` and its plugin registration/tick; removed Developer Mode state/gates, duplicate Developer Purchase state machine, single-item and live-offer test actions, manual test scan/refresh entry points, VNAV diagnostic-only buttons, unfinished Commands UI/configuration and unused gear-strategy UI/configuration.
+- Preserved production features: gear search/planning and checkboxes, built-in vendor profiles, Lifestream/VNAV travel, NPC interaction/shop opening, Currency Exchange Weapons/Armor/Accessories switching, InclusionShop category/subcategory selection, Poetics threshold and reserve controls, farming workflow, Stylist integration, live shop/inventory status and stop controls.
+- Consolidated immediate manual Gear execution and the Poetics threshold into the same production `StartGearExchangeWorkflow(out message)` entry point.
+- Replaced the strict registered-`ButtonClick` event-list filter with the established native button replay pattern used by ECommons `ClickAddonButton` / Ocean Trip `AtkButtonClicker`: locate the event pointer on the actual button OwnerNode and pass the original pointer directly to the owning addon's `ReceiveEvent`. Removed the separate `FireCallbackInt(0)` fallback so there is one confirmation-click mechanism.
+- Added `LoadedState == Loaded` and `IsFullyLoaded()` gating for Currency Exchange tab clicks, SelectYesno Yes and ShopExchangeItemDialog confirmation.
+- Added transaction evidence: capture exact pre-purchase item count and Poetics balance; after Yes, require both the requested inventory increment and at least the exact expected Poetics deduction before counting a purchase.
+- Added safe bounded retry: at most three Yes event dispatches, only while the same confirmation remains open and neither the target inventory count nor Poetics balance has moved. Once either signal changes, no further Yes dispatch is allowed.
+- Source commit: `9e41acd77f4d98aacc7a555f98483307e9aede67`.
+- Push CI run `49537639779` and PR validation run `49537631599` both completed successfully on that source SHA. Build/package CI passed; DeveloperWindow.cs is absent from the test branch tree.
+- Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.44>.
+- ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.44/poetics-factory-latest.zip> (120,281 bytes).
+- Custom GuildhestLooper plugin manifest updated to `0.0.44.0`; Install / Update / Testing URLs all point to the v0.0.44 ZIP.
+- PR #3 remains Open / Draft / not merged; head SHA is `9e41acd77f4d98aacc7a555f98483307e9aede67`.
+- **In-game purchase remains unverified.** CI proves compile/package only. The next test should check one missing item with sufficient Poetics, trigger the single production selected-gear exchange, and verify that the native confirmation closes, Poetics decreases by the exact price, and the target item count increases by one. Do not mark success from callback dispatch alone.
