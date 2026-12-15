@@ -3,8 +3,8 @@
 ## [0.0.20] - 2026-12-15 (Testing)
 
 - Added built-in Poetics vendor locations for Ironworks, Shire, Scaevan, Cryptlurker and Credendum equipment.
-- Added the correct NPC profiles for split weapon and armor/accessory exchanges at levels 70 and 80.
-- Gear selections no longer require a manually recorded NPC; each item is routed to its built-in vendor profile by gear family, level and equipment slot.
+- Preconfigured the five primary Tomestone of Poetics exchange NPCs: Auriana, Hismena, Enna, Aymark and Cihanti. Each sells the matching standard gear family, including weapons, armor and accessories.
+- Gear selections no longer require a manually recorded NPC; each item is routed to the correct built-in vendor profile by gear family and level.
 - Added stable game Item ID matching so Poetics vendor routing works independently of the client display language.
 - Added built-in map positions and runtime conversion to world coordinates for nearest-aetheryte lookup through Lifestream.
 - Preserved manually recorded custom vendor profiles for non-standard exchange items.
