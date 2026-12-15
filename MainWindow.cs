@@ -519,6 +519,10 @@ internal sealed class MainWindow : Window
 
         ImGui.TextDisabled($"Vendor: {selectedProfile.NpcName}  ·  Base ID: {selectedProfile.NpcBaseId}");
         ImGui.TextDisabled($"Territory: {selectedProfile.TerritoryId}");
+        if (exchangeProfiles.TryGetNearestVendorAetheryte(out var nearestAetheryte, out var nearestDistance, out var travelMessage))
+            ImGui.TextDisabled($"Nearest aetheryte: {nearestAetheryte} · {nearestDistance:F1} yalms from vendor");
+        else
+            ImGui.TextDisabled($"Nearest aetheryte: unavailable — {travelMessage}");
 
         if (ImGui.Button("Remove selected profile"))
         {
