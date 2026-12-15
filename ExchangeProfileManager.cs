@@ -20,6 +20,7 @@ internal sealed class ExchangeProfileManager
     private readonly InclusionShopReader shopReader;
     private readonly PoeticsBalanceReader poeticsBalance;
     private readonly LifestreamTravelService travelService;
+    private readonly DependencyMonitor dependencies;
     private readonly Dictionary<uint, int> inventoryCounts = [];
     private DateTime nextInventoryRefreshUtc = DateTime.MinValue;
     private bool inventoryReadFailed;
@@ -48,6 +49,7 @@ internal sealed class ExchangeProfileManager
 
     public string Status { get; private set; } = "Built-in Poetics vendor locations are ready. No manual NPC recording is required for standard Poetics gear.";
     public string InventoryStatus { get; private set; } = "Inventory has not been scanned yet.";
+    public string VendorNavigationStatus { get; private set; } = "Vendor navigation test has not been run.";
     public string LanguageCode => catalog.LanguageCode;
     public bool IsLoggedIn => clientState.IsLoggedIn;
     public IReadOnlyList<ExchangeShopListing> ShopListings => shopReader.Listings;
@@ -95,7 +97,8 @@ internal sealed class ExchangeProfileManager
         GameDataCatalog catalog,
         InclusionShopReader shopReader,
         PoeticsBalanceReader poeticsBalance,
-        LifestreamTravelService travelService)
+        LifestreamTravelService travelService,
+        DependencyMonitor dependencies)
     {
         this.configuration = configuration;
         this.clientState = clientState;
@@ -106,6 +109,7 @@ internal sealed class ExchangeProfileManager
         this.shopReader = shopReader;
         this.poeticsBalance = poeticsBalance;
         this.travelService = travelService;
+        this.dependencies = dependencies;
         NormalizeProfiles();
     }
 
@@ -825,6 +829,64 @@ internal sealed class ExchangeProfileManager
 
         return travelService.TryFindNearestAetheryte(
             profile.TerritoryId, profile.NpcPosition, out _, out name, out distance, out message);
+    }
+
+    public bool TryStartVendorNavigationTest(out string message)
+    {
+        message = string.Empty;
+        VendorNavigationStatus = "Validating the selected Poetics vendor...";
+
+        if (!configuration.DeveloperModeEnabled)
+        {
+            message = "Enable Developer Mode before running the VNAV navigation test.";
+            VendorNavigationStatus = message;
+            return false;
+        }
+
+        if (!clientState.IsLoggedIn)
+        {
+            message = "Log in before testing vendor navigation.";
+            VendorNavigationStatus = message;
+            return false;
+        }
+
+        if (!TryRecordTargetIsSelectedVendor(out message))
+        {
+            VendorNavigationStatus = message;
+            return false;
+        }
+
+        var target = targetManager.Target;
+        if (target == null || !target.IsValid())
+        {
+            message = "The targeted vendor is no longer valid.";
+            VendorNavigationStatus = message;
+            return false;
+        }
+
+        var destination = target.Position;
+        log.Information(
+            "Poetics Factory vendor navigation test: NPC {NpcName}, BaseId {BaseId}, Territory {TerritoryId}, position ({X:F2}, {Y:F2}, {Z:F2}).",
+            target.Name.TextValue, target.BaseId, clientState.TerritoryType,
+            destination.X, destination.Y, destination.Z);
+
+        if (!dependencies.TryVnavMoveCloseTo(destination, 2.5f, out message))
+        {
+            VendorNavigationStatus = message;
+            log.Warning("Vendor navigation test was rejected: {Reason}", message);
+            return false;
+        }
+
+        VendorNavigationStatus = message;
+        log.Information("Vendor navigation test started: {Message}", message);
+        return true;
+    }
+
+    public void StopVendorNavigationTest()
+    {
+        dependencies.RequestStopVnav();
+        VendorNavigationStatus = "Stop requested for the VNAV movement owned by Poetics Factory.";
+        log.Information("Vendor navigation test stop requested.");
     }
 
     public bool TryRecordTargetIsSelectedVendor(out string message)
