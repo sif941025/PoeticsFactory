@@ -6,7 +6,7 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.14` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.15` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
 **Plugin collection:** [SIF Shifts website](https://sif941025.github.io/GuildhestLooper/) · [Guildhest Looper source](https://github.com/sif941025/GuildhestLooper) · [Poetics Factory product page](https://sif941025.github.io/GuildhestLooper/poetics-factory/)
 
@@ -29,7 +29,8 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - Plans Poetics equipment by combat job, equipment level (50/60/70/80/90) and slot, with checkboxes for individual items.
 - Fixes equipment target quantity to one; non-equipment items can use custom target quantities.
 - Scans the currently open Item Exchange page, matches live offers to selected items, and calculates inventory gaps and currency costs.
-- Provides Developer Mode tests that open the game's native purchase confirmation after validating the vendor, current offer, owned quantity and available currency.
+- Provides normal-mode automatic purchasing: selects the current-page offer, requests the native exchange dialog, confirms it, and verifies the inventory increase before moving to the next item.
+- Provides Developer Mode tests that scan live offers and request an individual native purchase confirmation without auto-confirming.
 - Uses cutscene-aware VNAV approach and hands movement back to BossMod.
 - Supports role-based commendation in Party mode.
 - Supports optional NightmareXIV Stylist gearset refresh.
@@ -79,7 +80,7 @@ Both SIF Shifts plugins use the same custom repository URL.
 
 ## Limitations and testing status
 
-- Developer Mode reads only the currently selected Item Exchange page. Select the correct category/subcategory in-game and scan again when changing pages.
+- Both automatic purchasing and Developer Mode read only the currently selected Item Exchange page. Switch the category/subcategory in-game and run again for items on another page.
 - Test purchase requests open the native confirmation dialog; the user must review and confirm the transaction in-game. Automatic batch purchasing and automatic confirmation are not implemented yet.
 - Gear candidates are sourced from the game's live item/job/slot tables; the Poetics-series mapping should be validated on each game client/version.
 - Stylist does not purchase missing items.
@@ -110,7 +111,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941
 
 Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
 
-**目前測試版本：** `v0.0.14` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+**目前測試版本：** `v0.0.15` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
 
 ### 功能
 
