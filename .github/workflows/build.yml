@@ -90,7 +90,10 @@ jobs:
 
             - Automatic Poetics gear exchange for the currently visible Item Exchange page.
             - Poetics threshold stops further duty re-queueing after the current duty.
-            - Nearest-aetheryte resolution and Lifestream teleport integration foundation.
+            - Preconfigured primary Poetics vendors: Auriana, Hismena, Enna, Aymark and Cihanti.
+            - Global gear checklist that routes augmented Ironworks, Shire, Scaevan, Cryptlurker and Credendum items to the correct vendor.
+            - Localized display backed by stable game Item IDs.
+            - Built-in vendor map coordinates and nearest-aetheryte lookup through Lifestream.
             - Gear planner, item-level display, and developer testing tools.
           files: poetics-factory-latest.zip
           overwrite_files: true
