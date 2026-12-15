@@ -117,7 +117,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941
 
 Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
 
-**目前測試版本：** `v0.0.21` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+**目前測試版本：** `v0.0.33` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
 
 ### 功能
 
@@ -131,7 +131,7 @@ Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學�
 
 ### 內建詩學商人與裝備規劃
 
-Gear 頁籤是一份全局裝備清單，不需要先記錄 NPC。插件內建五個主要詩學裝備商人與地圖位置：Auriana（Ironworks）、Hismena（Shire）、Enna（Scaevan）、Aymark（Cryptlurker）、Cihanti（Credendum）。勾選裝備時，會依裝備系列與等級自動分配到正確商人；玩家到達對應 NPC 並開啟 Item Exchange 時，插件會自動選取該商人設定檔。自訂 NPC 記錄僅保留給非標準兌換。
+Gear 頁籤是一份全局裝備清單，不需要手動記錄或選擇 NPC。插件內建五個主要詩學裝備商人：Lv.50 Auriana（Ironworks／Mor Dhona）、Lv.60 Hismena（Shire／Idyllshire）、Lv.70 Enna（Scaevan／Rhalgr's Reach）、Lv.80 Aymark（Cryptlurker／Eulmore）、Lv.90 Cihanti（Credendum／Radz-at-Han）。勾選裝備時，會依裝備系列、需求等級與 Item ID 自動分配到正確商人。
 
 內建商人座標可供 Lifestream 查找最近乙太之光；「詩學門檻 → 離開副本 → 傳送 → VNAV 接近 NPC → 兌換 → 恢復刷本」完整自動流程尚未實作。
 
@@ -145,17 +145,17 @@ Gear 頁籤是一份全局裝備清單，不需要先記錄 NPC。插件內建�
 
 ### 目前已實作的兌換功能
 
-- 可從目前鎖定的 Event NPC 建立兌換設定檔，記錄 Territory 與 NPC Base ID；使用者自行走到 NPC 並開啟兌換視窗，不再有 VNAV stop range 或自動接近點設定。
+- 五個內建詩學商人均有預設 NPC Base ID、所在區域與導航位置；可從 Exchange 頁選擇商人，使用 Lifestream 前往最近乙太之光，再由 VNAV 接近 NPC 前方的互動位置。只會在實際互動距離內與 NPC 互動。
 - 使用當前遊戲客戶端語言的遊戲資料搜尋物品名稱（日／英／德／法）；Item ID 僅供程式內部比對，不需要使用者輸入。
 - Gear 頁籤可依戰鬥職業、裝備等級 50／60／70／80／90 與裝備欄位篩選，勾選要加入兌換清單的項目。
 - 裝備目標數量固定為 1；非裝備道具可自訂目標持有數量。
 - 讀取目前開啟的 Item Exchange 頁面，將清單中的商品與選取的 Item 對應，計算缺少數量及目前兌換貨幣成本。
-- Developer Mode 可測試目前頁面的商品，檢查 NPC、商品、背包數量及貨幣後，開啟遊戲原生的購買確認視窗。
+- Developer Tools 可測試目前畫面上可見的單筆商品；執行前會檢查商人、商品、背包數量與詩學餘額，接著自動點擊遊戲原生的 Exchange 確認按鈕一次，並驗證背包數量確實增加。
 
 ### 目前限制
 
-- 自動購買與 Developer Mode 都只讀取目前開啟的兌換分類／子分類；若清單中有其他分類的商品，需切換分類後再次執行。
-- 正常模式會自動確認目前分類的商品，並在每次購買後驗證背包數量；Developer Mode 則保留單筆測試及人工確認。
+- 正常自動購買會依購買佇列自動切換 Currency Exchange 的 Weapons → Armor → Accessories 分頁，以及 InclusionShop 的分類／子分類。Developer Tools 的即時商品掃描與單筆可見商品測試，仍以目前畫面顯示的分頁為準。
+- 正常自動購買與 Developer Mode 單筆測試都會自動點擊原生 Exchange 確認按鈕一次，並等待背包數量增加後才回報成功；若確認按鈕不可用或背包變化無法驗證，流程會停止，不會重複送出購買請求。
 - 裝備候選使用遊戲內 Item／ClassJob／裝備欄位資料表，Poetics Item Series 的分類仍需要不同語言客戶端與版本實測。
 - Stylist 不會購買角色尚未持有的物品。
 - CI 編譯與封裝成功不代表遊戲內測試完成；副本登記、過場偵測、VNAV／BossMod 交接、TextAdvance 控制權及 Stylist 整合仍需實測。
