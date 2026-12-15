@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.0.26] - 2026-12-15 (Testing)
+
+- Adds an Open selected vendor's Poetics shop action to the Exchange tab and Developer Tools.
+- Interacts with the selected built-in vendor NPC when within range, then reads the live SelectString/SelectIconString menu and selects the Poetics exchange option for the first enabled missing gear item.
+- Chooses DoW, DoM, Other or Special Arms based on the selected equipment slot and job category.
+- Retries interaction without line-of-sight checking if the first NPC interaction does not open a menu.
+- Waits for the native InclusionShop window and live listing data before allowing the existing purchase tests.
+- Keeps the native purchase confirmation safety step; this change does not bypass the game's confirmation dialog.
+- Confirms Auriana's configured map position (22.7, 6.7) is already within about one yalm of the player position supplied during testing (world 63.04196, 31.288046, -737.54913).
+
 ## [0.0.25] - 2026-12-15 (Testing)
 
 - Restricts the gear planner and Exchange search to the five supported augmented Poetics gear series: Ironworks, Shire, Scaevan, Cryptlurker and Credendum.
