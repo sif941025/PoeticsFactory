@@ -538,7 +538,7 @@ internal sealed class MainWindow : Window
         ImGui.TextDisabled($"Vendor: {selectedProfile.NpcName}  ·  Base ID: {selectedProfile.NpcBaseId}");
         ImGui.TextDisabled($"Territory: {selectedProfile.TerritoryId}");
         if (selectedProfile.MapId > 0)
-            ImGui.TextDisabled($"Preset map position: ({selectedProfile.MapX:F1}, {selectedProfile.MapY:F1}) · {selectedProfile.MapId}");
+            ImGui.TextDisabled($"Preset map position: ({selectedProfile.MapX:F2}, {selectedProfile.MapY:F2}) · {selectedProfile.MapId}");
         else if (selectedProfile.NpcPositionX != 0 || selectedProfile.NpcPositionY != 0 || selectedProfile.NpcPositionZ != 0)
             ImGui.TextDisabled("Custom vendor position recorded from the targeted NPC.");
         if (exchangeProfiles.TryGetNearestVendorAetheryte(out var nearestAetheryte, out var nearestDistance, out var travelMessage))
