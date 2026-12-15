@@ -6,7 +6,7 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.34` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.35` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
 **Plugin collection:** [SIF Shifts website](https://sif941025.github.io/GuildhestLooper/) · [Guildhest Looper source](https://github.com/sif941025/GuildhestLooper) · [Poetics Factory product page](https://sif941025.github.io/GuildhestLooper/poetics-factory/)
 
@@ -17,7 +17,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.34` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.35` |
 
 ## Features
 
@@ -29,8 +29,9 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - Plans Poetics equipment globally by combat job (excluding limited jobs such as Blue Mage), equipment level (50/60/70/80/90), item level and slot; each checked item is automatically assigned to the correct built-in vendor.
 - Fixes equipment target quantity to one; non-equipment items can use custom target quantities.
 - Scans the currently open Item Exchange page, matches live offers to selected items, and calculates inventory gaps and currency costs.
-- Provides normal-mode automatic purchasing: selects the current-page offer, requests the native exchange dialog, confirms it, and verifies the inventory increase before moving to the next item.
-- Provides a separate Developer Tools window for live offer scans, saved gear exchange tests and single-offer tests. Test actions click the native Exchange confirmation button once and verify the acquired item in the inventory.
+- Starts a multi-vendor gear exchange automatically when the configured Poetics trigger is reached: it finishes the current duty, stops re-queueing, visits each built-in vendor needed by the checked gear list, switches Weapons / Armor / Accessories tabs, purchases missing items and verifies inventory.
+- The Developer Mode button in the Gear tab can immediately test-exchange every checked item across all required vendor locations without waiting for the Poetics trigger. It uses real Poetics and does not purchase items already owned.
+- Provides a separate Developer Tools window for live offer scans and single-visible-offer tests. These test actions click the native Exchange confirmation button once and verify the acquired item in the inventory.
 - Uses cutscene-aware VNAV approach and hands movement back to BossMod.
 - Supports role-based commendation in Party mode.
 - Supports optional NightmareXIV Stylist gearset refresh.
@@ -74,7 +75,9 @@ Both SIF Shifts plugins use the same custom repository URL.
 
 The Gear tab is a global checklist. It assigns each augmented item to the correct preconfigured primary vendor automatically. The Exchange tab lists those five vendor profiles; when the player targets one of the known NPCs and opens its Item Exchange window, the matching profile is selected automatically. Custom vendor recording remains optional for non-standard exchanges.
 
-The vendor map positions also support nearest-aetheryte lookup through Lifestream. The complete threshold → duty exit → teleport → VNAV approach → exchange → resume-farming state machine is not yet implemented.
+When the configured Poetics trigger is reached, the farming controller completes the current duty and stops re-queueing. The exchange controller then visits each required vendor (Lv.50–90), purchases the checked items that are still missing, switches the relevant shop pages and verifies each inventory increase. Developer Mode exposes a manual cross-vendor test button in the Gear tab. The farming loop remains stopped after exchange completion.
+
+The vendor map positions also support nearest-aetheryte lookup through Lifestream. When the Poetics trigger is reached, the plugin finishes the current duty, stops the farming loop, then automatically travels to the required vendors and exchanges the checked items. Farming remains stopped after the exchange completes; restarting the farming loop is a manual action.
 
 ## Runtime integrations
 
@@ -86,7 +89,7 @@ The vendor map positions also support nearest-aetheryte lookup through Lifestrea
 
 ## Limitations and testing status
 
-- Automatic purchasing switches to the required Currency Exchange tab and InclusionShop category/subcategory for each queued item. Developer Tools live-offer scans and single visible-listing tests operate on the currently displayed page.
+- The threshold-triggered workflow spans all required built-in vendor locations and switches the required Currency Exchange tab and InclusionShop category/subcategory for every checked item. Developer Tools live-offer scans and single visible-listing tests still operate on the currently displayed page.
 - Normal automatic purchasing and Developer Mode one-item tests both click the native Exchange button once, then verify the expected inventory increase before reporting success. The plugin stops rather than retrying the purchase callback if the native confirmation cannot be clicked or the inventory change cannot be verified.
 - The planner identifies augmented Poetics gear through stable game Item IDs and uses the current client language only for display. Unaugmented legacy pieces are not offered as direct Poetics shop purchases.
 - Stylist does not purchase missing items.
@@ -117,7 +120,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941
 
 Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
 
-**目前測試版本：** `v0.0.33` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+**目前測試版本：** `v0.0.35` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
 
 ### 功能
 
@@ -150,11 +153,14 @@ Gear 頁籤是一份全局裝備清單，不需要手動記錄或選擇 NPC。�
 - Gear 頁籤可依戰鬥職業、裝備等級 50／60／70／80／90 與裝備欄位篩選，勾選要加入兌換清單的項目。
 - 裝備目標數量固定為 1；非裝備道具可自訂目標持有數量。
 - 讀取目前開啟的 Item Exchange 頁面，將清單中的商品與選取的 Item 對應，計算缺少數量及目前兌換貨幣成本。
-- Developer Tools 可測試目前畫面上可見的單筆商品；執行前會檢查商人、商品、背包數量與詩學餘額，接著自動點擊遊戲原生的 Exchange 確認按鈕一次，並驗證背包數量確實增加。
+- 當詩學數量達到「Start purchase at Poetics」門檻時，會先完成目前副本並停止下一輪排隊，再依勾選清單自動前往需要的詩學商人，逐站開啟交易介面、切換分頁、兌換尚未持有的裝備並驗證背包數量。
+- Gear 頁籤的 Developer Mode 提供「Developer test: exchange all checked gear」按鈕，可不等待門檻，直接跨 NPC 測試所有已勾選且尚未持有的裝備；仍會使用真實詩學，並保留詩學保留量與購買前檢查。
+- Developer Tools 仍可測試目前畫面上可見的單筆商品；執行前會檢查商人、商品、背包數量與詩學餘額，接著自動點擊遊戲原生的 Exchange 確認按鈕一次，並驗證背包數量確實增加。
 
 ### 目前限制
 
-- 正常自動購買會依購買佇列自動切換 Currency Exchange 的 Weapons → Armor → Accessories 分頁，以及 InclusionShop 的分類／子分類。Developer Tools 的即時商品掃描與單筆可見商品測試，仍以目前畫面顯示的分頁為準。
+- 門檻觸發後的跨 NPC 兌換會依勾選物品自動切換 Currency Exchange 的 Weapons → Armor → Accessories 分頁，以及 InclusionShop 的分類／子分類。Developer Tools 的即時商品掃描與單筆可見商品測試，仍以目前畫面顯示的分頁為準。
+- 跨 NPC 兌換完成後，刷本會維持停止狀態；需要再次開始農場時，請手動啟動。
 - 正常自動購買與 Developer Mode 單筆測試都會自動點擊原生 Exchange 確認按鈕一次，並等待背包數量增加後才回報成功；若確認按鈕不可用或背包變化無法驗證，流程會停止，不會重複送出購買請求。
 - 裝備候選使用遊戲內 Item／ClassJob／裝備欄位資料表，Poetics Item Series 的分類仍需要不同語言客戶端與版本實測。
 - Stylist 不會購買角色尚未持有的物品。
