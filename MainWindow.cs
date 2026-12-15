@@ -20,6 +20,8 @@ internal sealed class MainWindow : Window
     private readonly ExchangeProfileManager exchangeProfiles;
     private readonly Action saveConfiguration;
     private readonly Action openDeveloperWindow;
+    private string gearCandidateCacheKey = string.Empty;
+    private IReadOnlyList<GameItemRecord> gearCandidateCache = Array.Empty<GameItemRecord>();
 
     public MainWindow(
         PluginConfiguration configuration,
@@ -368,12 +370,27 @@ internal sealed class MainWindow : Window
         }
         else
         {
-            var candidates = exchangeProfiles.SearchItems(
+            // Keep the candidate snapshot stable while the user changes profile selection.
+            // Rebuild only when the actual search criteria or client language changes.
+            var requestedSlot = configuration.SelectedGearSlot == "All" ? string.Empty : configuration.SelectedGearSlot;
+            var candidateKey = string.Join("|",
                 configuration.GearSearchQuery,
-                configuration.SelectedGearLevel,
+                configuration.SelectedGearLevel.ToString(CultureInfo.InvariantCulture),
                 selectedJob.Abbreviation,
-                configuration.SelectedGearSlot == "All" ? string.Empty : configuration.SelectedGearSlot,
-                32);
+                requestedSlot,
+                exchangeProfiles.LanguageCode);
+            if (!string.Equals(candidateKey, gearCandidateCacheKey, StringComparison.Ordinal))
+            {
+                gearCandidateCache = exchangeProfiles.SearchItems(
+                    configuration.GearSearchQuery,
+                    configuration.SelectedGearLevel,
+                    selectedJob.Abbreviation,
+                    requestedSlot,
+                    100);
+                gearCandidateCacheKey = candidateKey;
+            }
+
+            var candidates = gearCandidateCache;
 
             if (ImGui.BeginChild("##GearPlanCandidates", new Vector2(0, 250), true))
             {
@@ -389,23 +406,25 @@ internal sealed class MainWindow : Window
                     var checkedState = existing?.Enabled == true;
                     ImGui.PushID((int)item.ItemId);
 
-                    // Keep the item name inside the checkbox label so the whole label is clickable.
-                    if (ImGui.Checkbox(item.Name, ref checkedState))
+                    // Use a fixed hidden label for a stable checkbox ID; render the name separately.
+                    if (ImGui.Checkbox("##GearCandidateEnabled", ref checkedState))
                     {
                         if (checkedState)
                         {
-                            if (!exchangeProfiles.AddOrSelectItem(item.ItemId, out var message))
+                            if (exchangeProfiles.AddOrSelectItem(item.ItemId, out var message))
                                 selectionFeedback = message;
                             else
                                 selectionFeedback = message;
                         }
                         else
                         {
-                            exchangeProfiles.RemoveProfileItem(item.ItemId);
-                            selectionFeedback = $"Removed {item.Name} from the selected gear plan.";
+                            exchangeProfiles.SetProfileItemEnabled(item.ItemId, false);
+                            selectionFeedback = $"Disabled {item.Name} in the selected gear plan.";
                         }
                     }
 
+                    ImGui.SameLine();
+                    ImGui.Text(item.Name);
                     ImGui.SameLine();
                     ImGui.TextDisabled($"iLvl {item.ItemLevel} · Req. Lv.{item.EquipLevel} · {string.Join("/", item.Slots)}");
                     if (!string.IsNullOrWhiteSpace(item.ItemSeries))
