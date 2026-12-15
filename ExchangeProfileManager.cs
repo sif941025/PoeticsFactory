@@ -45,6 +45,9 @@ internal sealed class ExchangeProfileManager
     private DateTime nextAutomaticPurchaseTickUtc;
     private AutomaticPurchasePhase automaticPurchasePhase;
     private int automaticPurchaseSuccessCount;
+    private uint automaticPurchasePageSwitchItemId;
+    private DateTime automaticPurchasePageSwitchDeadlineUtc;
+    private bool vendorShopReadyHandled;
 
     public bool IsAutomaticPurchaseRunning => automaticPurchaseRunning;
     public string AutomaticPurchaseStatus { get; private set; } = "Automatic purchasing is idle.";
@@ -602,6 +605,8 @@ internal sealed class ExchangeProfileManager
         automaticPurchaseBaselineCount = 0;
         automaticPurchaseSuccessCount = 0;
         automaticPurchaseUnavailable.Clear();
+        automaticPurchasePageSwitchItemId = 0;
+        automaticPurchasePageSwitchDeadlineUtc = DateTime.MinValue;
         automaticPurchasePhase = AutomaticPurchasePhase.Idle;
         automaticPurchaseRunning = true;
         nextAutomaticPurchaseTickUtc = DateTime.UtcNow;
@@ -745,12 +750,54 @@ internal sealed class ExchangeProfileManager
             var listing = FindShopListing(itemId);
             if (listing == null)
             {
-                var unavailableName = item?.Name ?? entry.ItemName;
-                if (!automaticPurchaseUnavailable.Contains(unavailableName, StringComparer.Ordinal))
-                    automaticPurchaseUnavailable.Add(unavailableName);
-                automaticPurchaseCursor++;
-                continue;
+                if (automaticPurchasePageSwitchItemId != itemId)
+                {
+                    automaticPurchasePageSwitchItemId = itemId;
+                    automaticPurchasePageSwitchDeadlineUtc = now.AddSeconds(6);
+                }
+
+                if (shopReader.TrySelectItemPage(itemId, out var pageChanged, out var pageMessage))
+                {
+                    listing = FindShopListing(itemId);
+                    if (listing == null)
+                    {
+                        if (now >= automaticPurchasePageSwitchDeadlineUtc)
+                        {
+                            var unavailableName = item?.Name ?? entry.ItemName;
+                            if (!automaticPurchaseUnavailable.Contains(unavailableName, StringComparer.Ordinal))
+                                automaticPurchaseUnavailable.Add(unavailableName);
+                            automaticPurchasePageSwitchItemId = 0;
+                            automaticPurchaseCursor++;
+                            continue;
+                        }
+
+                        AutomaticPurchaseStatus = pageChanged
+                            ? $"Switching Item Exchange category/subcategory for {item?.Name ?? entry.ItemName}..."
+                            : $"Waiting for {item?.Name ?? entry.ItemName} to appear on its selected exchange page...";
+                        nextAutomaticPurchaseTickUtc = now.AddMilliseconds(350);
+                        return;
+                    }
+                }
+                else
+                {
+                    if (now >= automaticPurchasePageSwitchDeadlineUtc)
+                    {
+                        var unavailableName = item?.Name ?? entry.ItemName;
+                        if (!automaticPurchaseUnavailable.Contains(unavailableName, StringComparer.Ordinal))
+                            automaticPurchaseUnavailable.Add(unavailableName);
+                        automaticPurchasePageSwitchItemId = 0;
+                        automaticPurchaseCursor++;
+                        continue;
+                    }
+
+                    AutomaticPurchaseStatus = $"Finding the InclusionShop page for {item?.Name ?? entry.ItemName}: {pageMessage}";
+                    nextAutomaticPurchaseTickUtc = now.AddMilliseconds(350);
+                    return;
+                }
             }
+
+            automaticPurchasePageSwitchItemId = 0;
+            automaticPurchasePageSwitchDeadlineUtc = DateTime.MinValue;
 
             if (listing.CostPerItem > int.MaxValue)
             {
@@ -801,7 +848,7 @@ internal sealed class ExchangeProfileManager
         automaticPurchasePhase = AutomaticPurchasePhase.Idle;
         var unavailableSummary = automaticPurchaseUnavailable.Count == 0
             ? string.Empty
-            : $" Not on the currently open category: {string.Join(", ", automaticPurchaseUnavailable.Take(5))}{(automaticPurchaseUnavailable.Count > 5 ? "…" : string.Empty)}. Switch the shop category and run again for those items.";
+            : $" Not found in this vendor's live InclusionShop catalogue: {string.Join(", ", automaticPurchaseUnavailable.Take(5))}{(automaticPurchaseUnavailable.Count > 5 ? "…" : string.Empty)}.";
         AutomaticPurchaseStatus = $"Automatic purchasing finished. Verified {automaticPurchaseSuccessCount} purchase batch(es).{unavailableSummary}";
         log.Information("Automatic exchange purchasing finished. Verified {SuccessCount} batch(es); {UnavailableCount} selected item(s) were not on the visible shop page.",
             automaticPurchaseSuccessCount, automaticPurchaseUnavailable.Count);
@@ -879,7 +926,32 @@ internal sealed class ExchangeProfileManager
         return vendorShopOpener.TryStart(profile, entry.ItemId, out message);
     }
 
-    public void TickVendorShopOpener() => vendorShopOpener.Tick(SelectedProfile);
+    public void TickVendorShopOpener()
+    {
+        vendorShopOpener.Tick(SelectedProfile);
+
+        if (!vendorShopOpener.ShopReady)
+        {
+            vendorShopReadyHandled = false;
+            return;
+        }
+
+        if (vendorShopReadyHandled)
+            return;
+
+        vendorShopReadyHandled = true;
+        if (configuration.DeveloperModeEnabled)
+        {
+            AutomaticPurchaseStatus = "Poetics shop is open. Developer Mode is enabled, so automatic purchasing is paused; disable Developer Mode to run the saved purchase list.";
+            return;
+        }
+
+        if (!automaticPurchaseRunning && !StartAutomaticPurchase(out var message))
+        {
+            AutomaticPurchaseStatus = $"Poetics shop opened, but automatic purchasing did not start: {message}";
+            log.Information("Poetics shop opened, but automatic purchasing did not start: {Reason}", message);
+        }
+    }
 
     public void StopVendorShopOpener() => vendorShopOpener.Stop();
 
