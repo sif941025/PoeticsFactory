@@ -499,6 +499,12 @@ internal sealed class ExchangeProfileManager
     public bool TryRequestDeveloperPurchase(ExchangeItemEntry entry, out string message)
     {
         message = string.Empty;
+        if (gearWorkflowRunning)
+        {
+            message = "A selected-gear exchange workflow is already running.";
+            return false;
+        }
+
         if (!configuration.DeveloperModeEnabled)
         {
             message = "Enable Developer Mode before using direct exchange tests.";
@@ -1408,6 +1414,9 @@ internal sealed class ExchangeProfileManager
 
     public void SetDeveloperModeEnabled(bool enabled)
     {
+        if (gearWorkflowRunning)
+            return;
+
         if (enabled && automaticPurchaseRunning)
             StopAutomaticPurchase("Stopped because Developer Mode was enabled.");
 
@@ -1442,6 +1451,12 @@ internal sealed class ExchangeProfileManager
     public bool TryRequestDeveloperListingPurchase(ExchangeShopListing listing, int quantity, out string message)
     {
         message = string.Empty;
+        if (gearWorkflowRunning)
+        {
+            message = "A selected-gear exchange workflow is already running.";
+            return false;
+        }
+
         if (!configuration.DeveloperModeEnabled)
         {
             message = "Enable Developer Mode before using direct exchange tests.";
