@@ -1132,6 +1132,12 @@ internal sealed class ExchangeProfileManager
                 return;
 
             case GearWorkflowPhase.Advancing:
+                if (vendorNavigation.IsRunning || vendorShopOpener.IsRunning)
+                {
+                    GearWorkflowStatus = $"Finishing the current vendor transition: {VendorTravelStatus}";
+                    return;
+                }
+
                 if (!StartNextGearExchangeVendor(out var nextMessage))
                     StopGearExchangeWorkflow($"Could not continue to the next Poetics vendor: {nextMessage}");
                 return;
