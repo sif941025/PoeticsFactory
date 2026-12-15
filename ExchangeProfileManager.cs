@@ -1008,6 +1008,37 @@ internal sealed class ExchangeProfileManager
             profile.CurrencyItemId = 28;
         }
 
+        // Migrate standard augmented Poetics gear selections from legacy user-recorded
+        // vendor profiles into the built-in primary vendor profiles without losing checks.
+        foreach (var sourceProfile in configuration.ExchangeProfiles.Where(x => !x.IsBuiltInPreset).ToArray())
+        {
+            foreach (var entry in sourceProfile.Items.ToArray())
+            {
+                var item = catalog.FindItem(entry.ItemId);
+                var preset = item == null ? null : PoeticsVendorCatalog.FindForItem(item);
+                var destination = preset == null
+                    ? null
+                    : configuration.ExchangeProfiles.FirstOrDefault(x => x.VendorKey == preset.Key);
+
+                if (destination == null || destination == sourceProfile)
+                    continue;
+
+                var duplicate = destination.Items.FirstOrDefault(x => x.ItemId == entry.ItemId);
+                if (duplicate == null)
+                    destination.Items.Add(entry);
+                else
+                {
+                    duplicate.Enabled |= entry.Enabled;
+                    duplicate.TargetQuantity = 1;
+                    if (duplicate.CurrencyCostPerItem <= 0)
+                        duplicate.CurrencyCostPerItem = entry.CurrencyCostPerItem;
+                }
+
+                sourceProfile.Items.Remove(entry);
+                changed = true;
+            }
+        }
+
         // Migrate pre-release split weapon profiles (Eschina/Fathard) into the
         // primary Poetics exchange vendor profiles. The actual Poetics gear items
         // are sold directly by Enna/Aymark; token-exchange NPCs are not required.
