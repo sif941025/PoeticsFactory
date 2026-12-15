@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.0.37] - 2026-12-15 (Testing)
+
+- Fixed the Currency Exchange purchase callback to use the game's observed argument types: `Int 0`, `UInt callback row`, `Int quantity`, with `close=true`. This replaces the previous UInt quantity and non-closing callback that could produce an invalid zero-cost confirmation.
+- Added explicit zero-price and duplicate-row rejection to live Currency Exchange scanning and purchase requests. Suspicious zero-cost listings are not submitted.
+- Added support for the actual Poetics Currency Exchange `SelectYesno` confirmation flow. Before clicking Yes, the plugin validates the 22-value dialog, expected item ID, localized item name, Poetics currency name and exact total cost against the live offer and requested quantity.
+- A confirmation displaying zero Poetics, a different item, an unreadable prompt or a mismatched total is left untouched; the purchase state stops safely rather than confirming it.
+- Button dispatch now requires the registered ButtonClick event to belong to the exact addon receiving it, including tab changes and confirmation buttons.
+- Automatic purchases, Developer Mode one-item tests and the cross-vendor selected-gear workflow share the same verified confirmation path. Inventory increase is still required before a purchase is reported successful.
+- CI success verifies compilation and package integrity only; the corrected live Currency Exchange callback and in-game purchase still require user testing.
+
 ## [0.0.36] - 2026-12-15 (Testing)
 
 - Moved the global checked-gear multi-vendor test into the Developer Tools window, directly below the Developer Mode checkbox, with a prominent "TEST ALL CHECKED GEAR — ALL VENDORS" action.
