@@ -722,13 +722,11 @@ internal sealed class ExchangeProfileManager
             return;
         }
 
-        if (!TryRecordTargetIsSelectedVendor(out var targetError))
-        {
-            StopAutomaticPurchase($"Stopped: {targetError}");
-            return;
-        }
-
-        var profile = SelectedProfile;
+        // The vendor target is validated before the purchase queue starts. Once a
+        // request has been sent, FFXIV may clear/change the target while replacing the
+        // shop with SelectYesno. Do not let that UI transition abort confirmation or
+        // inventory verification. Keep the queue bound to the profile ID captured at start.
+        var profile = configuration.ExchangeProfiles.FirstOrDefault(x => x.Id == automaticPurchaseProfileId);
         if (profile == null || profile.Id != automaticPurchaseProfileId ||
             !profile.IsBuiltInPreset || profile.CurrencyItemId != PoeticsVendorCatalog.CurrencyItemId)
         {
