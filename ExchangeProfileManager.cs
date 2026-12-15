@@ -18,6 +18,7 @@ internal sealed class ExchangeProfileManager
     private readonly GameDataCatalog catalog;
     private readonly InclusionShopReader shopReader;
     private readonly PoeticsBalanceReader poeticsBalance;
+    private readonly LifestreamTravelService travelService;
     private readonly Dictionary<uint, int> inventoryCounts = [];
     private DateTime nextInventoryRefreshUtc = DateTime.MinValue;
     private bool inventoryReadFailed;
@@ -69,7 +70,8 @@ internal sealed class ExchangeProfileManager
         Action saveConfiguration,
         GameDataCatalog catalog,
         InclusionShopReader shopReader,
-        PoeticsBalanceReader poeticsBalance)
+        PoeticsBalanceReader poeticsBalance,
+        LifestreamTravelService travelService)
     {
         this.configuration = configuration;
         this.clientState = clientState;
@@ -79,6 +81,7 @@ internal sealed class ExchangeProfileManager
         this.catalog = catalog;
         this.shopReader = shopReader;
         this.poeticsBalance = poeticsBalance;
+        this.travelService = travelService;
         NormalizeProfiles();
     }
 
@@ -696,6 +699,48 @@ internal sealed class ExchangeProfileManager
         AutomaticPurchaseStatus = $"Automatic purchasing finished. Verified {automaticPurchaseSuccessCount} purchase batch(es).{unavailableSummary}";
         log.Information("Automatic exchange purchasing finished. Verified {SuccessCount} batch(es); {UnavailableCount} selected item(s) were not on the visible shop page.",
             automaticPurchaseSuccessCount, automaticPurchaseUnavailable.Count);
+    }
+
+    public bool TryTravelToSelectedVendorNearestAetheryte(out string message)
+    {
+        message = string.Empty;
+        var profile = SelectedProfile;
+        if (profile == null)
+        {
+            message = "Select a saved vendor profile first.";
+            return false;
+        }
+
+        if (profile.NpcPositionX == 0 && profile.NpcPositionY == 0 && profile.NpcPositionZ == 0)
+        {
+            message = "This vendor profile has no recorded world position. Target the vendor NPC and record it again.";
+            return false;
+        }
+
+        return travelService.TryTeleportToNearestAetheryte(
+            profile.TerritoryId, profile.NpcPosition, out message);
+    }
+
+    public bool TryGetNearestVendorAetheryte(out string name, out float distance, out string message)
+    {
+        name = string.Empty;
+        distance = 0;
+        message = string.Empty;
+        var profile = SelectedProfile;
+        if (profile == null)
+        {
+            message = "Select a saved vendor profile first.";
+            return false;
+        }
+
+        if (profile.NpcPositionX == 0 && profile.NpcPositionY == 0 && profile.NpcPositionZ == 0)
+        {
+            message = "This vendor profile has no recorded world position. Record the vendor again.";
+            return false;
+        }
+
+        return travelService.TryFindNearestAetheryte(
+            profile.TerritoryId, profile.NpcPosition, out _, out name, out distance, out message);
     }
 
     public bool TryRecordTargetIsSelectedVendor(out string message)
