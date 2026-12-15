@@ -156,12 +156,12 @@ Gear 頁籤是一份全局裝備清單，不需要手動記錄或選擇 NPC。�
 - 裝備目標數量固定為 1；非裝備道具可自訂目標持有數量。
 - 讀取目前開啟的 Item Exchange 頁面，將清單中的商品與選取的 Item 對應，計算缺少數量及目前兌換貨幣成本。
 - 當詩學數量達到「Start purchase at Poetics」門檻時，會先完成目前副本並停止下一輪排隊，再依勾選清單自動前往需要的詩學商人，逐站開啟交易介面、切換分頁、兌換尚未持有的裝備並驗證背包數量。
-- Developer Tools 視窗最上方、Developer Mode 勾選框下方提供「TEST ALL CHECKED GEAR — ALL VENDORS」按鈕，可不等待門檻，直接跨 NPC 測試所有已勾選且尚未持有的裝備；仍會使用真實詩學，並保留詩學保留量與購買前檢查。Gear 頁也保留相同入口。全域測試使用 Automatic Purchase 狀態機，Developer Purchase 狀態只代表單件測試。
-- Developer Tools 仍可測試目前畫面上可見的單筆商品；執行前會檢查商人、商品、背包數量與詩學餘額。Currency Exchange 會核對遊戲原生 SelectYesno 的商品 ID、名稱、詩學貨幣及總成本，完全相符才會按 Yes；零成本或不符的視窗不會被確認。
+- Gear 頁提供正式的「Start selected-gear exchange」操作，可立即跨 NPC 兌換所有已勾選且尚未持有的裝備；會使用真實詩學並保留設定的詩學保留量。
+- 已移除獨立測試視窗、單件購買測試與即時商品測試。購買核心會核對原生確認視窗的商品 ID、名稱、貨幣及總成本，並且必須同時驗證詩學扣除與裝備入包才會回報成功。
 
 ### 目前限制
 
-- 門檻觸發後的跨 NPC 兌換會依勾選物品自動切換 Currency Exchange 的 Weapons → Armor → Accessories 分頁，以及 InclusionShop 的分類／子分類。Developer Tools 的即時商品掃描與單筆可見商品測試，仍以目前畫面顯示的分頁為準。
+- 手動啟動與詩學門檻觸發共用同一條正式跨 NPC 購買流程，依勾選物品自動切換 Currency Exchange 的 Weapons → Armor → Accessories 分頁，以及 InclusionShop 的分類／子分類。
 - 跨 NPC 兌換完成後，刷本會維持停止狀態；需要再次開始農場時，請手動啟動。
 - Currency Exchange 同時讀取標準 AtkValue 版位與部分客戶端使用的前移兩格版位（1064/454/1308），依目標 Item ID 與有效商品資料選擇正確資料組。分頁與 Yes 按鈕只派送所屬 addon 上註冊的 ButtonClick 事件，保留原始事件鏈與旗標，不再派送任意事件或修改事件內容。購買後若商店關閉，會重新開啟同一商人以繼續佇列；成功仍須驗證背包數量增加才回報。
 - 裝備候選使用遊戲內 Item／ClassJob／裝備欄位資料表，Poetics Item Series 的分類仍需要不同語言客戶端與版本實測。
