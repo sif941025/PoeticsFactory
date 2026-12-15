@@ -57,12 +57,13 @@
 - AssemblyVersion：`0.0.37.0`
 - Release：<https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.37>
 - ZIP：<https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.37/poetics-factory-latest.zip>
-- ZIP size：124,144 bytes
-- Latest verified successful build run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49506428078>
-- Run ID：`49506428078`
+- 最新 ZIP size：124,111 bytes（README 交接連結更新後 CI 重新封裝）
+- 最新 verified successful build run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49507894181>
+- Run ID：`49507894181`（同一 HEAD 另有成功 run `49507884247`）
+- 原始 v0.0.37 程式修正的成功 build：<https://github.com/sif941025/PoeticsFactory/actions/runs/49506428078>
 - Result：**Build, package verification, ZIP upload, testing tag update, GitHub Release upload all succeeded.**
 - 同一 HEAD 另有成功 run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49506438470>
-- 最新成功 build 的 HEAD：`e4e42e41f0920db97f5600e3996f8b15c3d41a74`
+- 最新成功 build 的 HEAD：`7e0f9cf9a9525b45bfb6db59610a6f7874c62cf7`（README-only commit；程式邏輯基礎仍是 `e4e42e4`）
 
 ### Custom Plugin Repository
 
@@ -76,7 +77,8 @@
 ### 預設 main 分支注意事項
 
 - Repository default branch：`main`
-- main HEAD（本紀錄建立時）：`a2fa2422b94482ffbcc7f73b3635a25ee7a8c941`
+- main HEAD（建立交接紀錄後）：`c7dadf1415c3c31a0977d543268ba3b25336636f`
+- 已修改 `.github/workflows/poetics-factory-testing.yml`，對 `AI_LOG.md`、`README.md`、`CHANGELOG.md` 設定 `paths-ignore`，避免純交接紀錄／文件更新不斷觸發舊版 main 的測試封裝工作。
 - main 的 `PoeticsFactory.csproj` 仍為 v0.0.14。
 - main README / CHANGELOG 也仍描述 v0.0.14。
 - **main 是舊線，v0.0.37 開發不在 main。** 本檔放在 main 是為了長期保留交接紀錄；這不代表應把 v0.0.37 程式碼或功能描述誤認為已經合併至 main。
@@ -226,8 +228,17 @@
 
 - 使用者明確要求：因為 ChatGPT 對話可能達到長度上限，必須在 GitHub 持續留下 AI LOG，讓新對話能延續開發。
 - 建立本檔作為 Poetics Factory 的 canonical handoff log，放在 repository 的預設 `main` 分支以便長期保留。
-- 已查證開發分支 `test/v0.0.21-vnav-vendor-approach` HEAD 為 `e4e42e41f0920db97f5600e3996f8b15c3d41a74`，v0.0.37 release 存在且 ZIP 已上傳。
-- 已查證 PR #3 為 Open / Draft，尚未合併；main source code 仍為 v0.0.14，因此 main 不是目前程式開發線。
-- 已查證 GuildhestLooper 自訂 repo 的 PoeticsFactory manifest 已指向 v0.0.37.0。
+- 初始查證：開發分支 HEAD 為 `e4e42e41f0920db97f5600e3996f8b15c3d41a74`；v0.0.37 Release 與 ZIP 已存在。
+- PR #3 當時為 Open / Draft，尚未合併；main source code 為 v0.0.14，因此 main 不是目前程式開發線。
+- 已查證 GuildhestLooper 自訂 repo 的 PoeticsFactory manifest 指向 v0.0.37.0。
 - CI run 49506428078 成功；使用者尚未回報 v0.0.37 在遊戲內成功購買。
-- 下一步：先把本檔連結加入 main 與 active development branch 的 README，然後在下一個工作階段開始前重新讀取本檔。
+
+### 2026-12-15 17:27 Asia/Taipei — 導入 README 交接入口與文件更新排除
+
+- 將 canonical `AI_LOG.md` 連結加入 `main/README.md` 與 active development branch 的 `README.md`。
+- main README commit：`3751b8fd936ae49bf3d2689efc2d1dd6d0fd1f43`。
+- active branch README commit / current HEAD：`7e0f9cf9a9525b45bfb6db59610a6f7874c62cf7`。
+- README-only branch build runs 49507894181 與 49507884247 均成功；v0.0.37 Release ZIP 被重新封裝，最新資產大小 124,111 bytes。
+- 修改 main 的 `.github/workflows/poetics-factory-testing.yml`，對 AI_LOG / README / CHANGELOG 文件更新設定 `paths-ignore`，避免後續只追加 AI log 時觸發舊版 main 的測試封裝。
+- 最新 v0.0.37 Release URL 與 GuildhestLooper pluginmaster 仍指向相同版本。
+- v0.0.37 遊戲內購買驗證仍等待使用者回報。
