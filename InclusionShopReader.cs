@@ -185,10 +185,11 @@ internal sealed class InclusionShopReader
 
             var itemConfirm = gameGui.GetAddonByName<AtkUnitBase>(ConfirmAddonName, 1);
             var yesNoConfirm = gameGui.GetAddonByName<AddonSelectYesno>("SelectYesno", 1);
+            var yesNoConfirmBase = (AtkUnitBase*)yesNoConfirm;
             var currencyConfirm = gameGui.GetAddonByName<AtkUnitBase>("ShopExchangeCurrencyDialog", 1);
             IsPurchaseConfirmationOpen =
                 itemConfirm != null && itemConfirm->IsVisible && itemConfirm->IsReady ||
-                yesNoConfirm != null && yesNoConfirm->AtkUnitBase.IsVisible && yesNoConfirm->AtkUnitBase.IsReady ||
+                yesNoConfirmBase != null && yesNoConfirmBase->IsVisible && yesNoConfirmBase->IsReady ||
                 currencyConfirm != null && currencyConfirm->IsVisible && currencyConfirm->IsReady;
         }
 
@@ -513,8 +514,7 @@ internal sealed class InclusionShopReader
         if (addon == null || node == null || !addon->IsVisible || !addon->IsReady ||
             addon->AtkEventListener.VirtualTable == null ||
             addon->AtkEventListener.VirtualTable->ReceiveEvent == null ||
-            (node->NodeFlags & NodeFlags.Visible) == 0 ||
-            (node->NodeFlags & NodeFlags.Enabled) == 0)
+            (node->NodeFlags & NodeFlags.Visible) == 0)
             return false;
 
         var expectedListener = (AtkEventListener*)addon;
@@ -560,9 +560,10 @@ internal sealed class InclusionShopReader
                 // Poetics Currency Exchange uses an item-bearing SelectYesno prompt.
                 // Match the exact item and total cost before ever clicking the native Yes.
                 var yesNo = gameGui.GetAddonByName<AddonSelectYesno>("SelectYesno", 1);
-                if (yesNo != null && yesNo->AtkUnitBase.IsVisible && yesNo->AtkUnitBase.IsReady)
+                var yesNoBase = (AtkUnitBase*)yesNo;
+                if (yesNoBase != null && yesNoBase->IsVisible && yesNoBase->IsReady)
                 {
-                    var addon = (AtkUnitBase*)yesNo;
+                    var addon = yesNoBase;
                     if (addon->AtkValues == null || addon->AtkValuesCount != 22)
                     {
                         message = $"Rejected an unexpected SelectYesno layout ({addon->AtkValuesCount} values); no confirmation was sent.";
