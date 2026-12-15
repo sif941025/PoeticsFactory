@@ -225,8 +225,9 @@ internal sealed class ExchangeProfileManager
         string jobAbbreviation = "",
         string slot = "",
         int limit = 20) =>
-        catalog.SearchItems(query, equipmentLevel, jobAbbreviation, slot, limit)
+        catalog.SearchItems(query, equipmentLevel, jobAbbreviation, slot, 100)
             .Where(PoeticsVendorCatalog.IsSupportedPoeticsGear)
+            .Take(Math.Clamp(limit, 1, 100))
             .ToArray();
 
     public GameItemRecord? FindItem(uint itemId) => catalog.FindItem(itemId);
