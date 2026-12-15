@@ -196,7 +196,7 @@ internal sealed unsafe class VendorShopOpener
             return;
         }
 
-        shopReader.Refresh(force: true);
+        shopReader.Refresh();
         if (shopReader.IsShopOpen)
         {
             if (shopReader.Listings.Count > 0)
@@ -256,8 +256,12 @@ internal sealed unsafe class VendorShopOpener
                 Vector3.Distance(objectTable.LocalPlayer?.Position ?? npc.Position, npc.Position) <= MaxInteractDistance)
             {
                 var nativeNpc = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)npc.Address;
-                TargetSystem.Instance()->SetHardTarget(nativeNpc, false, false, 0);
-                TargetSystem.Instance()->InteractWithObject(nativeNpc, false);
+                var targetSystem = TargetSystem.Instance();
+                if (targetSystem != null)
+                {
+                    targetSystem->SetHardTarget(nativeNpc, false, false, 0);
+                    targetSystem->InteractWithObject(nativeNpc, false);
+                }
                 Status = $"No menu response from {vendorName}; retrying interaction without the line-of-sight check...";
                 log.Information("Retried interaction with Poetics vendor {VendorName} without line-of-sight checking.", vendorName);
             }
