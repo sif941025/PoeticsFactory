@@ -10,6 +10,7 @@ internal sealed class DeveloperWindow : Window
     private static readonly Vector4 WarningColor = new(1.00f, 0.66f, 0.25f, 1f);
 
     private readonly ExchangeProfileManager exchangeProfiles;
+    private string lastActionMessage = "No developer action has been run yet.";
 
     public DeveloperWindow(ExchangeProfileManager exchangeProfiles)
         : base("Poetics Factory — Developer Tools")
@@ -50,7 +51,8 @@ internal sealed class DeveloperWindow : Window
 
         ImGui.TextWrapped(exchangeProfiles.ShopStatus);
         ImGui.TextDisabled(exchangeProfiles.InventoryStatus);
-        ImGui.TextDisabled($"Shop open: {(exchangeProfiles.IsShopOpen ? "YES" : "NO")}  ·  Confirmation open: {(exchangeProfiles.IsPurchaseConfirmationOpen ? "YES" : "NO")}  ·  Currency balance: {exchangeProfiles.ShopCurrencyBalance:N0}");\n        ImGui.TextWrapped(lastActionMessage);
+        ImGui.TextDisabled($"Shop open: {(exchangeProfiles.IsShopOpen ? "YES" : "NO")}  ·  Confirmation open: {(exchangeProfiles.IsPurchaseConfirmationOpen ? "YES" : "NO")}  ·  Currency balance: {exchangeProfiles.ShopCurrencyBalance:N0}");
+        ImGui.TextWrapped(lastActionMessage);\n        ImGui.TextWrapped(lastActionMessage);
 
         ImGui.Spacing();
         ImGui.Separator();
