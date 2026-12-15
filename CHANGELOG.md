@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.0.19] - 2026-12-15 (Testing)
+
+- Prevents gear checkbox flicker when no vendor profile is selected by disabling selection and showing the required action.
+- Keeps add/remove feedback visible instead of losing it on the next UI frame.
+- Makes the complete item-name label clickable.
+
 ## [0.0.18] - 2026-12-15 (Testing)
 
 - Keeps gear search results stable while adding or disabling selected equipment.
