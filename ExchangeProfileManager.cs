@@ -792,6 +792,16 @@ internal sealed class ExchangeProfileManager
             RemoveItem(entry);
     }
 
+    public void SetProfileItemEnabled(uint itemId, bool enabled)
+    {
+        var entry = FindProfileItem(itemId);
+        if (entry == null)
+            return;
+
+        entry.Enabled = enabled;
+        saveConfiguration();
+    }
+
     public bool TryRequestDeveloperListingPurchase(ExchangeShopListing listing, int quantity, out string message)
     {
         message = string.Empty;
