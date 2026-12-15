@@ -103,8 +103,11 @@ jobs:
             - Use AgentInclusionShop data to select the exact item category/subcategory and automatically purchase across pages with inventory verification.
             - When the configured Poetics threshold is reached, finish the current duty, stop re-queueing, and automatically visit every built-in vendor required by the checked gear list.
             - Cross-vendor workflow switches Weapons / Armor / Accessories and InclusionShop categories, confirms purchases and verifies inventory before advancing.
+            - Currency Exchange reads both standard and two-AtkValue-shifted item/cost/callback arrays, prioritizing the expected Item ID so the selected page can resolve the correct live offer on client variants.
             - Currency Exchange uses the game's Int quantity callback and validates SelectYesno item ID, item name, Poetics currency and exact total cost before clicking Yes.
+            - Vendor page timeouts log the expected Item ID and all parsed live offers; unresolved Currency Exchange targets stop safely instead of being silently skipped.
             - Zero-cost, mismatched or unreadable confirmation prompts are left untouched; suspicious zero-price offer rows are rejected.
+            - Developer Tools shows live vendor opener, purchase engine and shop-reader states during the global checked-gear workflow.
             - Developer Tools and the Gear tab both provide an immediate test for all checked gear across required vendor locations; it uses real Poetics and respects the reserve.
             - Farming remains stopped after the exchange workflow completes; restarting farming is a manual action.
             - Migrate valid saved gear to the built-in Poetics vendor profiles and remove unsupported non-Poetics entries.
