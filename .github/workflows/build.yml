@@ -55,8 +55,8 @@ jobs:
           if ($manifestData.AssemblyVersion -ne '0.0.16.0') {
             throw "Manifest AssemblyVersion mismatch: $($manifestData.AssemblyVersion)"
           }
-          if (-not (Test-Path 'bin/Release/PoeticsFactory/PoeticsFactory.dll')) {
-            throw "Packaged plugin DLL not found."
+          if (-not (Test-Path 'bin/Release/PoeticsFactory.dll')) {
+            throw "Build output DLL not found at bin/Release/PoeticsFactory.dll."
           }
 
       - name: Upload testing plugin package
