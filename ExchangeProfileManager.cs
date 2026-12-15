@@ -876,6 +876,10 @@ internal sealed class ExchangeProfile
     public uint TerritoryId { get; set; }
     public uint NpcBaseId { get; set; }
     public string NpcName { get; set; } = string.Empty;
+    public float NpcPositionX { get; set; }
+    public float NpcPositionY { get; set; }
+    public float NpcPositionZ { get; set; }
+    public Vector3 NpcPosition => new(NpcPositionX, NpcPositionY, NpcPositionZ);
     public uint CurrencyItemId { get; set; } = 28;
     public List<ExchangeItemEntry> Items { get; set; } = [];
 }
