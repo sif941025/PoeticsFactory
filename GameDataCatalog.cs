@@ -115,16 +115,9 @@ internal sealed class GameDataCatalog
 
                 var seriesRow = ResolveExcelReference(itemType.GetProperty("ItemSeries")?.GetValue(row));
                 var seriesName = ReadTextProperty(seriesRow, "Name");
-                // Use stable game Item IDs first so localized client names never affect vendor routing.
-                // Keep the name fallback for newly added/adjusted rows until the ID catalog is refreshed.
-                var seriesSearch = (seriesName + " " + name).ToLowerInvariant();
-                var isPoeticsSeries = PoeticsGearItemCatalog.Contains(id) ||
-                    new[]
-                    {
-                        "ironworks", "shire", "scaevan", "cryptlurker", "credendum",
-                        "augmented ironworks", "augmented shire", "augmented scaevan",
-                        "augmented cryptlurker", "augmented credendum"
-                    }.Any(seriesSearch.Contains);
+                // Stable Item IDs identify the augmented Poetics sets regardless of client language.
+                // Do not classify unaugmented legacy pieces as direct Poetics shop offers.
+                var isPoeticsSeries = PoeticsGearItemCatalog.Contains(id);
 
                 nextItems.Add(new GameItemRecord(
                     id,
