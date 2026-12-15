@@ -73,6 +73,8 @@ internal sealed class GameDataCatalog
             (string.IsNullOrEmpty(jobAbbreviation) || item.AllJobs || item.JobAbbreviations.Contains(jobAbbreviation)) &&
             (normalized.Length == 0 || item.Name.Contains(normalized, StringComparison.CurrentCultureIgnoreCase)))
             .OrderByDescending(item => item.IsPoeticsSeries)
+            // Group identical item levels together, highest item level first.
+            .ThenByDescending(item => item.ItemLevel)
             .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
             .Take(Math.Clamp(limit, 1, 100))
             .ToArray();
