@@ -1250,9 +1250,35 @@ internal sealed class ExchangeProfileManager
             return;
 
         vendorShopReadyHandled = true;
+
+        if (gearWorkflowRunning)
+        {
+            if (!automaticPurchaseRunning &&
+                !StartAutomaticPurchaseCore(gearWorkflowDeveloperMode, out var workflowMessage))
+            {
+                gearWorkflowStartError = workflowMessage;
+                AutomaticPurchaseStatus = $"Gear workflow could not start purchases at {SelectedProfile?.NpcName ?? "the current vendor"}: {workflowMessage}";
+                log.Information("Gear workflow purchase start rejected at {VendorName}: {Reason}.",
+                    SelectedProfile?.NpcName ?? "unknown vendor", workflowMessage);
+
+                if (string.Equals(
+                        workflowMessage,
+                        "There are no enabled items missing from your inventory.",
+                        StringComparison.Ordinal))
+                    gearWorkflowPhase = GearWorkflowPhase.Advancing;
+            }
+            else if (automaticPurchaseRunning)
+            {
+                gearWorkflowPhase = GearWorkflowPhase.Purchasing;
+                GearWorkflowStatus = $"Purchasing checked gear at {SelectedProfile?.NpcName ?? "the current vendor"}: {AutomaticPurchaseStatus}";
+            }
+
+            return;
+        }
+
         if (configuration.DeveloperModeEnabled)
         {
-            AutomaticPurchaseStatus = "Poetics shop is open. Developer Mode is enabled, so automatic purchasing is paused; disable Developer Mode to run the saved purchase list.";
+            AutomaticPurchaseStatus = "Poetics shop is open. Developer Mode is enabled; use the selected-gear test button or Developer Tools.";
             return;
         }
 
