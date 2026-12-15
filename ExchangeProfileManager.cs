@@ -1094,6 +1094,7 @@ internal sealed class ExchangeProfileManager
                             StringComparison.Ordinal))
                     {
                         gearWorkflowVendorResults.Add($"{SelectedProfile?.NpcName ?? "Vendor"}: all checked items were already owned on arrival.");
+                        gearWorkflowCompletedVendorCount++;
                         gearWorkflowPhase = GearWorkflowPhase.Advancing;
                         return;
                     }
@@ -1138,6 +1139,7 @@ internal sealed class ExchangeProfileManager
                     return;
                 }
 
+                gearWorkflowVendorCursor++;
                 if (!StartNextGearExchangeVendor(out var nextMessage))
                     StopGearExchangeWorkflow($"Could not continue to the next Poetics vendor: {nextMessage}");
                 return;
