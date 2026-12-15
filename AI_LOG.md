@@ -4,7 +4,7 @@
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-15 18:12 (Asia/Taipei)**
+> Last updated: **2026-12-15 18:18 (Asia/Taipei)**
 
 ---
 
@@ -37,7 +37,7 @@
 ### 主要開發分支
 
 - Branch：`test/v0.0.21-vnav-vendor-approach`
-- HEAD：`cd8a380e10a201650912b1e097dd5c24f0dab8da`
+- HEAD：`1dd07b223f484932a350f1255cb91d5231ef3113`（v0.0.40 callback/state/tab fix）
 - Branch URL：<https://github.com/sif941025/PoeticsFactory/tree/test/v0.0.21-vnav-vendor-approach>
 - 這是 v0.0.39 的實際來源分支。程式修改應先確認使用者目前要繼續的分支，再在這個開發分支上工作；不要直接修改舊版 main 的程式碼。
 
@@ -48,27 +48,24 @@
 - Base：`feature/automatic-exchange-purchasing`
 - Head：`test/v0.0.21-vnav-vendor-approach`
 - 狀態：**Open / Draft / 尚未合併**
-- PR head SHA：`cd8a380e10a201650912b1e097dd5c24f0dab8da`
+- PR head SHA：`1dd07b223f484932a350f1255cb91d5231ef3113`
 - 不要宣稱 PR 已合併。若後續 PR 狀態改變，請重新查 GitHub。
 
 ### 最新測試版
 
-- Version：`0.0.39`
-- AssemblyVersion：`0.0.39.0`
-- Release：<https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.39>
-- ZIP：<https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.39/poetics-factory-latest.zip>
-- ZIP size：127,464 bytes
-- Latest verified successful build run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49515189145>
-- Run ID：`49515189145`；SHA `cd8a380e10a201650912b1e097dd5c24f0dab8da`
-- Result：**.NET 10 / Dalamud API 15 build, package verification, ZIP upload, testing tag update and GitHub Release upload all succeeded.**
+- Version：`0.0.40`
+- AssemblyVersion：`0.0.40.0`
+- v0.0.39 Release：<https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.39>（保留舊版）
+- v0.0.39 ZIP：<https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.39/poetics-factory-latest.zip>
+- v0.0.40 Release / ZIP：等待目前 CI run 49518190451 完成後確認。
+- v0.0.39 last successful build：<https://github.com/sif941025/PoeticsFactory/actions/runs/49515189145> on SHA `cd8a380e10a201650912b1e097dd5c24f0dab8da`.
 
 ### Custom Plugin Repository
 
 - Repository：<https://github.com/sif941025/GuildhestLooper>
 - Manifest：<https://github.com/sif941025/GuildhestLooper/blob/main/pluginmaster.json>
-- PoeticsFactory manifest 已更新為 `0.0.39.0`。
-- Manifest update commit：`f1eb09f10034d64a4f89ca39e3a74f8cf8a0df62`
-- Install / Update / Testing URLs 都指向 v0.0.39 ZIP。
+- PoeticsFactory manifest 目前為 `0.0.39.0`；需在 v0.0.40 CI 成功後更新。
+- Previous manifest update commit：`f1eb09f10034d64a4f89ca39e3a74f8cf8a0df62`；目前 Install / Update / Testing URLs 指向 v0.0.39 ZIP。
 - GuildhestLooper 的其他插件項目必須保留；修改 manifest 時只更新 PoeticsFactory entry，不可覆蓋其他插件。
 
 ### 預設 main 分支注意事項
@@ -204,14 +201,14 @@
 |---|---|---|
 | v0.0.39 source code | Implemented | 16-value SelectYesno parser, plural currency matching, native Yes dispatch |
 | .NET 10 / Dalamud API 15 build | Passed | Actions run 49515189145 on SHA cd8a380… |
-| Plugin package / ZIP | Passed | Release v0.0.39, asset 127,464 bytes |
-| GuildhestLooper pluginmaster | Updated | PoeticsFactory 0.0.39.0; manifest commit f1eb09f… |
-| PR #3 | Open / Draft | Head cd8a380…; not merged |
+| Plugin package / ZIP | Pending | v0.0.40 push build running |
+| GuildhestLooper pluginmaster | Pending update | Currently 0.0.39.0; update after v0.0.40 release succeeds |
+| PR #3 | Open / Draft | Head 1dd07b2…; not merged |
 | Five vendor catalog | Implemented | Full in-game routes still need verification |
 | Currency Exchange dual AtkValue layouts | Implemented in v0.0.38 | Reads standard 1066/456/1310 and shifted -2 1064/454/1308 |
-| SelectYesno confirmation | Updated in v0.0.39 | Correct 16-value layout, item/name/currency/price validation, native Yes action |
-| Currency Exchange tab dispatch | Updated in v0.0.39 | Uses registered node event type rather than ButtonClick-only |
-| Developer one-item purchase | Pending in-game test | Retest 345-Poetics Armor prompt, confirm auto-Yes and inventory +1 |
+| SelectYesno confirmation | Updated in v0.0.40 | Direct FireCallbackInt(0) after exact validation; callback result logged |
+| Currency Exchange tab selection | Updated in v0.0.40 | RadioButton SetActive() commit and selected-state logging |
+| Developer one-item purchase | Pending in-game test | Retest native Yes callback and inventory +1; distinguish callback false / prompt persists / prompt closes without inventory |
 | Accessories single-item purchase | Pending in-game test | Must confirm page switch, prompt, auto-Yes and inventory +1 |
 | All-vendor cross-series purchase | Pending in-game test | Test after Armor and Accessories single-item purchases |
 | Threshold-triggered farm → exchange | Pending in-game test | Last |
@@ -219,6 +216,21 @@
 ---
 
 ## 8. Append-only Session Log
+
+
+### 2026-12-15 18:18 Asia/Taipei — v0.0.39 still stuck; v0.0.40 native callback and state-machine repair
+
+- User explicitly reported v0.0.39 still fails and remains stuck at purchase confirmation. This invalidates the prior assumption that merely changing the SelectYesno layout and registered event dispatch was sufficient. Do not claim v0.0.39 fixed in-game purchasing.
+- Re-opened the exact active branch source and traced both automatic global-test and individual Developer purchase state machines.
+- Confirmed a second state-machine defect in `TickAutomaticPurchase`: after request callback `FireCallback(..., close: true)`, the game may close/replace the parent Currency Exchange addon while the native SelectYesno confirmation is being handled. The previous method checked `!shopReader.IsShopOpen` before entering `WaitingForConfirmation` / `WaitingForInventory` and could stop the state machine before it handled the confirmation. v0.0.40 moves that guard to the idle/next-purchase phase only; confirmation and inventory phases continue without the parent shop window.
+- Confirmed a click acknowledgement defect: v0.0.39 considered an addon `ReceiveEvent` dispatch successful even though this does not prove the SelectYesno callback ran. v0.0.40 invokes the native `AddonSelectYesno.FireCallbackInt(0)` directly, only after item ID (raw or +500,000), localized item name, currency and exact total price have all passed validation. The callback's bool result is logged and surfaced.
+- Added support for `AtkValueType.WideString` when reading the item name at SelectYesno value 15.
+- Added post-confirmation diagnostics: while waiting for inventory, the plugin refreshes the confirmation addon state and distinguishes (a) callback returned true but SelectYesno remains open, from (b) prompt closed but inventory did not increase. It does not repeat the purchase callback.
+- Currency Exchange Armor / Accessories radio tab selection now uses `AtkComponentRadioButton.SetActive()` commit path after the registered event dispatch, mirroring established Dalamud plugin patterns (e.g. GuildLeve sets IsSelected then calls SetActive). Result is logged and status includes event-dispatch / SetActive results.
+- Modified files: `InclusionShopReader.cs`, `ExchangeProfileManager.cs`, `PoeticsFactory.csproj`, `PoeticsFactory.json`, `Plugin.cs`, `MainWindow.cs`, `.github/workflows/build.yml`, `README.md`, `CHANGELOG.md`.
+- Code commits include `77e596367d4f08051f837d8d0fa08edae086bc60` (direct native Yes callback + WideString), `dabed4c0a5034a7c6a04e5fff20f844d61833191` (shop-close-safe confirmation/inventory phases), `5f9e93e3421af102585a099ba622fa0a223f2538` (radio SetActive), then version/docs up to `1dd07b223f484932a350f1255cb91d5231ef3113`.
+- v0.0.40 push build run `49518190451` was queued/in progress at time of this log write; no Release / package is claimed until this run succeeds.
+- User's actual v0.0.39 failure must be treated as confirmed regression/unfinished behaviour. v0.0.40 must be tested in game; specifically confirm: (1) prompt exact item and cost, (2) plugin status reports native callback return true, (3) confirmation disappears, (4) inventory count increases. If it still fails, collect the status reason and Dalamud logs; do not blindly bump another version.
 
 ### 2026-12-15 18:08 Asia/Taipei — v0.0.39 SelectYesno purchase stall and Accessories tab fix
 
