@@ -726,25 +726,23 @@ internal sealed class InclusionShopReader
                         return false;
                     }
 
-                    var clickNode = &button->AtkComponentBase.OwnerNode->AtkResNode;
-                    var clickMethod = "registered Yes-button event";
-                    if (!TryDispatchRegisteredButtonClick(addon, clickNode))
+                    // SelectYesno's native callback 0 is the actual Yes action. Do not
+                    // treat a generic ReceiveEvent dispatch as proof that the callback ran:
+                    // the event can be accepted by the addon without closing this prompt.
+                    // All purchase identity/currency/price checks above must pass first.
+                    if (!addon->FireCallbackInt(0))
                     {
-                        // The native SelectYesno addon exposes callback 0 as its Yes action.
-                        // Use it only after all item/currency/price checks above succeeded.
-                        if (!addon->FireCallbackInt(0))
-                        {
-                            message = "Could not dispatch the verified native Yes action (button event and callback 0 both failed).";
-                            return false;
-                        }
-
-                        clickMethod = "SelectYesno callback 0";
+                        message = "The item and price matched, but native SelectYesno callback 0 returned false; Yes was not accepted.";
+                        log.Warning(
+                            "SelectYesno Yes callback returned false for item {ItemId} ({ItemName}) x{Quantity}, cost {Cost} {Currency}; raw dialog Item ID {DialogItemId}.",
+                            expectedItemId, expectedItemName, expectedQuantity, displayedCost, expectedCurrencyName, dialogItemId);
+                        return false;
                     }
 
-                    message = $"Verified {expectedItemName} × {expectedQuantity} at {displayedCost:N0} {expectedCurrencyName}; invoked Yes using {clickMethod}.";
+                    message = $"Verified {expectedItemName} × {expectedQuantity} at {displayedCost:N0} {expectedCurrencyName}; native SelectYesno Yes callback returned true.";
                     log.Information(
-                        "Confirmed Currency Exchange purchase for item {ItemId} ({ItemName}) x{Quantity} at {Cost} {Currency} using {ClickMethod}; raw dialog Item ID {DialogItemId}.",
-                        expectedItemId, expectedItemName, expectedQuantity, displayedCost, expectedCurrencyName, clickMethod, dialogItemId);
+                        "Invoked native SelectYesno Yes callback for item {ItemId} ({ItemName}) x{Quantity} at {Cost} {Currency}; callback returned true; raw dialog Item ID {DialogItemId}.",
+                        expectedItemId, expectedItemName, expectedQuantity, displayedCost, expectedCurrencyName, dialogItemId);
                     return true;
                 }
 
@@ -800,6 +798,11 @@ internal sealed class InclusionShopReader
             return string.Empty;
 
         var value = values[index];
+        if (value.Type == AtkValueType.WideString)
+            return value.WideString == null
+                ? string.Empty
+                : System.Runtime.InteropServices.Marshal.PtrToStringUni((nint)value.WideString) ?? string.Empty;
+
         if (value.Type is not (AtkValueType.String or AtkValueType.ManagedString or AtkValueType.ConstString) ||
             value.String.Value == null)
             return string.Empty;
