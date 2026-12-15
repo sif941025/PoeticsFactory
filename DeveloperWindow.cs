@@ -26,14 +26,18 @@ internal sealed class DeveloperWindow : Window
         ImGui.TextDisabled("Direct test actions for the currently open NPC Item Exchange window.");
         ImGui.Separator();
 
-        if (!exchangeProfiles.IsDeveloperModeEnabled)
+        var developerMode = exchangeProfiles.IsDeveloperModeEnabled;
+        if (ImGui.Checkbox("Enable Developer Mode — unlock test purchases", ref developerMode))
+            exchangeProfiles.SetDeveloperModeEnabled(developerMode);
+
+        if (!developerMode)
         {
-            ImGui.TextColored(WarningColor, "Developer Mode is disabled.");
-            ImGui.TextWrapped("Enable Developer Mode in the main Exchange tab to unlock the execution controls in this window.");
+            ImGui.TextColored(WarningColor, "Developer Mode is disabled. Enable the checkbox above to unlock the test controls.");
+            ImGui.TextWrapped("The window is always available. Enabling Developer Mode only unlocks manual test actions; purchases still require you to review the game's native confirmation.");
             return;
         }
 
-        ImGui.TextColored(WarningColor, "Shop opening interacts with the selected vendor and chooses a Poetics menu option. Purchase tests only open the native confirmation; review and confirm purchases manually.");
+        ImGui.TextColored(WarningColor, "Test purchases can use any equipment offer currently visible in the selected built-in Poetics vendor's Item Exchange. They only open the native confirmation; review and confirm manually.");
         ImGui.Spacing();
 
         ImGui.BeginDisabled(exchangeProfiles.IsVendorShopOpening || exchangeProfiles.IsShopOpen);
