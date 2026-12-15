@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.0.39] - 2026-12-15 (Testing)
+
+- Fixed the Currency Exchange confirmation parser to use the real item-bearing `AddonSelectYesno` layout: 16 AtkValues (the generic yes/no layout has 12), not the previously assumed 22.
+- Validates the item-bearing marker at value 12, Item ID at value 14 and item name at value 15. Accepts the documented `Item ID + 500,000` collectible encoding only when the localized item name also matches the expected gear.
+- Reads visible prompt text from the native `PromptText` node and supports the English Currency Exchange wording `Allagan tomestones of poetics` when the Item sheet's currency name is singular `Allagan Tomestone of Poetics`.
+- Fixes the Yes-button dispatch: no longer requires the event type to be exactly `ButtonClick` or mutates a copied AtkEvent. It dispatches the event registered on the actual button node; if that fails, it uses native `SelectYesno.FireCallbackInt(0)` only after item, currency and exact cost checks all pass.
+- Applies the same registered-event dispatch improvement to the Currency Exchange Armor / Accessories radio tabs, which can use event kinds other than `ButtonClick`.
+- Preserves zero-price rejection, exact expected-price comparison, reserve checks and inventory-increase verification. A failed/mismatched confirmation is never auto-accepted.
+- CI success verifies compilation and package integrity only. The user's live test must still verify that the 345-Poetics Armor prompt auto-confirms and inventory increases, then test Accessories separately.
+
 ## [0.0.38] - 2026-12-15 (Testing)
 
 - Fixed the Currency Exchange page-resolution stall by reading both supported `ShopExchangeCurrency` AtkValue layouts: standard offsets `1066/456/1310` and the client variant shifted two values earlier `1064/454/1308`.
