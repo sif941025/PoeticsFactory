@@ -4,7 +4,7 @@
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-15 18:27 (Asia/Taipei)**
+> Last updated: **2026-12-15 18:33 (Asia/Taipei)**
 
 ---
 
@@ -321,3 +321,19 @@
 - `GuildhestLooper/main/pluginmaster.json` verified at `0.0.40.0`, Install / Update / Testing point to v0.0.40 ZIP; manifest commit `e245d84e8ac1bb618b2d7428da9ce0a7dc0f408c`.
 - PR #3 remains Open / Draft / not merged, head SHA `1dd07b223f484932a350f1255cb91d5231ef3113`.
 - User must now test v0.0.40: Armor single-item test, verify callback true + prompt closes + Poetics decreases + inventory +1; then separately one Accessories item. No in-game fix is claimed yet.
+
+
+### 2026-12-15 18:33 Asia/Taipei — audit: Developer TEST ALL is wired to the real purchase callbacks
+
+- User questioned whether Developer Mode test actually contains a real buy-item function, suspecting it may only navigate/show UI. Audited the current active branch source (v0.0.40, branch HEAD at audit start `1dd07b223f484932a350f1255cb91d5231ef3113`).
+- **Confirmed: `TEST ALL CHECKED GEAR — ALL VENDORS` is not a simulation.** The button in `DeveloperWindow.cs` calls `StartGearExchangeWorkflow(developerMode: true)`.
+- `StartGearExchangeWorkflow(true)` builds a list of built-in Poetics vendor profiles containing enabled, supported, missing items and starts the vendor route.
+- Once the vendor shop is ready, `TickVendorShopOpener()` calls `StartAutomaticPurchaseCore(gearWorkflowDeveloperMode, ...)`. With Developer Mode true, `allowDeveloperMode:true` explicitly passes the mode guard, creates the real item purchase queue and sets `automaticPurchaseRunning = true`.
+- `Plugin.DrawUI()` is subscribed to `pluginInterface.UiBuilder.Draw`. Each UI draw tick runs `TickVendorShopOpener()`, `TickDeveloperPurchase()`, `TickAutomaticPurchase()`, and `TickGearExchangeWorkflow()`; the multi-vendor purchase queue therefore has an actual per-frame state-machine update.
+- `TickAutomaticPurchase()` iterates the queue, resolves the live offer, calculates missing quantity and expected Poetics cost, checks reserve and inventory, then calls `shopReader.TryRequestPurchaseConfirmation(itemId, quantity, ...)`.
+- `InclusionShopReader.TryRequestPurchaseConfirmation()` for Currency Exchange calls the native game addon callback `ShopExchangeCurrency.FireCallback(3, values, true)` with `Int 0`, `UInt callback row`, and `Int quantity`. This is a real game exchange request, not a pretend UI status.
+- The same shared purchase path then waits for `SelectYesno` and calls `TryConfirmPurchaseDialog()`; v0.0.40 invokes native `AddonSelectYesno.FireCallbackInt(0)` only after item ID/name, Poetics currency and exact total price validation.
+- The single-item `Test exchange ×1` and `Request exchange for this item` buttons instead use `TryRequestDeveloperListingPurchase` / `TryRequestDeveloperPurchase` → `TryStartDeveloperPurchase` → the same low-level `TryRequestPurchaseConfirmation()` / `TryConfirmPurchaseDialog()`. They also perform actual inventory verification.
+- **Important distinction:** source inspection proves the Developer test is wired to the game's actual buy request and confirmation callback; it does NOT prove that the user's game client accepted the request or that an item was delivered. User has reported v0.0.39 prompt sticking. v0.0.40 native callback path has not yet been confirmed in game.
+- Diagnosis from user's observed behaviour: when a native confirmation window appears, the low-level purchase request has already run. A stall at that point is downstream of the request (confirmation callback, callback result or game acknowledgement), not evidence that the test button lacks a purchase function. When Accessories produces no prompt, failure is earlier (page selection/live listing/request).
+- No code changes or new release were made in this audit. Next evidence required on v0.0.40: Developer Purchase / Automatic Purchase status showing request, callback result, prompt close, Poetics balance change and inventory +1. Do not claim in-game purchase success based solely on code or CI.
