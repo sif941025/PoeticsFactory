@@ -395,7 +395,12 @@ internal sealed class ExchangeProfileManager
         shopReader.Refresh(force);
         if (shopReader.IsShopOpen)
         {
-            TrySelectProfileForCurrentTarget();
+            // During a multi-vendor route the current target may still be the previous
+            // NPC until Lifestream finishes zoning. Do not let stale target auto-detection
+            // overwrite the vendor profile that the workflow deliberately selected.
+            if (!gearWorkflowRunning)
+                TrySelectProfileForCurrentTarget();
+
             var changed = false;
             foreach (var profile in configuration.ExchangeProfiles)
             foreach (var entry in profile.Items)
