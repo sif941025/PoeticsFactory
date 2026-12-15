@@ -379,7 +379,7 @@ internal sealed class InclusionShopReader
             return true;
         }
 
-        if (!TryDispatchRegisteredButtonClick(&node->AtkResNode))
+        if (!TryDispatchRegisteredButtonClick(node))
         {
             message = $"Could not activate the Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab.";
             return false;
