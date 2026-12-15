@@ -1174,10 +1174,10 @@ internal sealed class ExchangeProfileManager
                 return false;
 
             gearWorkflowPhase = GearWorkflowPhase.Traveling;
-            GearWorkflowStatus = $"Vendor {gearWorkflowVendorCursor + 1}/{gearWorkflowVendorIds.Count}: travelling to {profile.NpcName} ({profile.GearSeries}, Lv.{profile.GearLevel}) — {message}";
+            GearWorkflowStatus = $"Vendor {gearWorkflowVendorCursor + 1}/{gearWorkflowVendorIds.Count}: travelling to {profile.NpcName} ({profile.Name}, Lv.{profile.GearLevel}) — {message}";
             log.Information(
-                "Started multi-vendor gear route {Current}/{Total} to {VendorName} ({GearSeries}, Lv.{GearLevel}).",
-                gearWorkflowVendorCursor + 1, gearWorkflowVendorIds.Count, profile.NpcName, profile.GearSeries, profile.GearLevel);
+                "Started multi-vendor gear route {Current}/{Total} to {VendorName} ({ProfileName}, Lv.{GearLevel}).",
+                gearWorkflowVendorCursor + 1, gearWorkflowVendorIds.Count, profile.NpcName, profile.Name, profile.GearLevel);
             return true;
         }
 
