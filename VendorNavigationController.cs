@@ -7,9 +7,8 @@ namespace PoeticsFactory;
 
 /// <summary>
 /// Travels to a configured Poetics vendor. Lifestream handles territory transfer.
-/// As soon as the live NPC is visible or within direct-interaction range, the controller
-/// stops VNAV and opens the NPC shop directly instead of routing to a point behind a stall.
-/// VNAV is only used to reveal/approach the vendor when it is not yet visible or interactable.
+/// VNAV approaches a safe point on the player's side of the vendor, never the NPC's
+/// position behind a counter. Direct interaction is attempted only inside game range.
 /// </summary>
 internal sealed class VendorNavigationController
 {
@@ -23,9 +22,11 @@ internal sealed class VendorNavigationController
         Completed
     }
 
-    private const float InteractionRange = 2.5f;
-    private const float DirectInteractionRange = 8f;
-    private const float ArrivalTolerance = 3.5f;
+    private const float DirectInteractionRange = 4.0f;
+    private const float ApproachPointOffset = 2.0f;
+    private const float ApproachStopRange = 0.4f;
+    private const int MaximumApproachAttempts = 3;
+
     private readonly IClientState clientState;
     private readonly IObjectTable objectTable;
     private readonly LifestreamTravelService travelService;
@@ -38,6 +39,8 @@ internal sealed class VendorNavigationController
     private uint[] additionalVendorBaseIds = [];
     private string vendorName = "Poetics vendor";
     private DateTime deadlineUtc;
+    private int approachAttempts;
+    private float lastApproachStartDistance;
 
     public bool IsRunning => phase is NavigationPhase.WaitingForTerritory
         or NavigationPhase.WaitingForVendorObject
@@ -89,12 +92,14 @@ internal sealed class VendorNavigationController
         vendorBaseId = profile.NpcBaseId;
         additionalVendorBaseIds = profile.AdditionalNpcBaseIds?.ToArray() ?? [];
         vendorName = string.IsNullOrWhiteSpace(profile.NpcName) ? profile.Name : profile.NpcName;
+        approachAttempts = 0;
+        lastApproachStartDistance = float.MaxValue;
 
         if (clientState.TerritoryType == profile.TerritoryId)
         {
             phase = NavigationPhase.WaitingForVendorObject;
             deadlineUtc = DateTime.UtcNow.AddSeconds(90);
-            Status = $"In {profile.LocationName}; looking for a visible {vendorName}...";
+            Status = $"In {profile.LocationName}; locating {vendorName}...";
             message = Status;
             TryBeginApproach(profile);
             return true;
@@ -113,7 +118,7 @@ internal sealed class VendorNavigationController
         }
         else
         {
-            message = "This custom vendor has no saved position. Record the vendor while targeting it first.";
+            message = "This vendor has no saved position.";
             Status = message;
             return false;
         }
@@ -192,14 +197,13 @@ internal sealed class VendorNavigationController
         {
             var vendor = FindVendor();
             var player = objectTable.LocalPlayer;
-            if (vendor != null && player != null)
-            {
-                var distance = Vector3.Distance(player.Position, vendor.Position);
+            if (vendor == null || player == null)
+                return;
 
-                // Stop pathing as soon as the NPC becomes visible. A vendor behind a
-                // counter/stall is an interaction target, not a navmesh destination.
-                if ((distance <= DirectInteractionRange || vendorShopOpener.IsNpcVisible(vendor)) &&
-                    TryOpenShopDirectly(selectedProfile, vendor, distance))
+            var distance = Vector3.Distance(player.Position, vendor.Position);
+            if (distance <= DirectInteractionRange)
+            {
+                if (TryOpenShopDirectly(selectedProfile, distance))
                 {
                     dependencies.RequestStopVnav();
                     phase = NavigationPhase.OpeningShop;
@@ -207,18 +211,21 @@ internal sealed class VendorNavigationController
                     return;
                 }
 
-                if (distance <= ArrivalTolerance)
-                {
-                    dependencies.RequestStopVnav();
-                    phase = NavigationPhase.Completed;
-                    Status = $"Arrived near {vendorName}, but no enabled Poetics item was available to open a shop automatically.";
-                    return;
-                }
+                Status = $"Within {distance:F1} yalms of {vendorName}, but direct interaction did not start: {vendorShopOpener.Status}";
+                return;
             }
 
-            if (!dependencies.VnavOwnsMovement || !dependencies.VnavIsMoving)
+            if (!dependencies.VnavIsMoving)
             {
-                Stop("VNAV stopped before the vendor became visible. Check the route and try again.");
+                if (approachAttempts < MaximumApproachAttempts &&
+                    distance < lastApproachStartDistance - 0.75f)
+                {
+                    Status = $"VNAV reached the front-side approach point ({distance:F1} yalms from {vendorName}); refining the final approach...";
+                    StartFrontSideApproach(vendor, player, distance);
+                    return;
+                }
+
+                Stop($"Reached the approach point but remain {distance:F1} yalms from {vendorName}. No safe interaction point was found; refusing to route behind the vendor counter.");
             }
         }
     }
@@ -253,72 +260,102 @@ internal sealed class VendorNavigationController
         }
 
         var distance = Vector3.Distance(player.Position, vendor.Position);
-        if ((distance <= DirectInteractionRange || vendorShopOpener.IsNpcVisible(vendor)) &&
-            TryOpenShopDirectly(profile, vendor, distance))
+        if (distance <= DirectInteractionRange)
         {
-            phase = NavigationPhase.OpeningShop;
-            deadlineUtc = DateTime.UtcNow.AddSeconds(30);
-            Status = vendorShopOpener.Status;
-            return;
+            if (TryOpenShopDirectly(profile, distance))
+            {
+                phase = NavigationPhase.OpeningShop;
+                deadlineUtc = DateTime.UtcNow.AddSeconds(30);
+                Status = vendorShopOpener.Status;
+                return;
+            }
+
+            Status = $"You are {distance:F1} yalms from {vendorName}, but direct interaction did not start: {vendorShopOpener.Status}";
         }
 
-        if (distance <= ArrivalTolerance)
-        {
-            phase = NavigationPhase.Completed;
-            Status = $"Already beside {vendorName}, but the shop could not be opened: {vendorShopOpener.Status}";
-            return;
-        }
+        StartFrontSideApproach(vendor, player, distance);
+    }
 
+    private void StartFrontSideApproach(IGameObject vendor, IGameObject player, float distance)
+    {
         if (!dependencies.VnavReady)
         {
             Status = "vnavmesh is not loaded. Waiting for its movement IPC...";
+            phase = NavigationPhase.WaitingForVendorObject;
             return;
         }
 
         if (!dependencies.VnavNavmeshReady)
         {
             Status = "Waiting for the destination navmesh to finish loading...";
+            phase = NavigationPhase.WaitingForVendorObject;
             return;
         }
 
         if (dependencies.VnavIsMoving)
         {
-            Status = "Waiting for the current VNAV route to finish before starting the short vendor approach...";
+            Status = "Waiting for the current VNAV route to finish before starting the vendor approach...";
+            phase = NavigationPhase.WaitingForVendorObject;
             return;
         }
 
-        if (!dependencies.TryVnavMoveCloseTo(vendor.Position, InteractionRange, out var message))
+        // Put the destination on the side of the NPC facing the player. This aims for
+        // the open customer walkway in front of a counter/stall, not the NPC's collision
+        // position behind the counter. Recompute from the player's current position if
+        // an additional short approach is needed.
+        var fromVendorToPlayer = new Vector3(
+            player.Position.X - vendor.Position.X,
+            0,
+            player.Position.Z - vendor.Position.Z);
+
+        if (fromVendorToPlayer.LengthSquared() < 0.01f)
         {
-            Status = $"Could not approach {vendorName}: {message}";
-            phase = NavigationPhase.Idle;
-            log.Warning("Could not start vendor approach to {VendorName}: {Reason}", vendorName, message);
+            Status = $"Player and {vendorName} positions overlap; cannot compute a safe front-side approach point.";
+            phase = NavigationPhase.Completed;
             return;
         }
 
+        var direction = Vector3.Normalize(fromVendorToPlayer);
+        var approachPoint = new Vector3(
+            vendor.Position.X + direction.X * ApproachPointOffset,
+            vendor.Position.Y,
+            vendor.Position.Z + direction.Z * ApproachPointOffset);
+
+        if (!dependencies.TryVnavMoveCloseTo(approachPoint, ApproachStopRange, out var message))
+        {
+            Status = $"Could not reach the front-side interaction point for {vendorName}: {message}";
+            phase = NavigationPhase.Idle;
+            log.Warning("Could not start front-side vendor approach to {VendorName}: {Reason}",
+                vendorName, message);
+            return;
+        }
+
+        approachAttempts++;
+        lastApproachStartDistance = distance;
         phase = NavigationPhase.MovingToVendor;
-        deadlineUtc = DateTime.UtcNow.AddSeconds(90);
-        Status = $"VNAV is moving toward {vendorName} only until the NPC is visible (currently {distance:F1} yalms away).";
-        log.Information("Started limited VNAV approach to {VendorName} at distance {Distance:F1} yalms.",
-            vendorName, distance);
+        deadlineUtc = DateTime.UtcNow.AddSeconds(60);
+        Status = $"Moving to the player-side interaction point for {vendorName} ({distance:F1} yalms away). VNAV will stop before the counter.";
+        log.Information(
+            "Started front-side approach for {VendorName}: player-to-NPC {Distance:F1} yalms, approach point ({X:F2}, {Y:F2}, {Z:F2}), attempt {Attempt}.",
+            vendorName, distance, approachPoint.X, approachPoint.Y, approachPoint.Z, approachAttempts);
     }
 
-    private bool TryOpenShopDirectly(ExchangeProfile profile, IGameObject vendor, float distance)
+    private bool TryOpenShopDirectly(ExchangeProfile profile, float distance)
     {
         var entry = profile.Items.FirstOrDefault(x => x.Enabled && x.ItemId > 0);
         if (entry == null)
         {
-            Status = $"No enabled gear is saved for {vendorName}; cannot choose an exchange page.";
+            Status = $"No enabled Poetics gear is saved for {vendorName}; cannot choose an exchange page.";
             return false;
         }
 
         if (!vendorShopOpener.TryStart(profile, entry.ItemId, out var message))
         {
-            Status = $"Direct interaction attempt for {vendorName} failed at {distance:F1} yalms: {message}";
+            Status = $"At {distance:F1} yalms from {vendorName}, but direct interaction failed: {message}";
             return false;
         }
 
-        log.Information(
-            "Direct vendor interaction started for {VendorName} at {Distance:F1} yalms; VNAV final approach skipped.",
+        log.Information("Direct vendor interaction started for {VendorName} at {Distance:F1} yalms.",
             vendorName, distance);
         Status = message;
         return true;
@@ -342,7 +379,7 @@ internal sealed class VendorNavigationController
     {
         NavigationPhase.WaitingForTerritory => "waiting for Lifestream to finish the territory transfer",
         NavigationPhase.WaitingForVendorObject => $"waiting for {vendorName} to appear",
-        NavigationPhase.MovingToVendor => $"moving only until {vendorName} is visible",
+        NavigationPhase.MovingToVendor => $"moving to the player-side interaction point for {vendorName}",
         NavigationPhase.OpeningShop => $"opening {vendorName}'s Poetics exchange",
         _ => "processing the route"
     };
