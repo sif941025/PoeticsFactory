@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.24] - 2026-12-15 (Testing)
+
+- Replaced unreliable Aetheryte.Level position extraction with MapMarker-based position lookup, keyed by the aetheryte's DataKey row ID.
+- Uses MapMarker DataType 3/4 and the referenced Map SizeFactor/offsets to derive reliable world positions for nearest-aetheryte selection.
+- Adds diagnostic counts for valid and resolved aetherytes in territory 963, so missing data is visible in the log.
+- Retains Lifestream travel and VNAV approach to the actual live vendor NPC.
+
 ## [0.0.23] - 2026-12-15 (Testing)
 
 - Fixed nearest-aetheryte discovery: resolve Aetheryte.Level through Lumina's non-generic RowRef.TryGetValue<Level>() instead of looking for the generic ValueNullable property by reflection.
