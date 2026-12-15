@@ -382,25 +382,30 @@ internal sealed class MainWindow : Window
                     ImGui.TextDisabled("No items match this job, level, slot and search text. Try another slot or a shorter name.");
                 }
 
+                var selectionFeedback = string.Empty;
                 foreach (var item in candidates)
                 {
                     var existing = exchangeProfiles.FindProfileItem(item.ItemId);
                     var checkedState = existing?.Enabled == true;
                     ImGui.PushID((int)item.ItemId);
-                    if (ImGui.Checkbox("##AddGearItem", ref checkedState))
+
+                    // Keep the item name inside the checkbox label so the whole label is clickable.
+                    if (ImGui.Checkbox(item.Name, ref checkedState))
                     {
                         if (checkedState)
                         {
                             if (!exchangeProfiles.AddOrSelectItem(item.ItemId, out var message))
-                                ImGui.SetTooltip(message);
+                                selectionFeedback = message;
+                            else
+                                selectionFeedback = message;
                         }
                         else
                         {
                             exchangeProfiles.RemoveProfileItem(item.ItemId);
+                            selectionFeedback = $"Removed {item.Name} from the selected gear plan.";
                         }
                     }
-                    ImGui.SameLine();
-                    ImGui.Text(item.Name);
+
                     ImGui.SameLine();
                     ImGui.TextDisabled($"iLvl {item.ItemLevel} · Req. Lv.{item.EquipLevel} · {string.Join("/", item.Slots)}");
                     if (!string.IsNullOrWhiteSpace(item.ItemSeries))
@@ -410,6 +415,9 @@ internal sealed class MainWindow : Window
                     }
                     ImGui.PopID();
                 }
+
+                if (!string.IsNullOrWhiteSpace(selectionFeedback))
+                    ImGui.TextColored(WarningColor, selectionFeedback);
                 ImGui.EndChild();
             }
         }
