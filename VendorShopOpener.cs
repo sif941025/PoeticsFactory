@@ -1,5 +1,6 @@
 using System.Numerics;
 using Dalamud.Game.ClientState.Objects.Enums;
+using ObjectKind = Dalamud.Game.ClientState.Objects.Enums.ObjectKind;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Memory;
 using Dalamud.Plugin.Services;
