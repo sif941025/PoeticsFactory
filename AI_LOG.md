@@ -1,0 +1,448 @@
+# AI_LOG — Poetics Factory 專案持續交接紀錄
+
+> **這份檔案是 Poetics Factory 的長期 AI 開發交接紀錄（Source of Truth for AI Handoff）。**
+> 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
+>
+> Canonical path: `main/AI_LOG.md`
+> Last updated: **2026-12-15 19:20 (Asia/Taipei)**
+
+---
+
+## 0. 給下一個 AI 對話的第一條指令
+
+先閱讀本檔，然後依序確認：
+
+1. Repository：`https://github.com/sif941025/PoeticsFactory`
+2. 主要開發分支：`test/v0.0.21-vnav-vendor-approach`
+3. 最新開發分支 HEAD、PR #3、最近一次 GitHub Actions、最新 Release。
+4. `GuildhestLooper/main/pluginmaster.json` 中 PoeticsFactory 的版本與下載連結。
+5. 確認本紀錄中的狀態是否已被新 Commit、Release、使用者遊戲內測試或新問題覆蓋。
+
+**重要：目前 repository 的預設 `main` 分支仍是舊版 v0.0.14，並不是目前的主開發程式碼。** 目前 v0.0.42 的實際程式碼位於 `test/v0.0.21-vnav-vendor-approach`。不要因為 GitHub 預設開啟 main，就在未檢查的情況下把舊版 main 當成最新程式碼。
+
+---
+
+## 1. 專案基本資料
+
+- 專案：Poetics Factory
+- Repository：`sif941025/PoeticsFactory`
+- 類型：FFXIV Dalamud Plugin
+- 開發環境：Dalamud API 15、.NET 10、`net10.0-windows`
+- 主要功能：The Porta Decumana 詩學農場流程、詩學餘額／門檻管理、裝備規劃、跨 NPC 詩學兌換。
+- 插件使用者的目標：在詩學達到設定門檻後停止繼續排本，改為前往需要的詩學 NPC，兌換 Gear 頁面勾選且尚未持有的裝備。
+- 使用者玩 FFXIV International Server。UI 名稱、遊戲資料與 Item ID 應以遊戲實際資料為準。
+
+## 2. Branch / PR / Release 現況（2026-12-15）
+
+### 主要開發分支
+
+- Branch：`test/v0.0.21-vnav-vendor-approach`
+- HEAD：`c0635640a5dc6b3e5d67737b495b6338120e1807`（v0.0.42 preserves the complete native AtkEvent payload; event-chain diagnostics）
+- Branch URL：<https://github.com/sif941025/PoeticsFactory/tree/test/v0.0.21-vnav-vendor-approach>
+- 這是 v0.0.42 的實際來源分支。程式修改應先確認使用者目前要繼續的分支，再在這個開發分支上工作；不要直接修改舊版 main 的程式碼。
+
+### Pull Request
+
+- PR #3：<https://github.com/sif941025/PoeticsFactory/pull/3>
+- Title：Complete Poetics exchange across all five vendor levels with automatic confirmation
+- Base：`feature/automatic-exchange-purchasing`
+- Head：`test/v0.0.21-vnav-vendor-approach`
+- 狀態：**Open / Draft / 尚未合併**
+- PR head SHA：`c0635640a5dc6b3e5d67737b495b6338120e1807`
+- 不要宣稱 PR 已合併。若後續 PR 狀態改變，請重新查 GitHub。
+
+### 最新測試版
+
+- Version：`0.0.42`
+- AssemblyVersion：`0.0.42.0`
+- Release：<https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.42>
+- ZIP：<https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.42/poetics-factory-latest.zip>
+- ZIP size：129,187 bytes
+- Push build run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49526361647> — success on SHA `c0635640a5dc6b3e5d67737b495b6338120e1807`.
+- PR validation run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49526375211> — success on the same SHA.
+- Result：**.NET 10 / Dalamud API 15 build, package verification, ZIP upload, testing tag update and GitHub Release upload all succeeded.**
+
+### Custom Plugin Repository
+
+- Repository：<https://github.com/sif941025/GuildhestLooper>
+- Manifest：<https://github.com/sif941025/GuildhestLooper/blob/main/pluginmaster.json>
+- PoeticsFactory manifest updated and verified at `0.0.42.0`.
+- Manifest update commit：`e81ea3796e7c05dfe937ced2feb118362ee1bd04`
+- Install / Update / Testing URLs all point to the v0.0.42 ZIP.
+- GuildhestLooper 的其他插件項目必須保留；修改 manifest 時只更新 PoeticsFactory entry，不可覆蓋其他插件。
+
+### 預設 main 分支注意事項
+
+- Repository default branch：`main`
+- main HEAD（本次 v0.0.41 AI_LOG 更新前）：`cbf155da14a7d290d4da310569536b0d0787d1ef`
+- 已修改 `.github/workflows/poetics-factory-testing.yml`，對 `AI_LOG.md`、`README.md`、`CHANGELOG.md` 設定 `paths-ignore`，避免純交接紀錄／文件更新不斷觸發舊版 main 的測試封裝工作。
+- main 的 `PoeticsFactory.csproj` 仍為 v0.0.14。
+- main README / CHANGELOG 也仍描述 v0.0.14。
+- **main 是舊線，v0.0.42 開發不在 main。** 本檔放在 main 是為了長期保留交接紀錄；這不代表應把 v0.0.37 程式碼或功能描述誤認為已經合併至 main。
+
+---
+
+## 3. 目前已實作的功能概覽
+
+### 五組詩學裝備商人
+
+| Gear Level | 裝備系列 | NPC | 區域 | NPC Base ID |
+|---:|---|---|---|---:|
+| 50 | Ironworks | Auriana | Mor Dhona | 1008119 |
+| 60 | Shire | Hismena | Idyllshire | 1012228 |
+| 70 | Scaevan | Enna | Rhalgr's Reach | 1019450（alternate 1036847） |
+| 80 | Cryptlurker | Aymark | Eulmore | 1027564（alternate 1031408） |
+| 90 | Credendum | Cihanti | Radz-at-Han | 1037301 |
+
+### Gear planner / exchange workflow
+
+- Gear planner 依 Combat Job、Gear Level、Equipment Slot 篩選；使用穩定的 Item ID，顯示名稱讀取遊戲資料語言。
+- 已勾選裝備會指派至正確的內建 Poetics vendor profile。
+- 跨 NPC workflow 依需要兌換的系列安排商人，使用 Lifestream 前往區域與 VNAV 接近 NPC。
+- Currency Exchange 有 Weapons、Armor、Accessories 等不同頁面，程式有切頁邏輯。
+- InclusionShop 商品使用 AgentInclusionShop 資料選擇對應分類／子頁。
+- 自動兌換及 Developer Mode 測試都必須先檢查商品、背包持有量、可用詩學與保留量。
+- 購買後必須驗證背包數量增加，才可以回報成功。
+- Developer Tools 有全域勾選裝備測試入口：`TEST ALL CHECKED GEAR — ALL VENDORS`；Gear 頁也保留同一入口。
+- 全域測試會花費真實詩學，不是模擬器；使用者應先只選一件物品測試。
+- Farming 在門檻觸發後完成目前 duty 並停止繼續 re-queue，兌換完成後不會自動重啟 farming。
+
+---
+
+## 4. 歷史購買 Bug 與目前 v0.0.42 修正
+
+### 使用者回報與證據
+
+- 使用者在 v0.0.36 遊戲內測試後，傳來原生 Currency Exchange 確認畫面。
+- 選中的商品是 **Augmented Ironworks Brais of Aiming**。
+- 遊戲彈窗顯示：`Exchange 0 Allagan tomestones of poetics for the following item?`
+- 使用者確認沒有成功購買。
+- 因此 v0.0.36 不能視為成功完成交易；畫面有跳出確認視窗不等於交易成功。
+
+### v0.0.37 已做的程式修正（保留作為歷史）
+
+1. **Currency Exchange callback 參數**
+   - 原先程式將 quantity 送為 `AtkValueType.UInt`，而可比對的 Currency Exchange 實作使用 `Int 0`、`UInt callback row`、`Int quantity`。
+   - callback 改為 `addon->FireCallback(3, values, true)`，即傳入正確的數量型別與 close flag。
+2. **商品列防呆**
+   - 零成本商品列不加入可購買清單。
+   - 重複 Item ID 或重複 callback index 的可疑資料列會被拒絕。
+   - 發出購買請求前再次檢查價格，價格為 0 就不送出 callback。
+3. **真正的確認視窗辨識**
+   - Poetics Currency Exchange 使用帶商品資料的 `SelectYesno`，先前只監控 `ShopExchangeItemDialog` 不足以處理使用者截圖中的視窗。
+   - v0.0.37 改為辨識 `SelectYesno`。
+   - v0.0.37 原本錯誤地要求 22-value dialog layout；此判斷已在 v0.0.39 修正，實際 item-bearing SelectYesno layout 為 16 AtkValues。
+   - 彈窗成本必須等於 live offer 成本 × 請求數量，否則不按 Yes。
+   - 0 成本、商品不符、貨幣不符、價格無法解析或 layout 不符時，不會自動確認。
+4. **UI event dispatch**
+   - ButtonClick event 必須屬於正確 addon 的 event listener，避免把另一個視窗的 event 派送到目前的按鈕上。
+5. **其他確認視窗**
+   - 獨立的 `ShopExchangeItemDialog` 保留自己的確認處理。
+   - `ShopExchangeCurrencyDialog` 若出現，因數量 layout 尚未獨立驗證，目前採取保留視窗、不自動確認的 fail-closed 行為。
+
+### v0.0.39 尚未完成的事
+
+- v0.0.39 已修正 16-value SelectYesno layout、貨幣單複數比較與實際按鈕事件派送，並通過 CI。
+- **尚未取得使用者回報，證實 v0.0.39 已自動按下 Yes、成功購買並使背包數量 +1。**
+- Accessories 分頁未跳出確認視窗的情況也尚未由使用者用 v0.0.39 驗證。
+- 不可宣稱購買已修好；目前只能說程式修正與 CI 成功，等待遊戲內驗證。
+
+---
+
+## 5. 下一次遊戲內測試計畫（優先順序）
+
+1. 透過自訂 repo 更新至 v0.0.42，確認插件標題顯示 `v0.0.42`。
+2. 只勾選一件 Armor 裝備，優先重測使用者截圖中的 **Augmented Ironworks Leg Guards of Aiming**。
+3. 執行 Developer Tools 的 `TEST ALL CHECKED GEAR — ALL VENDORS`，觀察原生視窗是否自動按 Yes。
+4. 確認詩學餘額減少 345，背包中該裝備數量增加 1；只看到彈窗不算成功。
+5. 再單獨勾選一件 Accessories，例如 **Augmented Ironworks Earrings of Healing**，檢查 Accessories 分頁是否切換、是否跳出正確價格的確認視窗，以及能否購買。
+6. 若仍失敗，保留 Developer Tools 三個狀態（Vendor interaction、Purchase engine、Live shop reader）、原生確認視窗截圖及 Dalamud log。
+7. Armor 與 Accessories 單件都成功後，才測多 NPC 全域清單與詩學門檻觸發流程。
+
+---
+
+## 6. AI 開發工作規範（每個新對話都必須遵守）
+
+### 開始工作前
+
+- 先讀本檔，不能只看聊天摘要。
+- 重新查 GitHub 的 active branch HEAD、PR 狀態、最新 Actions、Release、pluginmaster.json。
+- 修改前必須 fetch 該檔案最新內容與 SHA；不可使用過期檔案內容直接覆蓋。
+- 先確認目前工作分支。除非使用者明確要求，不要把舊版 main 當作 v0.0.42 的程式碼工作線。
+- 不可憑印象宣稱某功能已實測。分清楚「程式已實作」、「CI 已通過」、「使用者遊戲內已驗證」。
+
+### 工作過程中
+
+- 每完成一個重要程式修改、修 bug、CI 結果、release 或使用者遊戲測試，就應更新本檔。
+- 記錄精確日期時間（Asia/Taipei）、branch、commit SHA、改動檔案、CI run、release URL，以及哪些部分仍未驗證。
+- 發生 build failure 時，記錄錯誤摘要、修正 commit 與最後成功的 CI run；不要把失敗紀錄刪掉。
+- 使用者提供新截圖或測試結論時，將觀察結果與實際版本一起記錄。
+- 不可在未驗證 ZIP、Release 與 pluginmaster 更新前宣稱「已發布」。
+
+### 每個工作階段結束前
+
+- 更新本檔「目前狀態」及「下一步」。
+- 在下方「Append-only Session Log」追加一筆紀錄，不要刪除舊紀錄。
+- 將本檔 commit 至 GitHub。
+- 若有需要，在 active development branch 的 README 保留本檔連結，讓下一個對話容易找到。
+- 最後向使用者回報本次紀錄的 GitHub 連結與 commit SHA。
+
+### 不可做的事
+
+- 不可只把重要工作留在聊天記錄。
+- 不可覆寫或刪除既有 session log。
+- 不可把 build success 當成 in-game purchase success。
+- 不可在價格為 0 或交易內容未核實時自動按確認。
+- 不可未確認當前分支就直接改 main。
+- 不可為了讓 log 看起來完整而編造測試結果。
+
+---
+
+## 7. 目前狀態速查表
+
+| 項目 | 狀態 | 說明 |
+|---|---|---|
+| v0.0.42 source code | Implemented | Dispatches a complete, unmodified copy of the registered AtkEvent; logs event-chain details |
+| Purchase confirmation after target changes | Implemented | Purchase queue remains bound to captured vendor profile; no per-tick NPC Target requirement after request |
+| Multi-item purchase after shop close | Implemented | Reopens the same vendor's exchange for the next missing queued item |
+| Developer Tools status | Clarified | Global checked-gear test uses Automatic Purchase; Developer Purchase status is only for single-item tests |
+| .NET 10 / Dalamud API 15 build | Passed | Push run 49526361647 and PR run 49526375211 on SHA c063564… |
+| Plugin package / ZIP | Passed | Release v0.0.42, asset 129,187 bytes |
+| GuildhestLooper pluginmaster | Updated | PoeticsFactory 0.0.42.0; manifest commit e81ea37… |
+| PR #3 | Open / Draft | Head c063564…; not merged |
+| Five vendor catalog | Implemented | Full in-game routes still need verification |
+| Currency Exchange dual AtkValue layouts | Implemented in v0.0.38 | Reads standard 1066/456/1310 and shifted -2 1064/454/1308 |
+| SelectYesno confirmation identity/cost validation | Implemented | Item ID/name/currency/total price still checked before Yes; full AtkEvent preserved |
+| Developer one-item purchase | Pending v0.0.42 in-game test | User's manual Yes click succeeds while plugin click fails; test unmodified AtkEvent path |
+| Accessories single-item purchase | Pending in-game test | Verify page updates, prompt appears, purchase completes |
+| All-vendor cross-series purchase | Pending in-game test | Verify same-vendor reopen and cross-vendor continuation |
+| Threshold-triggered farm → exchange | Pending in-game test | Test after single-item purchase paths pass |
+
+---
+
+## 8. Append-only Session Log
+
+
+### 2026-12-15 18:18 Asia/Taipei — v0.0.39 still stuck; v0.0.40 native callback and state-machine repair
+
+- User explicitly reported v0.0.39 still fails and remains stuck at purchase confirmation. This invalidates the prior assumption that merely changing the SelectYesno layout and registered event dispatch was sufficient. Do not claim v0.0.39 fixed in-game purchasing.
+- Re-opened the exact active branch source and traced both automatic global-test and individual Developer purchase state machines.
+- Confirmed a second state-machine defect in `TickAutomaticPurchase`: after request callback `FireCallback(..., close: true)`, the game may close/replace the parent Currency Exchange addon while the native SelectYesno confirmation is being handled. The previous method checked `!shopReader.IsShopOpen` before entering `WaitingForConfirmation` / `WaitingForInventory` and could stop the state machine before it handled the confirmation. v0.0.40 moves that guard to the idle/next-purchase phase only; confirmation and inventory phases continue without the parent shop window.
+- Confirmed a click acknowledgement defect: v0.0.39 considered an addon `ReceiveEvent` dispatch successful even though this does not prove the SelectYesno callback ran. v0.0.40 invokes the native `AddonSelectYesno.FireCallbackInt(0)` directly, only after item ID (raw or +500,000), localized item name, currency and exact total price have all passed validation. The callback's bool result is logged and surfaced.
+- Added support for `AtkValueType.WideString` when reading the item name at SelectYesno value 15.
+- Added post-confirmation diagnostics: while waiting for inventory, the plugin refreshes the confirmation addon state and distinguishes (a) callback returned true but SelectYesno remains open, from (b) prompt closed but inventory did not increase. It does not repeat the purchase callback.
+- Currency Exchange Armor / Accessories radio tab selection now uses `AtkComponentRadioButton.SetActive()` commit path after the registered event dispatch, mirroring established Dalamud plugin patterns (e.g. GuildLeve sets IsSelected then calls SetActive). Result is logged and status includes event-dispatch / SetActive results.
+- Modified files: `InclusionShopReader.cs`, `ExchangeProfileManager.cs`, `PoeticsFactory.csproj`, `PoeticsFactory.json`, `Plugin.cs`, `MainWindow.cs`, `.github/workflows/build.yml`, `README.md`, `CHANGELOG.md`.
+- Code commits include `77e596367d4f08051f837d8d0fa08edae086bc60` (direct native Yes callback + WideString), `dabed4c0a5034a7c6a04e5fff20f844d61833191` (shop-close-safe confirmation/inventory phases), `5f9e93e3421af102585a099ba622fa0a223f2538` (radio SetActive), then version/docs up to `1dd07b223f484932a350f1255cb91d5231ef3113`.
+- Final v0.0.40 push build run `49518190451` completed successfully on SHA `1dd07b223f484932a350f1255cb91d5231ef3113`; .NET 10 build, package verification, ZIP upload, tag move and GitHub Release creation all succeeded.
+- Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.40>.
+- ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.40/poetics-factory-latest.zip>, 128,156 bytes.
+- GuildhestLooper custom manifest updated to `0.0.40.0` in commit `e245d84e8ac1bb618b2d7428da9ce0a7dc0f408c`; Install / Update / Testing all point to v0.0.40 ZIP.
+- PR #3 remains Open / Draft / not merged; head `1dd07b223f484932a350f1255cb91d5231ef3113`.
+- User's actual v0.0.39 failure must be treated as confirmed regression/unfinished behaviour. v0.0.40 must be tested in game; specifically confirm: (1) prompt exact item and cost, (2) plugin status reports native callback return true, (3) confirmation disappears, (4) inventory count increases. If it still fails, collect the status reason and Dalamud logs; do not blindly bump another version.
+
+### 2026-12-15 18:08 Asia/Taipei — v0.0.39 SelectYesno purchase stall and Accessories tab fix
+
+- User supplied a new in-game screenshot. Currency Exchange Armor page is selected, and the native prompt explicitly reads `Exchange 345 Allagan tomestones of poetics for the following item?` for **Augmented Ironworks Leg Guards of Aiming**. The user reports that they did not press anything and the plugin did not confirm/purchase it. They also report that when the checked item is on other pages such as Accessories, no confirmation dialog appears.
+- Root cause #1 confirmed from official FFXIVClientStructs source for `AddonSelectYesno`: generic yes/no uses 12 AtkValues; the item-bearing `CollectibleAtkValues` layout has 16 AtkValues, with marker at index 12, Item ID at 14 and ItemName at 15. v0.0.38 incorrectly required exactly 22 values, so it rejected the real prompt every tick and never pressed Yes. Source inspected: <https://github.com/aers/FFXIVClientStructs/blob/7032db42d8ba803df288fd34d070a035c44abe85/FFXIVClientStructs/FFXIV/Client/UI/AddonSelectYesno.cs>.
+- Root cause #2: Item sheet currency name may be singular `Allagan Tomestone of Poetics`, while the English confirmation prompt says plural `Allagan tomestones of poetics`. Previous exact text matching rejected the visible 345- / 280-Poetics prompt.
+- Root cause #3 (likely relevant to Accessories): the UI event helper required `AtkEventType.ButtonClick`; registered radio-tab controls may use another event kind (e.g. MouseClick). The helper now dispatches the event actually registered on the target node for the owning addon, without mutating a copied event. The Yes action has native `FireCallbackInt(0)` fallback, but only after all item, currency and price validation passes.
+- Implemented in `InclusionShopReader.cs`:
+  - Accepts item-bearing SelectYesno AtkValuesCount >= 16, requires the collectible marker at index 12, reads item ID index 14 and item name index 15.
+  - Accepts raw Item ID or the documented +500,000 encoding, only if normalized localized item name also matches.
+  - Reads prompt from the native PromptText node.
+  - Parses total cost after the English word `Exchange`, and allows English singular/plural Tomestone wording while still requiring expected currency identity and exact cost.
+  - Uses actual registered node event type for tabs/buttons; falls back to SelectYesno callback 0 only when the validated Yes button event cannot be dispatched.
+- Version bumped to v0.0.39 / AssemblyVersion 0.0.39.0. README, CHANGELOG and Release body updated. Source commit: `4f9e2ab7807a1df350921adfc55f6c9fadac4b6c`; later version/docs commits currently headed by `cd8a380e10a201650912b1e097dd5c24f0dab8da`.
+- Latest push CI run `49515189145` on SHA `cd8a380...` was in progress at the time of this log update. Some earlier concurrent push runs were cancelled by workflow concurrency; do not treat them as failures of the code itself. Wait for run 49515189145 and verify full build/package/release.
+- After CI success: verify Release v0.0.39 ZIP; update GuildhestLooper/main/pluginmaster.json to 0.0.39.0; update PR #3 body; update this log with exact run/asset size/manifest commit.
+- In-game test priority: first retest the Armor case where the 345-Poetics confirmation is visible; expected action is auto-click Yes then inventory +1. Next test a single Accessories item (Earrings) and confirm the Accessories tab selection produces a prompt and completes the same verification. Do not claim either is fixed until user verifies inventory +1.
+
+### 2026-12-15 17:24 Asia/Taipei — 建立長期 AI 交接紀錄
+
+- 使用者明確要求：因為 ChatGPT 對話可能達到長度上限，必須在 GitHub 持續留下 AI LOG，讓新對話能延續開發。
+- 建立本檔作為 Poetics Factory 的 canonical handoff log，放在 repository 的預設 `main` 分支以便長期保留。
+- 初始查證：開發分支 HEAD 為 `e4e42e41f0920db97f5600e3996f8b15c3d41a74`；v0.0.37 Release 與 ZIP 已存在。
+- PR #3 當時為 Open / Draft，尚未合併；main source code 為 v0.0.14，因此 main 不是目前程式開發線。
+- 已查證 GuildhestLooper 自訂 repo 的 PoeticsFactory manifest 指向 v0.0.37.0。
+- CI run 49506428078 成功；使用者尚未回報 v0.0.37 在遊戲內成功購買。
+
+
+### 2026-12-15 17:27 Asia/Taipei — 導入 README 交接入口與文件更新排除
+
+- 將 canonical `AI_LOG.md` 連結加入 `main/README.md` 與 active development branch 的 `README.md`。
+- main README commit：`3751b8fd936ae49bf3d2689efc2d1dd6d0fd1f43`。
+- active branch README commit / current HEAD：`7e0f9cf9a9525b45bfb6db59610a6f7874c62cf7`。
+- README-only branch build runs 49507894181 與 49507884247 均成功；v0.0.37 Release ZIP 被重新封裝，最新資產大小 124,111 bytes。
+- 修改 main 的 `.github/workflows/poetics-factory-testing.yml`，對 AI_LOG / README / CHANGELOG 文件更新設定 `paths-ignore`，避免後續只追加 AI log 時觸發舊版 main 的測試封裝。
+- main workflow run 49508100201 是 workflow 檔本身變更所觸發，執行舊版 main 的 v0.0.14 build/release；它不代表 v0.0.37 來源更新，也不會改 GuildhestLooper 的 v0.0.37 pluginmaster URL。純 AI_LOG / README / CHANGELOG 更新已被 paths-ignore 排除。
+- 最新 v0.0.37 Release URL 與 GuildhestLooper pluginmaster 仍指向相同版本。
+- v0.0.37 遊戲內購買驗證仍等待使用者回報。
+
+### 2026-12-15 17:56 Asia/Taipei — v0.0.38 no-purchase after Accessories tab selection
+
+- User provided a new in-game screenshot. Global plan contains 1 checked item across 1 vendor: **Augmented Ironworks Earrings of Healing** (Auriana / Ironworks, Lv.50).
+- Currency Exchange UI visibly shows the Accessories tab selected, 8 accessory offers including Earrings of Healing, each priced 280 Poetics; visible currency balance is 616. Developer Tools reports `Shop open: YES`, `Confirmation open: NO`, and the workflow status remains at selecting the Currency Exchange Accessories page. No purchase callback/confirmation action occurred.
+- Code-path analysis: `VendorShopOpener.Tick` only sets `ShopReady = true` when `shopReader.Listings.Any(x => x.ItemId == requestedItemId)`. The screenshot shows the page visually selected but the reader never resolves the expected Item ID; therefore the global workflow remains in the vendor-opening/traveling phase and never hands off to `StartAutomaticPurchaseCore`.
+- Identified likely client-layout cause: `ShopExchangeCurrency` AtkValue arrays can use the standard offsets (Item ID 1066 / cost 456 / callback row 1310) or a variant shifted two slots earlier (1064 / 454 / 1308). Independent community plugin source also implements both and selects whichever returns more rows: <https://github.com/Senither/AutoWeeklyCap/blob/979787361f5eaa0110e24a0c0826ad5d36e40797/AutoWeeklyCap/Helpers/ShopHelper.cs>.
+- Implemented dual-layout parsing in `InclusionShopReader.cs`: parse both layouts, prefer whichever contains the exact expected Item ID, otherwise score valid game items/equipment/supported Poetics items. Use the selected layout's callback row index for subsequent purchase.
+- Added detailed Currency Exchange log output containing both candidate row counts/scores, target match state, selected layout and parsed offer tuples (Item ID, name, price and callback row).
+- Added vendor opener timeout diagnostics in `VendorShopOpener.cs` containing expected Item ID and all parsed offers.
+- Changed automatic purchasing in `ExchangeProfileManager.cs` so a missing Currency Exchange target stops with explicit diagnostics rather than silently skipping the item.
+- Added live workflow diagnostics in `DeveloperWindow.cs`: Vendor interaction, Purchase engine and Live shop reader statuses.
+- Version bumped to v0.0.38 / AssemblyVersion 0.0.38.0. Release URL: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.38>; ZIP URL: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.38/poetics-factory-latest.zip>.
+- v0.0.38 code commit / successful push build: `09d56f511ea442b1f20357d6c346ad5b03c2ec3e`; CI run `49512162933` passed including package and Release upload. PR validation run `49512167697` also passed.
+- Subsequent change `cd55d2b26671e354a9704892b424df19efe56534` only updates static release notes to document the dual-layout fallback; push and PR builds were in progress at last check. Verify latest build before saying final zip is rebuilt from that exact SHA.
+- GuildhestLooper custom repo manifest updated to 0.0.38.0 in commit `912b46b5bcd295ddcd0ec9442c75938e62e0a822`; all Install / Update / Testing links point to v0.0.38 ZIP.
+- PR #3 remains Open / Draft / not merged. Latest head expected `cd55d2b...`.
+- In-game outcome remains **unverified**. User must retest the same one-item Gear plan. Expected successful diagnostic: selected layout should show `target [itemId] matched`, Vendor opener should reach ShopReady, Purchase engine should show `Requested ...`, then non-zero SelectYesno price verification and inventory +1. If it still stops, ask for full Developer Tools screenshot showing the three new status fields and Dalamud log entries `Currency Exchange layout scan` / `Currency Exchange page did not resolve expected item`.
+
+### 2026-12-15 18:00 Asia/Taipei — v0.0.38 final build/release verification
+
+- Confirmed final push workflow run `49512577328` completed successfully on branch `test/v0.0.21-vnav-vendor-approach`, SHA `cd55d2b26671e354a9704892b424df19efe56534`.
+- All steps passed: .NET 10 setup, Dalamud API 15 install, restore/build, package verification, testing artifact upload, testing tag update, and GitHub Release upload.
+- Final Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.38>.
+- Final ZIP asset: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.38/poetics-factory-latest.zip>, size 126,322 bytes.
+- GuildhestLooper/main/pluginmaster.json was verified at `0.0.38.0` with Install / Update / Testing all pointing to the v0.0.38 ZIP (manifest commit `912b46b5bcd295ddcd0ec9442c75938e62e0a822`).
+- PR #3 is still Open / Draft / not merged, with head SHA `cd55d2b26671e354a9704892b424df19efe56534`.
+- The exact Accessories no-purchase game scenario remains unverified. Next user test: update to v0.0.38, repeat the single checked `Augmented Ironworks Earrings of Healing` workflow. Confirm the shop reader reports the expected Item ID matched and which AtkValue layout was selected; then confirm purchase request, non-zero SelectYesno cost and inventory +1.
+
+
+### 2026-12-15 18:12 Asia/Taipei — v0.0.39 release verified and custom repository updated
+
+- Final push CI run `49515189145` succeeded on branch `test/v0.0.21-vnav-vendor-approach`, SHA `cd8a380e10a201650912b1e097dd5c24f0dab8da`. All steps passed: SDK/API setup, dotnet build, packaged plugin validation, artifact upload, testing tag move and GitHub Release upload.
+- Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.39>.
+- ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.39/poetics-factory-latest.zip>, 127,464 bytes.
+- Custom repository `GuildhestLooper/main/pluginmaster.json` updated and verified at `0.0.39.0`; Install / Update / Testing all reference the v0.0.39 ZIP. Manifest commit: `f1eb09f10034d64a4f89ca39e3a74f8cf8a0df62`.
+- PR #3 remains Open / Draft / not merged; head SHA `cd8a380e10a201650912b1e097dd5c24f0dab8da`.
+- User still needs to validate the Armor 345-Poetics confirmation auto-click + inventory increase, then separately validate Accessories tab request and purchase. CI success is not in-game purchase success.
+
+
+### 2026-12-15 18:27 Asia/Taipei — v0.0.40 release verified; waiting for in-game proof
+
+- Confirmed Actions run `49518190451` completed `success` on SHA `1dd07b223f484932a350f1255cb91d5231ef3113`; restore/build, plugin package verification, artifact upload, testing tag move and Release upload all succeeded.
+- Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.40>.
+- ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.40/poetics-factory-latest.zip>, 128,156 bytes.
+- `GuildhestLooper/main/pluginmaster.json` verified at `0.0.40.0`, Install / Update / Testing point to v0.0.40 ZIP; manifest commit `e245d84e8ac1bb618b2d7428da9ce0a7dc0f408c`.
+- PR #3 remains Open / Draft / not merged, head SHA `1dd07b223f484932a350f1255cb91d5231ef3113`.
+- User must now test v0.0.40: Armor single-item test, verify callback true + prompt closes + Poetics decreases + inventory +1; then separately one Accessories item. No in-game fix is claimed yet.
+
+
+### 2026-12-15 18:33 Asia/Taipei — audit: Developer TEST ALL is wired to the real purchase callbacks
+
+- User questioned whether Developer Mode test actually contains a real buy-item function, suspecting it may only navigate/show UI. Audited the current active branch source (v0.0.40, branch HEAD at audit start `1dd07b223f484932a350f1255cb91d5231ef3113`).
+- **Confirmed: `TEST ALL CHECKED GEAR — ALL VENDORS` is not a simulation.** The button in `DeveloperWindow.cs` calls `StartGearExchangeWorkflow(developerMode: true)`.
+- `StartGearExchangeWorkflow(true)` builds a list of built-in Poetics vendor profiles containing enabled, supported, missing items and starts the vendor route.
+- Once the vendor shop is ready, `TickVendorShopOpener()` calls `StartAutomaticPurchaseCore(gearWorkflowDeveloperMode, ...)`. With Developer Mode true, `allowDeveloperMode:true` explicitly passes the mode guard, creates the real item purchase queue and sets `automaticPurchaseRunning = true`.
+- `Plugin.DrawUI()` is subscribed to `pluginInterface.UiBuilder.Draw`. Each UI draw tick runs `TickVendorShopOpener()`, `TickDeveloperPurchase()`, `TickAutomaticPurchase()`, and `TickGearExchangeWorkflow()`; the multi-vendor purchase queue therefore has an actual per-frame state-machine update.
+- `TickAutomaticPurchase()` iterates the queue, resolves the live offer, calculates missing quantity and expected Poetics cost, checks reserve and inventory, then calls `shopReader.TryRequestPurchaseConfirmation(itemId, quantity, ...)`.
+- `InclusionShopReader.TryRequestPurchaseConfirmation()` for Currency Exchange calls the native game addon callback `ShopExchangeCurrency.FireCallback(3, values, true)` with `Int 0`, `UInt callback row`, and `Int quantity`. This is a real game exchange request, not a pretend UI status.
+- The same shared purchase path then waits for `SelectYesno` and calls `TryConfirmPurchaseDialog()`; v0.0.40 invokes native `AddonSelectYesno.FireCallbackInt(0)` only after item ID/name, Poetics currency and exact total price validation.
+- The single-item `Test exchange ×1` and `Request exchange for this item` buttons instead use `TryRequestDeveloperListingPurchase` / `TryRequestDeveloperPurchase` → `TryStartDeveloperPurchase` → the same low-level `TryRequestPurchaseConfirmation()` / `TryConfirmPurchaseDialog()`. They also perform actual inventory verification.
+- **Important distinction:** source inspection proves the Developer test is wired to the game's actual buy request and confirmation callback; it does NOT prove that the user's game client accepted the request or that an item was delivered. User has reported v0.0.39 prompt sticking. v0.0.40 native callback path has not yet been confirmed in game.
+- Diagnosis from user's observed behaviour: when a native confirmation window appears, the low-level purchase request has already run. A stall at that point is downstream of the request (confirmation callback, callback result or game acknowledgement), not evidence that the test button lacks a purchase function. When Accessories produces no prompt, failure is earlier (page selection/live listing/request).
+- No code changes or new release were made in this audit. Next evidence required on v0.0.40: Developer Purchase / Automatic Purchase status showing request, callback result, prompt close, Poetics balance change and inventory +1. Do not claim in-game purchase success based solely on code or CI.
+
+
+### 2026-12-15 19:00 Asia/Taipei — v0.0.41 independent purchase-flow repair
+
+- User asked whether the assistant could solve the persistent purchase failure independently. The code was re-audited rather than asking the user to repeat tests before making further changes.
+- User's known failures: v0.0.39 still remained at the Armor SelectYesno prompt; v0.0.40 still did not complete purchase; Accessories could fail to open the purchase prompt; the global all-checked workflow might not continue through multiple items.
+- Compared Poetics Factory with other Dalamud implementations, especially `Roxyz0501/KeyboundPilot`:
+  - `KeyboundPilot/LoopGameUi.cs` explicitly locates the `AtkEventType.ButtonClick` event whose listener belongs to the current addon, copies the event, sets `NextEvent = null`, clears transient flags and calls `ReceiveEvent`.
+  - `KeyboundPilot/ExchangeShop.cs` uses that helper on the actual `AtkComponentRadioButton` as `ComponentType.RadioButton` to switch Currency Exchange tabs, and uses the same click helper on `AddonSelectYesno.YesButton`.
+  - This exposed a concrete defect in v0.0.40: Poetics Factory's helper iterated until it found the first event whose listener was the current addon but did **not** check that its event type was `ButtonClick`. It could therefore dispatch MouseOver/MouseClick/another event and still return true. It also changed `radio->IsSelected` and called `SetActive()`, which does not guarantee the game's page-change callback fired.
+- v0.0.41 `InclusionShopReader.cs` changes:
+  - Replaced the helper with an exact addon-owned `ButtonClick` dispatcher.
+  - Validates addon visibility/readiness, component readiness/type, owning addon listener, node visibility, event type, listener, non-global state and parameter bounds.
+  - Copies the registered event, detaches NextEvent, clears transient flags and invokes the exact listener ButtonClick.
+  - Armor/Accessories tabs now use the actual registered ButtonClick of the radio component; removed direct IsSelected/SetActive mutation.
+  - SelectYesno uses the actual YesButton ButtonClick, with native callback 0 only when the button has no registered click event. Exact item ID (raw or +500,000), localized item name, currency wording and total cost validation remain required.
+  - Confirmation prompt text is read with `SeString.Parse(PromptText.NodeText.AsSpan()).TextValue`.
+- v0.0.41 `ExchangeProfileManager.cs` changes:
+  - Removed per-tick `TryRecordTargetIsSelectedVendor()` from the already-started automatic purchase state machine. The target and selected vendor are validated before the purchase queue starts, then the workflow remains bound to the captured profile ID. This avoids stopping confirmation/inventory verification if the game clears or changes the NPC Target while opening SelectYesno.
+  - When a purchase succeeds and the parent Currency Exchange closes, the same-vendor queue finds the next still-missing enabled item, calls `vendorShopOpener.TryStart(profile, nextItemId)`, waits for the reopened shop and then continues the purchase queue. If no items remain, the queue completes normally.
+  - The existing reserve, price, inventory gap and post-purchase inventory increase checks remain.
+- v0.0.41 `DeveloperWindow.cs` clarifies that global `TEST ALL CHECKED GEAR — ALL VENDORS` uses the shared Automatic Purchase state machine; the separate Developer Purchase status belongs only to single-item tests.
+- Modified files: `InclusionShopReader.cs`, `ExchangeProfileManager.cs`, `DeveloperWindow.cs`, `PoeticsFactory.csproj`, `PoeticsFactory.json`, `Plugin.cs`, `MainWindow.cs`, `README.md`, `CHANGELOG.md`, `.github/workflows/build.yml`.
+- Source and version/docs changes were committed in one final commit on active branch: `53d2a213f0a447aa4bc96e471b881832bd903a10`. Previous code commits include `c9a87d2d7b9356083a27b5c95569428c6268f64e` (exact ButtonClick helper and tab/Yes changes), `ebdb3932c6bbaf914d3be9e8a936562677708ae5` (remove per-tick target guard), `f20f139c346d22a03e994ed611b34b7346407476` (same-vendor shop reopen), and `da8c6ab5c520642b27c80a3714d2708203764e7d` (Developer UI status distinction).
+- CI run `49523777709` succeeded on SHA `53d2a213f0a447aa4bc96e471b881832bd903a10`. All steps passed: Setup .NET 10, install Dalamud API 15, restore/build, package verification, testing artifact upload, tag update and GitHub Release upload.
+- Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.41>.
+- ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.41/poetics-factory-latest.zip>, 128,837 bytes.
+- GuildhestLooper custom manifest updated and verified at `0.0.41.0` in commit `f6266f8eecb23daed4c3782c4df0a2201e848c61`; Install / Update / Testing all point to v0.0.41 ZIP.
+- PR #3 remains Open / Draft / not merged; head SHA `53d2a213f0a447aa4bc96e471b881832bd903a10`.
+- **In-game status remains unverified.** This release contains fixes for concrete code-path defects, and CI is green, but only the user's live client can prove the actual radio tab callback, Yes click, purchase acknowledgement and inventory delivery. Next tests: one Armor item, one Accessories item, then multiple same-vendor items (verify shop reopen), then cross-vendor items and threshold trigger. Require Poetics balance decrease and inventory +1; do not equate CI with game purchase success.
+
+### 2026-12-15 19:20 Asia/Taipei — v0.0.42 native click payload fix; user's manual click proves plugin-side fault
+
+- New direct user evidence: the plugin opened the native Poetics exchange confirmation but did not buy. The user then physically clicked the same native Yes button with the mouse and the purchase succeeded.
+- This is strong comparative evidence that the game's native store/transaction can complete and that the remaining fault lies in Poetics Factory's simulated UI-click path. Do not continue blaming the game or server transaction.
+- Re-audited the v0.0.41 event dispatch implementation against active Dalamud plugin implementations. The v0.0.41 helper copied the correct registered `ButtonClick`, but then destructively changed the event before dispatch:
+  - `click.NextEvent = null`
+  - `click.State.ReturnFlags = 0`
+  - `click.State.StateFlags = 0`
+- A current ChokeAbo native button helper and other implementations copy the registered `AtkEvent` then pass the full copy to its owning addon's `ReceiveEvent` without clearing those fields. The synthetic click must preserve the full native payload.
+- v0.0.42 `InclusionShopReader.cs`:
+  - Removed all mutations of `NextEvent`, `StateFlags`, and `ReturnFlags`.
+  - Passes the original full event copy to `selectedEvent->Listener->ReceiveEvent(AtkEventType.ButtonClick, ..., &click, &eventData)`.
+  - Retains exact component type, node visibility, listener ownership, event type, non-global event and unique event-registration checks.
+  - Adds detailed diagnostics for each registered event: type, listener match, global flag and parameter; also logs addon ID, node ID, component type, click parameter, state flags and return flags.
+  - Applies to Armor/Accessories Currency Exchange tabs, native SelectYesno Yes button and the separate item-exchange confirmation button.
+- The v0.0.41 code fixes remain: purchase state machine no longer requires the NPC Target after a request; same-vendor exchange is reopened when more queued purchases remain after the game closes the shop.
+- Modified files for v0.0.42: `InclusionShopReader.cs`, `PoeticsFactory.csproj`, `PoeticsFactory.json`, `Plugin.cs`, `MainWindow.cs`, `README.md`, `CHANGELOG.md`, `.github/workflows/build.yml`.
+- Code commits: `3585427f632edea3a36b3d2cacb7ef168cd6a10d` (preserve event payload); `b55df8260a4cd29395f403419dc19c09e1907133` (event-chain diagnostics); final version/docs commit `c0635640a5dc6b3e5d67737b495b6338120e1807`.
+- Push CI run `49526361647` and PR CI run `49526375211` both succeeded on SHA `c0635640a5dc6b3e5d67737b495b6338120e1807`; .NET 10, Dalamud API 15, build, package verification, test artifact upload all passed; push build also moved the testing tag and published the Release.
+- Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.42>.
+- ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.42/poetics-factory-latest.zip>, 129,187 bytes.
+- GuildhestLooper custom plugin manifest updated and verified at `0.0.42.0` in commit `e81ea3796e7c05dfe937ced2feb118362ee1bd04`; Install / Update / Testing links all point to the v0.0.42 ZIP.
+- PR #3 updated with v0.0.42 root-cause analysis and build/release evidence; remains Open / Draft / not merged. PR head SHA `c0635640a5dc6b3e5d67737b495b6338120e1807`.
+- **In-game verification of the v0.0.42 automated click is still pending.** The user's mouse click is evidence that the native game transaction works when manually accepted; it does not yet prove the v0.0.42 synthetic event works. Next test: one checked Armor item; verify prompt closes, Poetics decreases and inventory +1. If it still fails, capture the new event-chain log (lines starting `Dispatching native ButtonClick` / `No usable native ButtonClick`) to identify the actual handler and parameter. Do not claim success based on CI alone.
+
+
+### 2026-12-15 — v0.0.43 Currency Exchange page-readiness fix from user video
+
+- Reviewed the user's recording `FFXIV_20261215_192323.mp4`. It shows Poetics Factory v0.0.42, Auriana's Currency Exchange open on Accessories, eight live offers detected, target Item ID `8930` matched, currency balance `371`, but the workflow status remained at `Clicked the Currency Exchange Accessories tab ... waiting for the live offer list to refresh` and `Purchase engine: Automatic purchasing is idle.` The video ends with `Gear exchange workflow stopped by user.` It does not show a native purchase confirmation or Yes-button attempt, so it does not validate or invalidate the v0.0.42 Yes-click fix.
+- Traced the hand-off: `TickVendorShopOpener()` starts the shared automatic purchase engine only after `VendorShopOpener.ShopReady` becomes true. In the Currency Exchange branch, `VendorShopOpener.Tick()` waited for `TrySelectCurrencyExchangeItemPage()` to report no tab change before it could mark the shop ready.
+- Found the readiness weakness in `InclusionShopReader.TrySelectCurrencyExchangeItemPage()`: it relied on the native radio component's `IsSelected` flag even when the freshly refreshed live offer list already contained the exact planned Item ID. If the radio flag did not reflect the visible page, the opener could keep treating a correctly displayed page as a page switch in progress, leaving automatic purchasing idle.
+- v0.0.43 fix: immediately after refreshing the Currency Exchange reader and identifying whether the target item is armor or an accessory, the method now checks whether the current live `Listings` contain the exact target Item ID. If so, it returns ready without dispatching another radio click. The exact item ID in the live shop data is authoritative for page readiness. Weapon-page logic remains unchanged.
+- Retains v0.0.42's unmodified registered `AtkEvent` payload dispatch for Currency Exchange tabs and SelectYesno Yes, along with the event-chain diagnostics, purchase validation and inventory verification.
+- Modified files: `InclusionShopReader.cs`, `PoeticsFactory.csproj`, `PoeticsFactory.json`, `Plugin.cs`, `MainWindow.cs`, `README.md`, `CHANGELOG.md`, `.github/workflows/build.yml`.
+- Source commit: `fd21e400f1b32ec30474e0483cbecd6836a2ce6f` (`Fix Currency Exchange page readiness detection`).
+- Push CI run `49531323453` and PR validation run `49531315980` both succeeded on the v0.0.43 source SHA. .NET 10 / Dalamud API 15 build and package verification passed; the push workflow completed the testing release flow.
+- Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.43>.
+- ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.43/poetics-factory-latest.zip>.
+- GuildhestLooper custom plugin manifest updated from v0.0.42 to v0.0.43 in the main branch; Install / Update / Testing links point to the v0.0.43 ZIP.
+- PR #3 remains Open / Draft / not merged; branch head is `fd21e400f1b32ec30474e0483cbecd6836a2ce6f`.
+- **In-game testing remains required.** The CI runs prove compilation and release packaging only. The next live check is one Accessories item: start the all-checked-gear workflow with that single item, ensure the shop moves to ready and the purchase confirmation appears, then verify Poetics decreases and inventory increases by one. Only after that can the v0.0.42 native Yes-button fix be evaluated in-game.
+
+
+### 2026-12-15 — v0.0.44 purchase-core cleanup and native click refactor
+
+- User requested removal of unnecessary test controls and duplicate code so the next live validation can focus only on the key purchase action.
+- Removed `DeveloperWindow.cs` and its plugin registration/tick; removed Developer Mode state/gates, duplicate Developer Purchase state machine, single-item and live-offer test actions, manual test scan/refresh entry points, VNAV diagnostic-only buttons, unfinished Commands UI/configuration and unused gear-strategy UI/configuration.
+- Preserved production features: gear search/planning and checkboxes, built-in vendor profiles, Lifestream/VNAV travel, NPC interaction/shop opening, Currency Exchange Weapons/Armor/Accessories switching, InclusionShop category/subcategory selection, Poetics threshold and reserve controls, farming workflow, Stylist integration, live shop/inventory status and stop controls.
+- Consolidated immediate manual Gear execution and the Poetics threshold into the same production `StartGearExchangeWorkflow(out message)` entry point.
+- Replaced the strict registered-`ButtonClick` event-list filter with the established native button replay pattern used by ECommons `ClickAddonButton` / Ocean Trip `AtkButtonClicker`: locate the event pointer on the actual button OwnerNode and pass the original pointer directly to the owning addon's `ReceiveEvent`. Removed the separate `FireCallbackInt(0)` fallback so there is one confirmation-click mechanism.
+- Added `LoadedState == Loaded` and `IsFullyLoaded()` gating for Currency Exchange tab clicks, SelectYesno Yes and ShopExchangeItemDialog confirmation.
+- Added transaction evidence: capture exact pre-purchase item count and Poetics balance; after Yes, require both the requested inventory increment and at least the exact expected Poetics deduction before counting a purchase.
+- Added safe bounded retry: at most three Yes event dispatches, only while the same confirmation remains open and neither the target inventory count nor Poetics balance has moved. Once either signal changes, no further Yes dispatch is allowed.
+- Source commit: `9e41acd77f4d98aacc7a555f98483307e9aede67`.
+- Push CI run `49537639779` and PR validation run `49537631599` both completed successfully on that source SHA. Build/package CI passed; DeveloperWindow.cs is absent from the test branch tree.
+- Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.44>.
+- ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.44/poetics-factory-latest.zip> (120,281 bytes).
+- Custom GuildhestLooper plugin manifest updated to `0.0.44.0`; Install / Update / Testing URLs all point to the v0.0.44 ZIP.
+- PR #3 remains Open / Draft / not merged; head SHA is `9e41acd77f4d98aacc7a555f98483307e9aede67`.
+- **In-game purchase remains unverified.** CI proves compile/package only. The next test should check one missing item with sufficient Poetics, trigger the single production selected-gear exchange, and verify that the native confirmation closes, Poetics decreases by the exact price, and the target item count increases by one. Do not mark success from callback dispatch alone.
+
+
+### 2026-12-15 — v0.0.45 native shop crash isolation
+
+- Reviewed the user's uploaded crash pack `crash-20261215202655(1).tspack`. The log shows vendor travel and NPC interaction at Auriana completed; the plugin then opened the Poetics vendor menu, selected the DoM option, and parsed 10 Currency Exchange offers.
+- The selected target was Accessories item ID `8919` (Augmented Ironworks Earrings of Healing). The crash occurred immediately after the plugin attempted to dispatch the Accessories radio-button event on Currency Exchange node 10.
+- Native crash: `C0000005` in `AddonShopExchangeCurrency.ReceiveEvent+0x571`. Managed stack: `InclusionShopReader.TryClickNativeButton` → `TrySelectCurrencyExchangeItemPage` → `VendorShopOpener.Tick` → `ExchangeProfileManager.TickVendorShopOpener` → `Plugin.DrawUI`.
+- This establishes that the observed failure is after NPC interaction, during Currency Exchange page switching; it is not evidence of a navigation or NPC interaction failure.
+- Additional runtime issue identified: the v0.0.44 `Plugin.DrawUI()` callback performs all game-state polling and automation ticks, including native addon event dispatch, from `UiBuilder.Draw`. That callback should only render plugin windows.
+- v0.0.45 mitigation on branch `test/v0.0.45-framework-update`: injected `IFramework`, moved dependency refresh, Poetics/inventory/shop reads, vendor travel, shop opening, native tab selection, purchase/verification ticks, Stylist, vnavmesh and duty automation to `IFramework.Update`; `UiBuilder.Draw` now only calls `windowSystem.Draw()`. The existing purchase validations and native click helper remain unchanged for this isolation test.
+- Updated project/manifest version to `0.0.45.0`, README and CHANGELOG. The build workflow is configured to build and publish only the separate v0.0.45 test branch; v0.0.44 release files are not overwritten.
+- Important uncertainty: the crash stack proves the unsafe call path was entered from `UiBuilder.Draw`, but it does not by itself prove draw-phase reentrancy was the sole cause of the native access violation. If v0.0.45 still crashes on the same tab event while running in `IFramework.Update`, the next investigation must focus on the exact `AtkEventData`/listener payload expected by `AddonShopExchangeCurrency.ReceiveEvent`, or replace this tab interaction with a supported addon callback. Do not claim the client crash is fixed based on compilation alone.
+- Live client validation remains required: open Auriana's exchange, select one Accessories target, confirm the tab switches without a crash, then validate the item confirmation, exact Poetics deduction and inventory increment.
