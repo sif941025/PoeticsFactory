@@ -10,6 +10,9 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: windows-latest
@@ -22,15 +25,43 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Install Dalamud API 15 development assemblies
+        shell: pwsh
+        run: |
+          $dalamudDir = Join-Path $env:APPDATA 'XIVLauncher\addon\Hooks\dev'
+          New-Item -ItemType Directory -Force -Path $dalamudDir | Out-Null
+          Invoke-WebRequest -Uri 'https://goatcorp.github.io/dalamud-distrib/latest.zip' -OutFile 'dalamud-dev.zip'
+          Expand-Archive -Path 'dalamud-dev.zip' -DestinationPath $dalamudDir -Force
+          Remove-Item 'dalamud-dev.zip'
+          if (-not (Test-Path (Join-Path $dalamudDir 'Dalamud.dll'))) {
+            throw "Dalamud.dll was not found in $dalamudDir after extracting the official distribution."
+          }
+
       - name: Restore and build
         run: dotnet build PoeticsFactory.csproj --configuration Release
 
-      - name: Upload plugin build
-        if: success()
+      - name: Verify packaged plugin
+        shell: pwsh
+        run: |
+          $package = 'bin/Release/PoeticsFactory/latest.zip'
+          if (-not (Test-Path $package)) {
+            throw "DalamudPackager output not found at $package"
+          }
+          $manifest = 'bin/Release/PoeticsFactory/PoeticsFactory.json'
+          if (-not (Test-Path $manifest)) {
+            throw "Plugin manifest not found at $manifest"
+          }
+          $manifestData = Get-Content $manifest -Raw | ConvertFrom-Json
+          if ($manifestData.AssemblyVersion -ne '0.0.16.0') {
+            throw "Manifest AssemblyVersion mismatch: $($manifestData.AssemblyVersion)"
+          }
+          if (-not (Test-Path 'bin/Release/PoeticsFactory/PoeticsFactory.dll')) {
+            throw "Packaged plugin DLL not found."
+          }
+
+      - name: Upload testing plugin package
         uses: actions/upload-artifact@v4
         with:
           name: PoeticsFactory-v0.0.16
-          path: |
-            bin/Release/net10.0-windows/PoeticsFactory.dll
-            bin/Release/net10.0-windows/PoeticsFactory.json
+          path: bin/Release/PoeticsFactory/latest.zip
           if-no-files-found: error
