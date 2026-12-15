@@ -58,7 +58,7 @@ jobs:
             throw "Plugin manifest not found at $manifest"
           }
           $manifestData = Get-Content $manifest -Raw | ConvertFrom-Json
-          if ($manifestData.AssemblyVersion -ne '0.0.41.0') {
+          if ($manifestData.AssemblyVersion -ne '0.0.42.0') {
             throw "Manifest AssemblyVersion mismatch: $($manifestData.AssemblyVersion)"
           }
           if (-not (Test-Path 'bin/Release/PoeticsFactory.dll')) {
@@ -69,7 +69,7 @@ jobs:
       - name: Upload testing plugin package
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.41
+          name: PoeticsFactory-v0.0.42
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
@@ -77,18 +77,18 @@ jobs:
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach')
         shell: pwsh
         run: |
-          git tag --force poetics-v0.0.41 $env:GITHUB_SHA
-          git push origin --force refs/tags/poetics-v0.0.41
+          git tag --force poetics-v0.0.42 $env:GITHUB_SHA
+          git push origin --force refs/tags/poetics-v0.0.42
 
       - name: Create GitHub Release and upload plugin package
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: poetics-v0.0.41
-          name: Poetics Factory v0.0.41
+          tag_name: poetics-v0.0.42
+          name: Poetics Factory v0.0.42
           target_commitish: ${{ github.sha }}
           body: |
-            Poetics Factory v0.0.41 testing release.
+            Poetics Factory v0.0.42 testing release.
 
             - Automatic Poetics gear exchange for the currently visible Item Exchange page.
             - Poetics threshold stops further duty re-queueing after the current duty.
@@ -107,6 +107,7 @@ jobs:
             - Currency Exchange validates the real 16-value item-bearing SelectYesno layout (item ID + name), accepts the documented +500,000 item-ID encoding only with a matching item name, and handles singular/plural English Poetics currency wording.
             - Currency Exchange radio tabs and SelectYesno Yes use the exact ButtonClick registered on the owning addon; native SelectYesno callback 0 is only a fallback when no Yes-button click is registered.
             - Waiting-for-confirmation and inventory-verification states continue even when the Currency Exchange shop addon closes after opening the confirmation prompt. A still-visible prompt after callback is reported separately.
+            - Native click dispatch preserves the full AtkEvent payload (NextEvent, StateFlags and ReturnFlags) and logs event-list diagnostics; no event fields are edited before ReceiveEvent.
             - Purchase confirmation and inventory verification are bound to the captured vendor profile and continue if FFXIV clears the NPC Target during the confirmation transition.
             - If the parent Currency Exchange addon closes after a confirmed purchase, the queue reopens that same vendor's exchange before continuing to the next selected item.
             - Vendor page timeouts log the expected Item ID and all parsed live offers; unresolved Currency Exchange targets stop safely instead of being silently skipped.

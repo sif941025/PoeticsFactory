@@ -1,15 +1,16 @@
 # Changelog
 
-## [0.0.41] - 2026-12-15 (Testing)
+## [0.0.42] - 2026-12-15 (Testing)
 
-- Fixed Currency Exchange Armor / Accessories selection to dispatch only the actual `ButtonClick` event registered on the radio component for the current `ShopExchangeCurrency` addon. The previous v0.0.40 helper dispatched the first event belonging to the addon without checking its event type, and also mutated `IsSelected` / called `SetActive()` without guaranteeing the game's page-change callback.
-- Reworked the shared native button dispatcher to match the established Dalamud click pattern: verify component type and readiness, find the exact addon's registered `ButtonClick`, copy the event, detach the linked-list pointer, clear transient flags and invoke the registered listener.
-- Uses the same verified ButtonClick path for the native SelectYesno Yes button; native callback 0 remains a fallback only if the Yes button has no registered click.
-- The automatic purchase engine no longer requires the NPC to remain the current Target after the purchase request has been sent. The vendor profile is captured at queue start; confirmation and inventory verification remain bound to that profile even if FFXIV clears the target while replacing the shop with SelectYesno.
-- If the Currency Exchange shop closes after a purchase is confirmed, the automatic queue reopens the same vendor's exchange for the next selected item instead of stopping after the first purchase.
-- Global Developer Tools status now clarifies that `TEST ALL CHECKED GEAR — ALL VENDORS` uses the shared Automatic Purchase engine; the separate Developer Purchase status is only for single-item tests.
-- Preserves item ID/name/currency/total-price checks, zero-price rejection, Poetics reserve checks and inventory-increase verification. No purchase callback is automatically resent.
-- CI success verifies compilation and package integrity only. In-game validation must confirm the Armor Yes button closes the prompt and inventory increases, then confirm Accessories page selection and purchase.
+- Fixed the synthetic native click payload: v0.0.41 copied the registered `AtkEvent` but incorrectly cleared `NextEvent`, `StateFlags` and `ReturnFlags` before calling the addon's `ReceiveEvent`. These are native event fields and must remain intact for the addon's own click handler.
+- The shared dispatcher now passes an unmodified copy of the exact registered `ButtonClick` event to its owning listener, matching active Dalamud plugin implementations. It still validates the specific enabled component, addon listener, event type, non-global state and unique event registration.
+- Added detailed diagnostics for the registered event chain (event type, addon-listener match, global flag and parameter), selected node, component type, event parameter and state/return flags. This distinguishes a missing/ambiguous click registration from a dispatched click whose game action is not acknowledged.
+- Applied the same unmodified-event dispatch to Currency Exchange Armor / Accessories radio buttons and the native SelectYesno Yes button.
+- Keeps the v0.0.41 fixes: the purchase state machine does not require the NPC to remain targeted after a request, and it reopens the same vendor's exchange after a verified purchase when more queued items remain.
+- Exact item ID/name/currency/total-price checks, zero-price rejection, Poetics reserve checks and post-purchase inventory verification remain in place. Purchase callbacks are not automatically resent.
+- User confirmed manual mouse-clicking the same native confirmation successfully completes the purchase while plugin automation did not. This is direct evidence that the failure is in the plugin's synthetic click path, not the game transaction. v0.0.42 addresses the event-payload mutation; live validation remains required.
+
+## [0.0.41] - 2026-12-15 (Testing)
 
 ## [0.0.39] - 2026-12-15 (Testing)
 
