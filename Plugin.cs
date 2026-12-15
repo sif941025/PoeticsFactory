@@ -91,6 +91,13 @@ public sealed class Plugin : IDalamudPlugin
             SaveConfiguration();
         }
 
+        // Blue Mage (ClassJob row 36) is not supported by the standard Poetics gear planner.
+        if (configuration.SelectedGearJobId == 36)
+        {
+            configuration.SelectedGearJobId = 19;
+            SaveConfiguration();
+        }
+
         dependencies = new DependencyMonitor(pluginInterface, log);
         dependencies.Refresh();
         stylist = new StylistIntegration(pluginInterface, commandManager, log);
