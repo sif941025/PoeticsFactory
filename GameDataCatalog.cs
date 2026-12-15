@@ -9,7 +9,7 @@ internal sealed class GameDataCatalog
 {
     private static readonly HashSet<uint> CombatJobIds =
     [
-        19, 20, 21, 22, 23, 24, 25, 27, 28, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42
+        // Blue Mage (36) is a limited job and is intentionally excluded from the standard gear planner.\n        19, 20, 21, 22, 23, 24, 25, 27, 28, 30, 31, 32, 33, 34, 35, 37, 38, 39, 40, 41, 42
     ];
 
     private static readonly string[] SlotProperties =
@@ -226,6 +226,6 @@ internal sealed record GameItemRecord(
 
     public string DisplayName =>
         IsEquipment
-            ? $"{Name}  ·  Lv.{EquipLevel}  ·  {string.Join("/", Slots)}"
+            ? $"{Name}  ·  iLvl {ItemLevel}  ·  Lv.{EquipLevel}  ·  {string.Join("/", Slots)}"
             : Name;
 }
