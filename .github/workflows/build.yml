@@ -58,7 +58,7 @@ jobs:
             throw "Plugin manifest not found at $manifest"
           }
           $manifestData = Get-Content $manifest -Raw | ConvertFrom-Json
-          if ($manifestData.AssemblyVersion -ne '0.0.27.0') {
+          if ($manifestData.AssemblyVersion -ne '0.0.28.0') {
             throw "Manifest AssemblyVersion mismatch: $($manifestData.AssemblyVersion)"
           }
           if (-not (Test-Path 'bin/Release/PoeticsFactory.dll')) {
@@ -69,7 +69,7 @@ jobs:
       - name: Upload testing plugin package
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.27
+          name: PoeticsFactory-v0.0.28
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
@@ -77,18 +77,18 @@ jobs:
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach')
         shell: pwsh
         run: |
-          git tag --force poetics-v0.0.27 $env:GITHUB_SHA
-          git push origin --force refs/tags/poetics-v0.0.27
+          git tag --force poetics-v0.0.28 $env:GITHUB_SHA
+          git push origin --force refs/tags/poetics-v0.0.28
 
       - name: Create GitHub Release and upload plugin package
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: poetics-v0.0.27
-          name: Poetics Factory v0.0.27
+          tag_name: poetics-v0.0.28
+          name: Poetics Factory v0.0.28
           target_commitish: ${{ github.sha }}
           body: |
-            Poetics Factory v0.0.27 testing release.
+            Poetics Factory v0.0.28 testing release.
 
             - Automatic Poetics gear exchange for the currently visible Item Exchange page.
             - Poetics threshold stops further duty re-queueing after the current duty.
@@ -98,7 +98,8 @@ jobs:
             - Built-in vendor map coordinates and nearest-aetheryte lookup through Lifestream.
             - Restrict item search and purchase to the supported augmented Poetics gear series bought with currency item ID 28.
             - Automatic Lifestream transfer to the selected vendor area followed by VNAV approach to the live NPC.
-            - Directly interact with the visible Poetics NPC and stop VNAV before it routes behind a stall/counter.
+            - Only interact inside the real NPC range; screen visibility alone does not trigger shop opening.
+            - VNAV targets a point on the player's side of the vendor counter, with bounded approach retries, instead of the NPC's collision position.
             - Use AgentInclusionShop data to select the exact item category/subcategory and automatically purchase across pages with inventory verification.
             - Migrate valid saved gear to the built-in Poetics vendor profiles and remove unsupported non-Poetics entries.
             - Navigation timeouts, stop control, logout and profile-change safeguards.
