@@ -72,7 +72,7 @@ internal sealed class MainWindow : Window
     {
         ImGui.TextColored(AccentColor, "POETICS FACTORY");
         ImGui.SameLine();
-        ImGui.TextDisabled("v0.0.32  |  TESTING");
+        ImGui.TextDisabled("v0.0.33  |  TESTING");
         ImGui.Text("Tomestone farming and exchange manager");
         ImGui.Separator();
     }
@@ -492,7 +492,7 @@ internal sealed class MainWindow : Window
             openDeveloperWindow();
 
         if (developerMode)
-            ImGui.TextColored(WarningColor, "Developer Mode is enabled. Manual test actions open the game's native purchase confirmation; review and confirm it in-game.");
+            ImGui.TextColored(WarningColor, "Developer Mode is enabled. Each one-item test clicks the game's native Exchange button once, then verifies the inventory increase.");
         else
             ImGui.TextDisabled("Developer Tools are always available; enable Developer Mode inside the window to unlock test actions.");
 
@@ -548,7 +548,7 @@ internal sealed class MainWindow : Window
             ImGui.TextDisabled($"Nearest aetheryte: unavailable — {travelMessage}");
 
         ImGui.Spacing();
-        DrawSection("Open selected Poetics shop", "At the selected vendor, the plugin interacts with the live NPC directly, chooses its Poetics menu option, and recognizes both Currency Exchange and InclusionShop shop windows. Currency Exchange categories can be selected in-game; InclusionShop categories are selected automatically.");
+        DrawSection("Open selected Poetics shop", "At the selected vendor, the plugin interacts with the live NPC, chooses the exact Poetics route for the selected item's job role and item level, and selects the matching category in Currency Exchange or InclusionShop. Ambiguous or mismatched item-level routes are rejected.");
         ImGui.BeginDisabled(automation.IsRunning || exchangeProfiles.IsVendorShopOpening || exchangeProfiles.IsShopOpen);
         if (ImGui.Button("Open selected vendor's Poetics shop", new Vector2(300, 32)))
         {
@@ -650,7 +650,7 @@ internal sealed class MainWindow : Window
             exchangeProfiles.StopAutomaticPurchase("Stopped by user.");
         ImGui.EndDisabled();
         ImGui.TextWrapped(exchangeProfiles.AutomaticPurchaseStatus);
-        ImGui.TextDisabled("The plugin reads live offers from both Currency Exchange and InclusionShop. For Currency Exchange, select the matching Weapons, Armor or Accessories tab in-game before scanning; InclusionShop categories/subcategories are selected automatically.");
+        ImGui.TextDisabled("The plugin reads live offers from Currency Exchange and InclusionShop. Automatic purchasing selects Currency Exchange tabs in Weapons → Armor → Accessories order and selects InclusionShop categories/subcategories by item.");
 
         ImGui.TextDisabled(exchangeProfiles.InventoryStatus);
         var totalPoetics = exchangeProfiles.GetTotalRequiredCurrency(selectedProfile, 28);
@@ -699,7 +699,7 @@ internal sealed class MainWindow : Window
             }
 
             ImGui.BeginDisabled(!developerMode || !enabled || missing <= 0 || listing == null);
-            if (ImGui.Button("Open purchase confirmation (test)", new Vector2(260, 27)))
+            if (ImGui.Button("Test purchase ×1 (auto-confirm)", new Vector2(260, 27)))
             {
                 if (!exchangeProfiles.TryRequestDeveloperPurchase(entry, out var result))
                     ImGui.SetTooltip(result);
@@ -759,10 +759,10 @@ internal sealed class MainWindow : Window
 
         if (exchangeProfiles.IsPurchaseConfirmationOpen)
         {
-            ImGui.TextColored(WarningColor, "The game's purchase confirmation is open. Verify the item and quantity in-game before pressing Exchange.");
+            ImGui.TextColored(WarningColor, "The native purchase confirmation is open. Poetics Factory will click Exchange once, then verify the resulting inventory increase.");
         }
 
-        ImGui.TextDisabled("After you confirm a test purchase in-game, wait for the inventory scan to update and compare the new owned count.");
+        ImGui.TextDisabled("Poetics Factory clicks the native Exchange button once and verifies the inventory automatically; no second manual click is required.");
     }
 
         private void DrawCommandsTab()

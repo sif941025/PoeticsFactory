@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.33] - 2026-12-15 (Testing)
+
+- Hardened vendor-dialogue selection: levels 60/70/80/90 must match the exact requested item level and job/weapon route; legacy or ambiguous menu entries are rejected instead of falling back to a possibly incorrect offer.
+- Retained Auriana's level-50 DoW/DoM route where the native menu has no separate item-level variants.
+- Includes the five preconfigured Poetics gear vendors: Auriana (Lv.50 Ironworks, Mor Dhona), Hismena (Lv.60 Shire, Idyllshire), Enna (Lv.70 Scaevan, Rhalgr's Reach), Aymark (Lv.80 Cryptlurker, Eulmore), and Cihanti (Lv.90 Credendum, Radz-at-Han).
+- Clarified the UI and documentation: normal automatic purchases and Developer Mode one-item tests click the native Exchange button once, then verify the inventory increase.
+- CI build and package checks are required for this release. Hismena, Enna, Aymark and Cihanti still require live in-game validation on the user's client; a successful build does not count as an in-game test.
+
 ## [0.0.32] - 2026-12-15 (Testing)
 
 - Vendor dialogue selection now matches the requested equipment's exact ItemLevel as well as its shop role.

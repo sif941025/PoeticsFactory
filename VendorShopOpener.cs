@@ -361,20 +361,37 @@ internal sealed unsafe class VendorShopOpener
                 // Match the exact ItemLevel encoded in the game's Item sheet so the
                 // dialogue cannot select a lower-level legacy shop by accident.
                 var levelSpecificOptions = matchingOptions
-                    .Where(x => x.entry.Contains(item.ItemLevel.ToString(
-                        System.Globalization.CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase))
+                    .Where(x => ContainsExactNumber(x.entry, item.ItemLevel))
                     .ToArray();
 
                 (string entry, int index) selected;
                 if (levelSpecificOptions.Length == 1)
+                {
                     selected = levelSpecificOptions[0];
-                else if (matchingOptions.Length == 1)
+                }
+                else if (levelSpecificOptions.Length > 1)
+                {
+                    Status = $"Multiple {expectedRole} Poetics routes match iLvl {item.ItemLevel} for {requestedItemName}. Refusing to guess. Options: {string.Join(" | ", levelSpecificOptions.Select(x => x.entry))}";
+                    log.Warning("Ambiguous Poetics vendor menu for {ItemName} (iLvl {ItemLevel}, role {Role}).",
+                        requestedItemName, item.ItemLevel, expectedRole);
+                    return;
+                }
+                else if (item.EquipLevel == 50 &&
+                         matchingOptions.Length == 1 &&
+                         !ContainsExplicitItemLevel(matchingOptions[0].entry))
+                {
+                    // Auriana's level-50 vendor has one DoW and one DoM route and
+                    // does not expose separate item-level variants in this menu.
                     selected = matchingOptions[0];
-                else if (poeticsOptions.Length == 1)
-                    selected = poeticsOptions[0];
+                }
                 else
                 {
-                    Status = $"Found multiple Poetics menu options for {requestedItemName}. Required route: {expectedRole}, iLvl {item.ItemLevel}. Refusing to guess. Options: {string.Join(" | ", poeticsOptions.Select(x => x.entry))}";
+                    var visible = matchingOptions.Length == 0
+                        ? poeticsOptions.Select(x => x.entry)
+                        : matchingOptions.Select(x => x.entry);
+                    Status = $"No exact {expectedRole} Poetics route for {requestedItemName} (iLvl {item.ItemLevel}). Refusing to select a legacy or ambiguous offer. Matching options: {string.Join(" | ", visible)}";
+                    log.Warning("No exact Poetics vendor menu match for {ItemName} (iLvl {ItemLevel}, role {Role}); refusing to guess.",
+                        requestedItemName, item.ItemLevel, expectedRole);
                     return;
                 }
 
@@ -430,6 +447,37 @@ internal sealed unsafe class VendorShopOpener
         ShopReady = false;
         Status = reason;
         log.Information("Vendor shop opener stopped: {Reason}", reason);
+    }
+
+    private static bool ContainsExactNumber(string text, int number)
+    {
+        if (number <= 0)
+            return false;
+
+        var token = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        for (var index = 0; (index = text.IndexOf(token, index, StringComparison.Ordinal)) >= 0; index += token.Length)
+        {
+            var beforeIsBoundary = index == 0 || !char.IsDigit(text[index - 1]);
+            var end = index + token.Length;
+            var afterIsBoundary = end >= text.Length || !char.IsDigit(text[end]);
+            if (beforeIsBoundary && afterIsBoundary)
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool ContainsExplicitItemLevel(string text)
+    {
+        var consecutiveDigits = 0;
+        foreach (var character in text)
+        {
+            consecutiveDigits = char.IsDigit(character) ? consecutiveDigits + 1 : 0;
+            if (consecutiveDigits >= 3)
+                return true;
+        }
+
+        return false;
     }
 
     private static bool IsMagicJobItem(GameItemRecord item)

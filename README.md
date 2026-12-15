@@ -30,7 +30,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - Fixes equipment target quantity to one; non-equipment items can use custom target quantities.
 - Scans the currently open Item Exchange page, matches live offers to selected items, and calculates inventory gaps and currency costs.
 - Provides normal-mode automatic purchasing: selects the current-page offer, requests the native exchange dialog, confirms it, and verifies the inventory increase before moving to the next item.
-- Provides a separate Developer Tools window for live offer scans, saved gear exchange tests and single-offer tests. Test actions request the native purchase confirmation without auto-confirming.
+- Provides a separate Developer Tools window for live offer scans, saved gear exchange tests and single-offer tests. Test actions click the native Exchange confirmation button once and verify the acquired item in the inventory.
 - Uses cutscene-aware VNAV approach and hands movement back to BossMod.
 - Supports role-based commendation in Party mode.
 - Supports optional NightmareXIV Stylist gearset refresh.
@@ -86,8 +86,8 @@ The vendor map positions also support nearest-aetheryte lookup through Lifestrea
 
 ## Limitations and testing status
 
-- Both automatic purchasing and Developer Mode read only the currently selected Item Exchange page. Switch the category/subcategory in-game and run again for items on another page.
-- Normal mode automatically confirms each native exchange dialog and verifies an inventory increase before proceeding. Developer Mode remains manual: its test buttons open the native confirmation dialog for the user to review and confirm.
+- Automatic purchasing switches to the required Currency Exchange tab and InclusionShop category/subcategory for each queued item. Developer Tools live-offer scans and single visible-listing tests operate on the currently displayed page.
+- Normal automatic purchasing and Developer Mode one-item tests both click the native Exchange button once, then verify the expected inventory increase before reporting success. The plugin stops rather than retrying the purchase callback if the native confirmation cannot be clicked or the inventory change cannot be verified.
 - The planner identifies augmented Poetics gear through stable game Item IDs and uses the current client language only for display. Unaugmented legacy pieces are not offered as direct Poetics shop purchases.
 - Stylist does not purchase missing items.
 - CI build/package success is not the same as live-client validation. Duty registration, cutscene detection, VNAV-to-BossMod hand-off, TextAdvance control ownership and Stylist hand-off still require in-game testing.
