@@ -342,14 +342,7 @@ internal sealed class VendorNavigationController
 
     private bool TryOpenShopDirectly(ExchangeProfile profile, float distance)
     {
-        var entry = profile.Items.FirstOrDefault(x => x.Enabled && x.ItemId > 0);
-        if (entry == null)
-        {
-            Status = $"No enabled Poetics gear is saved for {vendorName}; cannot choose an exchange page.";
-            return false;
-        }
-
-        if (!vendorShopOpener.TryStart(profile, entry.ItemId, out var message))
+        if (!vendorShopOpener.TryStartForProfile(profile, out var message))
         {
             Status = $"At {distance:F1} yalms from {vendorName}, but direct interaction failed: {message}";
             return false;
