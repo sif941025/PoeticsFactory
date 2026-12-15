@@ -762,7 +762,7 @@ internal sealed class ExchangeProfileManager
                     automaticPurchasePhase = AutomaticPurchasePhase.WaitingForInventory;
                     automaticPurchaseDeadlineUtc = now.AddSeconds(12);
                     nextAutomaticPurchaseTickUtc = now.AddMilliseconds(500);
-                    AutomaticPurchaseStatus = $"Confirmed {catalog.FindItem(automaticPurchaseItemId)?.Name ?? automaticPurchaseItemId.ToString()}; waiting for inventory verification.";
+                    AutomaticPurchaseStatus = $"{confirmMessage} Waiting for inventory verification.";
                 }
                 else if (now >= automaticPurchaseDeadlineUtc)
                 {
@@ -819,7 +819,7 @@ internal sealed class ExchangeProfileManager
             }
 
             AutomaticPurchaseStatus = confirmationStillOpen
-                ? $"Native Yes callback was invoked, but the SelectYesno prompt is still open for {catalog.FindItem(automaticPurchaseItemId)?.Name ?? automaticPurchaseItemId.ToString()}; waiting for the game response."
+                ? $"The native Yes action was dispatched, but SelectYesno is still open for {catalog.FindItem(automaticPurchaseItemId)?.Name ?? automaticPurchaseItemId.ToString()}; waiting for the game response."
                 : $"Waiting for inventory verification: {currentCount}/{automaticPurchaseBaselineCount + automaticPurchaseQuantity}.";
             nextAutomaticPurchaseTickUtc = now.AddMilliseconds(500);
             return;
@@ -1757,7 +1757,7 @@ internal sealed class ExchangeProfileManager
                     developerPurchasePhase = DeveloperPurchasePhase.WaitingForInventory;
                     developerPurchaseDeadlineUtc = now.AddSeconds(15);
                     nextDeveloperPurchaseTickUtc = now.AddMilliseconds(500);
-                    DeveloperPurchaseStatus = $"Confirmed {catalog.FindItem(developerPurchaseItemId)?.Name ?? developerPurchaseItemId.ToString()}; waiting for the inventory count to increase.";
+                    DeveloperPurchaseStatus = $"{confirmMessage} Waiting for inventory verification.";
                     log.Information("Auto-confirmed Developer Mode purchase of item {ItemId} x{Quantity}.",
                         developerPurchaseItemId, developerPurchaseQuantity);
                 }
@@ -1798,7 +1798,7 @@ internal sealed class ExchangeProfileManager
         }
 
         DeveloperPurchaseStatus = developerConfirmationStillOpen
-            ? $"Native Yes callback was invoked, but the SelectYesno prompt is still open for {catalog.FindItem(developerPurchaseItemId)?.Name ?? developerPurchaseItemId.ToString()}; waiting for the game response."
+            ? $"The native Yes action was dispatched, but SelectYesno is still open for {catalog.FindItem(developerPurchaseItemId)?.Name ?? developerPurchaseItemId.ToString()}; waiting for the game response."
             : $"Waiting for inventory verification: {currentCount}/{expectedCount}.";
         nextDeveloperPurchaseTickUtc = now.AddMilliseconds(500);
     }
