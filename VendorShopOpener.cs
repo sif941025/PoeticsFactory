@@ -297,11 +297,18 @@ internal sealed unsafe class VendorShopOpener
 
                 if (DateTime.UtcNow >= deadlineUtc)
                 {
-                    Stop($"Timed out selecting the Currency Exchange page for {requestedItemName}. {currencyTabMessage}");
+                    var offers = shopReader.Listings.Count == 0
+                        ? "none"
+                        : string.Join(" | ", shopReader.Listings.Select(x => $"{x.ItemId}:{x.Name} ({x.CostPerItem}, row {x.Index})"));
+                    var reason = $"Timed out selecting the Currency Exchange page for {requestedItemName} (expected Item ID {requestedItemId}). {currencyTabMessage} Reader: {shopReader.Status} Parsed offers: {offers}";
+                    log.Warning(
+                        "Currency Exchange page did not resolve expected item {ItemId} ({ItemName}) for {VendorName}. Reader status: {ReaderStatus}. Parsed offers: {Offers}",
+                        requestedItemId, requestedItemName, vendorName, shopReader.Status, offers);
+                    Stop(reason);
                     return;
                 }
 
-                Status = $"Selecting Currency Exchange page for {requestedItemName}: {currencyTabMessage}";
+                Status = $"Selecting Currency Exchange page for {requestedItemName} (Item ID {requestedItemId}): {currencyTabMessage}. {shopReader.Status}";
                 return;
             }
 
