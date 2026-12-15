@@ -247,16 +247,17 @@ internal sealed class ExchangeProfileManager
         }
 
         var preset = PoeticsVendorCatalog.FindForItem(item);
-        if (preset == null)
-        {
-            message = $"{item.Name} is not mapped to a supported Poetics gear vendor.";
-            return false;
-        }
+        var targetProfile = preset != null
+            ? configuration.ExchangeProfiles.FirstOrDefault(x => x.VendorKey == preset.Key)
+            : SelectedProfile is { IsBuiltInPreset: false } customProfile
+                ? customProfile
+                : null;
 
-        var targetProfile = configuration.ExchangeProfiles.FirstOrDefault(x => x.VendorKey == preset.Key);
         if (targetProfile == null)
         {
-            message = $"The built-in vendor profile for {preset.GearSeries} could not be initialized.";
+            message = preset == null
+                ? $"{item.Name} is not standard Poetics gear. Select or record a custom vendor profile in the Exchange tab to add it."
+                : $"The built-in vendor profile for {preset.GearSeries} could not be initialized.";
             return false;
         }
 
@@ -271,7 +272,9 @@ internal sealed class ExchangeProfileManager
             }
             existing.Enabled = true;
             existing.ItemName = item.Name;
-            message = $"Enabled {item.Name} → {preset.VendorName} ({preset.LocationName}).";
+            message = preset == null
+                ? $"Enabled {item.Name} in custom vendor profile {targetProfile.Name}."
+                : $"Enabled {item.Name} → {preset.VendorName} ({preset.LocationName}).";
         }
         else
         {
@@ -286,7 +289,9 @@ internal sealed class ExchangeProfileManager
                     : 0,
                 Enabled = true
             });
-            message = $"Added {item.Name} → {preset.VendorName} ({preset.LocationName}).";
+            message = preset == null
+                ? $"Added {item.Name} to custom vendor profile {targetProfile.Name}."
+                : $"Added {item.Name} → {preset.VendorName} ({preset.LocationName}).";
         }
 
         saveConfiguration();
@@ -987,6 +992,7 @@ internal sealed class ExchangeProfileManager
             profile.GearLevel = preset.GearLevel;
             profile.VendorRole = preset.Role;
             profile.NpcName = preset.VendorName;
+            profile.LocationName = preset.LocationName;
             profile.NpcBaseId = preset.NpcBaseId;
             profile.AdditionalNpcBaseIds = preset.AdditionalNpcBaseIds;
             profile.TerritoryId = preset.TerritoryId;
@@ -1018,6 +1024,7 @@ internal sealed class ExchangeProfile
     public string VendorKey { get; set; } = string.Empty;
     public int GearLevel { get; set; }
     public PoeticsVendorRole VendorRole { get; set; }
+    public string LocationName { get; set; } = string.Empty;
     public uint TerritoryId { get; set; }
     public uint NpcBaseId { get; set; }
     public uint[] AdditionalNpcBaseIds { get; set; } = [];
