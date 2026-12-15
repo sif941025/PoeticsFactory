@@ -946,24 +946,7 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
-        var entry = profile.Items
-            .Where(x => x.Enabled && IsSupportedPoeticsEntry(x) && GetMissingCount(x) > 0)
-            .OrderBy(x => GetCurrencyExchangePageOrder(x.ItemId))
-            .ThenBy(x => x.ItemId)
-            .FirstOrDefault()
-            ?? profile.Items
-                .Where(x => x.Enabled && IsSupportedPoeticsEntry(x))
-                .OrderBy(x => GetCurrencyExchangePageOrder(x.ItemId))
-                .ThenBy(x => x.ItemId)
-                .FirstOrDefault();
-
-        if (entry == null)
-        {
-            message = "Enable at least one supported Poetics equipment item in this vendor profile before opening its shop.";
-            return false;
-        }
-
-        return vendorShopOpener.TryStart(profile, entry.ItemId, out message);
+        return vendorShopOpener.TryStartForProfile(profile, out message);
     }
 
     public void TickVendorShopOpener()
