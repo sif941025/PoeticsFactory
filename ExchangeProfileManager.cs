@@ -35,7 +35,6 @@ internal sealed class ExchangeProfileManager
     private readonly List<string> automaticPurchaseUnavailable = [];
     private int automaticPurchaseCursor;
     private uint automaticPurchaseItemId;
-    private int automaticPurchaseQuantity;
     private int automaticPurchaseBaselineCount;
     private DateTime automaticPurchaseDeadlineUtc;
     private DateTime nextAutomaticPurchaseTickUtc;
@@ -655,7 +654,6 @@ internal sealed class ExchangeProfileManager
 
             RefreshInventory(clientState.IsLoggedIn, force: true);
             automaticPurchaseItemId = itemId;
-            automaticPurchaseQuantity = quantity;
             automaticPurchaseBaselineCount = GetOwnedCount(itemId);
 
             if (!shopReader.TryRequestPurchaseConfirmation(itemId, quantity, out var requestMessage))
@@ -706,6 +704,9 @@ internal sealed class ExchangeProfileManager
 
     public void SetDeveloperModeEnabled(bool enabled)
     {
+        if (enabled && automaticPurchaseRunning)
+            StopAutomaticPurchase("Stopped because Developer Mode was enabled.");
+
         configuration.DeveloperModeEnabled = enabled;
         saveConfiguration();
     }
