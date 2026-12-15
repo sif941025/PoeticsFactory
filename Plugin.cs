@@ -121,6 +121,7 @@ public sealed class Plugin : IDalamudPlugin
             commendation,
             stylist,
             partyList,
+            poeticsBalance,
             SaveConfiguration);
 
         developerWindow = new DeveloperWindow(exchangeProfiles);
