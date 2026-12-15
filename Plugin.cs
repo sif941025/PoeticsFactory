@@ -126,7 +126,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.14 loaded. NPC Duty Support, Party Duty Finder, Stylist integration, and live Poetics balance are available.");
+        log.Information("Poetics Factory v0.0.15 loaded. NPC Duty Support, Party Duty Finder, Stylist integration, and live Poetics balance are available.");
     }
 
     private void DrawUI()
@@ -142,6 +142,7 @@ public sealed class Plugin : IDalamudPlugin
         poeticsBalance.Update(clientState.IsLoggedIn);
         exchangeProfiles.RefreshInventory(clientState.IsLoggedIn);
         exchangeProfiles.RefreshExchangeShop();
+        exchangeProfiles.TickAutomaticPurchase();
         stylist.Update();
         dependencies.TickVnav();
         automation.Update();
@@ -154,7 +155,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         try
         {
-            configuration.Version = 4;
+            configuration.Version = 6;
             pluginInterface.SavePluginConfig(configuration);
         }
         catch (Exception ex)
