@@ -136,7 +136,7 @@ internal sealed class InclusionShopReader
         var foundCategoryIndex = -1;
         var foundSubCategoryIndex = -1;
 
-        for (var categoryIndex = 0; categoryIndex < data->Categories.Length; categoryIndex++)
+        for (var categoryIndex = 0; categoryIndex < 30; categoryIndex++)
         {
             var category = data->Categories[categoryIndex];
             if (category.SubCategories == null || category.SubCategoryCount == 0)
