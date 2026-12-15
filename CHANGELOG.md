@@ -8,7 +8,7 @@
 - Retries interaction without line-of-sight checking if the first NPC interaction does not open a menu.
 - Waits for the native InclusionShop window and live listing data before allowing the existing purchase tests.
 - Keeps the native purchase confirmation safety step; this change does not bypass the game's confirmation dialog.
-- Confirms Auriana's configured map position (22.7, 6.7) is already within about one yalm of the player position supplied during testing (world 63.04196, 31.288046, -737.54913).
+- Sets Auriana's travel anchor to the nearby player world position supplied by the user (63.04196, 31.288046, -737.54913), converted with Mor Dhona Map 25 to (22.76207, 6.73461). This is used to choose the nearest aetheryte; the final VNAV approach still targets Auriana's live NPC object.
 
 ## [0.0.25] - 2026-12-15 (Testing)
 
