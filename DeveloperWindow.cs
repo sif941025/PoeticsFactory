@@ -33,8 +33,24 @@ internal sealed class DeveloperWindow : Window
             return;
         }
 
-        ImGui.TextColored(WarningColor, "Safety: test actions only open the game's native purchase confirmation. Review the item and quantity in-game, then confirm manually.");
+        ImGui.TextColored(WarningColor, "Shop opening interacts with the selected vendor and chooses a Poetics menu option. Purchase tests only open the native confirmation; review and confirm purchases manually.");
         ImGui.Spacing();
+
+        ImGui.BeginDisabled(exchangeProfiles.IsVendorShopOpening || exchangeProfiles.IsShopOpen);
+        if (ImGui.Button("Open selected vendor's Poetics shop", new Vector2(280, 32)))
+        {
+            if (!exchangeProfiles.TryOpenSelectedVendorShop(out var result))
+                lastActionMessage = result;
+            else
+                lastActionMessage = result;
+        }
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.BeginDisabled(!exchangeProfiles.IsVendorShopOpening);
+        if (ImGui.Button("Stop opening", new Vector2(130, 32)))
+            exchangeProfiles.StopVendorShopOpener();
+        ImGui.EndDisabled();
+        ImGui.TextWrapped(exchangeProfiles.VendorShopOpeningStatus);
 
         if (ImGui.Button("Scan shop and inventory", new Vector2(210, 32)))
         {
