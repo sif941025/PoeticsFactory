@@ -6,9 +6,9 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.47` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.48` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
-**v0.0.47 Currency Exchange callback fix:** `FireCallback()` returning `false` no longer aborts a purchase request. The callback result is logged for diagnostics; the purchase state machine instead waits for the live item-bearing confirmation dialog, validates the item ID, localized name, Poetics currency and exact total cost, then dispatches the registered native Yes event. A purchase is counted only after both the Poetics deduction and inventory increase are verified. The v0.0.46 native event validation and `IFramework.Update` execution context are retained.
+**v0.0.48 automatic farming resume:** after the Poetics threshold is reached, the current duty finishes, all checked missing gear is exchanged across the required vendors, and the previously selected NPC Support or Party Duty Finder farming mode starts again only after the exchange workflow reports completion. If there is nothing missing, farming resumes without repeating the threshold trigger. If exchange fails or is cancelled, farming remains paused rather than silently skipping purchases. The verified v0.0.47 purchase flow is retained.
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
@@ -21,7 +21,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.47` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.48` |
 
 ## Features
 
@@ -79,9 +79,9 @@ Both SIF Shifts plugins use the same custom repository URL.
 
 The Gear tab is a global checklist. It assigns each augmented item to the correct preconfigured primary vendor automatically. The Exchange tab lists those five vendor profiles; when the player targets one of the known NPCs and opens its Item Exchange window, the matching profile is selected automatically. Custom vendor recording remains optional for non-standard exchanges.
 
-When the configured Poetics trigger is reached, the farming controller completes the current duty and stops re-queueing. The exchange controller then visits each required vendor (Lv.50–90), purchases the checked items that are still missing, switches the relevant shop pages and verifies both the Poetics deduction and inventory delivery. The Gear tab also provides a production action to start the same selected-gear exchange immediately. The farming loop remains stopped after exchange completion.
+When the configured Poetics trigger is reached, the farming controller completes the current duty and stops re-queueing. The exchange controller then visits each required vendor (Lv.50–90), purchases the checked items that are still missing, switches the relevant shop pages and verifies both the Poetics deduction and inventory delivery. The Gear tab also provides a production action to start the same selected-gear exchange immediately. The previously selected farming mode resumes automatically after the complete exchange workflow is verified.
 
-The vendor map positions also support nearest-aetheryte lookup through Lifestream. When the Poetics trigger is reached, the plugin finishes the current duty, stops the farming loop, then automatically travels to the required vendors and exchanges the checked items. Farming remains stopped after the exchange completes; restarting the farming loop is a manual action.
+The vendor map positions also support nearest-aetheryte lookup through Lifestream. When the Poetics trigger is reached, the plugin finishes the current duty, stops the farming loop, then automatically travels to the required vendors and exchanges the checked items. After all required vendor exchanges are verified, the previous farming mode resumes automatically. If an exchange fails or is cancelled, farming remains paused and reports the reason.
 
 ## Runtime integrations
 
@@ -124,7 +124,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941
 
 Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
 
-**目前測試版本：** `v0.0.47` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+**目前測試版本：** `v0.0.48` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
 
 ### 功能
 
