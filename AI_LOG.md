@@ -1,5 +1,22 @@
 # AI_LOG — Poetics Factory 專案持續交接紀錄
 
+## Latest active development state — v0.0.48 automatic farming resume (2026-12-15)
+
+- Current source branch: `fix/threshold-exchange-resume-loop`.
+- Branch HEAD at handoff: `6252e5900203c35a69968ab8ade830d98cee711f`.
+- Base: confirmed v0.0.47 source branch `test/v0.0.47-currency-exchange-callback`, HEAD `a17f6dbe6ef88ae6695738a630cc8c0197ca1c38`. The user's successful single in-game purchase on v0.0.47 remains the known-good baseline.
+- PR #9: [Resume farming after verified Poetics gear exchange (v0.0.48)](https://github.com/sif941025/PoeticsFactory/pull/9), Open / Draft / not merged; base v0.0.47 branch.
+- Implemented continuation in `DutyAutomationController.cs`: preserve the pre-trigger NPC Support / Party Duty Finder mode, release farming controls during exchange, and resume the same mode only after `GearWorkflowStatus` reports full multi-vendor completion.
+- No-missing-gear is treated as a successful no-op and resumes farming. A failed start, failed vendor route, or cancelled exchange leaves farming paused and reports the reason.
+- Added a threshold latch; after triggering, it only re-arms after live Poetics falls below the configured threshold. This prevents repeated empty-exchange loops.
+- Version metadata / README / CHANGELOG / build workflow updated to v0.0.48. The build workflow is configured to build and publish from this branch.
+- Push CI run [49573083424](https://github.com/sif941025/PoeticsFactory/actions/runs/49573083424) was still in progress when this entry was written. Do not claim build success, Release publication or manifest update until verified.
+- No v0.0.48 release or GuildhestLooper pluginmaster update has been confirmed yet.
+- Live FFXIV farm → threshold → all vendors → automatic resume validation is still required. CI can only prove compilation/package integrity.
+- Canonical source for this work is the branch above; `main` remains the handoff-log branch and is not the active plugin source.
+
+---
+
 > **這份檔案是 Poetics Factory 的長期 AI 開發交接紀錄（Source of Truth for AI Handoff）。**
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
@@ -470,3 +487,17 @@
 - The build/package CI had already passed in run `49547556500`; testing release is `poetics-v0.0.47`.
 - Scope of validation: one successful in-game purchase is confirmed. Do not yet claim multi-item queues, Accessories/Armor page switching, all five vendor tiers, multi-vendor routing, or threshold-triggered farming-to-exchange have all been validated unless the user separately confirms those scenarios.
 - Next recommended validation: repeat with one Accessories item (e.g. Augmented Ironworks Earrings of Healing), then one Armor item, and only after those pass test a multi-item / multi-vendor queue.
+
+
+### 2026-12-15 22:05 Asia/Taipei — v0.0.48 threshold exchange → automatic farming resume
+
+- User requested the threshold workflow to resume farming automatically after the selected Poetics gear has been exchanged.
+- Started from the actual v0.0.47 successful-purchase source branch `test/v0.0.47-currency-exchange-callback` at `a17f6dbe6ef88ae6695738a630cc8c0197ca1c38`, not the stale default `main` plugin source or v0.0.42-era development branch.
+- Created `fix/threshold-exchange-resume-loop`.
+- Modified `DutyAutomationController.cs`: preserve the active farming mode before stopping for threshold exchange; monitor the exchange continuation while farming is stopped; automatically call the normal validated `Start(mode)` path after `Gear exchange workflow completed.` is reported; force-refresh Poetics before resuming; re-arm threshold only when the live balance is below the configured threshold.
+- A threshold with no checked missing gear resumes as a successful no-op. If exchange start fails, a vendor fails, or the workflow is cancelled, farming remains paused rather than skipping the exchange. An explicit `/pf stop` clears the pending resume.
+- Updated v0.0.48 version metadata, UI version, plugin metadata, README, CHANGELOG and the build/release workflow. The workflow now targets this branch and publishes tag `poetics-v0.0.48` after successful build/package verification.
+- Key code commit: `cc55c7c2fe58566a6027aa19fae7d7593b0d3281`; final workflow/release note commit at the time of this log: `6252e5900203c35a69968ab8ade830d98cee711f`.
+- PR #9 opened as Draft against the v0.0.47 source branch: https://github.com/sif941025/PoeticsFactory/pull/9. Not merged.
+- CI push run `49573083424` was still in progress at log time. Release, artifact and pluginmaster are pending CI result and post-build verification.
+- Not yet validated in game. Required live test: start a known farming mode, trigger the threshold, verify current duty completes, verify every selected missing item is delivered and Poetics deducted, then verify the same farming mode queues/starts again. Also test no-missing-items no-op and an exchange failure path.
