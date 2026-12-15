@@ -52,7 +52,7 @@ jobs:
             throw "Plugin manifest not found at $manifest"
           }
           $manifestData = Get-Content $manifest -Raw | ConvertFrom-Json
-          if ($manifestData.AssemblyVersion -ne '0.0.19.0') {
+          if ($manifestData.AssemblyVersion -ne '0.0.20.0') {
             throw "Manifest AssemblyVersion mismatch: $($manifestData.AssemblyVersion)"
           }
           if (-not (Test-Path 'bin/Release/PoeticsFactory.dll')) {
@@ -63,7 +63,7 @@ jobs:
       - name: Upload testing plugin package
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.19
+          name: PoeticsFactory-v0.0.20
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
@@ -71,11 +71,11 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/feature/automatic-exchange-purchasing'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: poetics-v0.0.19
-          name: Poetics Factory v0.0.19
+          tag_name: poetics-v0.0.20
+          name: Poetics Factory v0.0.20
           target_commitish: ${{ github.sha }}
           body: |
-            Poetics Factory v0.0.19 testing release.
+            Poetics Factory v0.0.20 testing release.
 
             - Automatic Poetics gear exchange for the currently visible Item Exchange page.
             - Poetics threshold stops further duty re-queueing after the current duty.
