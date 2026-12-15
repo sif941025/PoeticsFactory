@@ -220,6 +220,26 @@ internal sealed unsafe class VendorShopOpener
         shopReader.Refresh();
         if (shopReader.IsShopOpen)
         {
+            if (shopReader.IsCurrencyExchangeShop)
+            {
+                if (shopReader.Listings.Any(x => x.ItemId == requestedItemId))
+                {
+                    phase = OpenPhase.Idle;
+                    ShopReady = true;
+                    Status = $"Opened {vendorName}'s Currency Exchange. {shopReader.Listings.Count} offers detected on the current category; {requestedItemName} is available.";
+                }
+                else
+                {
+                    phase = OpenPhase.Idle;
+                    ShopReady = false;
+                    Status = $"Opened {vendorName}'s Currency Exchange. The current category does not contain {requestedItemName}. Select the Weapons, Armor or Accessories category that contains it, then press Scan shop and inventory.";
+                }
+
+                log.Information("Detected Currency Exchange for {VendorName}; {OfferCount} offers on current category; requested item {ItemId} visible: {Visible}.",
+                    vendorName, shopReader.Listings.Count, requestedItemId, ShopReady);
+                return;
+            }
+
             if (shopReader.TrySelectItemPage(requestedItemId, out var selectionChanged, out var selectionMessage))
             {
                 if (!string.Equals(selectionMessage, lastPageStatus, StringComparison.Ordinal))
