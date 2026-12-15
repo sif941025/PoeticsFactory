@@ -101,6 +101,10 @@ jobs:
             - Only interact inside the real NPC range; screen visibility alone does not trigger shop opening.
             - VNAV targets a point on the player's side of the vendor counter, with bounded approach retries, instead of the NPC's collision position.
             - Use AgentInclusionShop data to select the exact item category/subcategory and automatically purchase across pages with inventory verification.
+            - When the configured Poetics threshold is reached, finish the current duty, stop re-queueing, and automatically visit every built-in vendor required by the checked gear list.
+            - Cross-vendor workflow switches Weapons / Armor / Accessories and InclusionShop categories, confirms purchases and verifies inventory before advancing.
+            - Developer Mode adds an immediate Gear-tab test for all checked gear across the required vendor locations; it uses real Poetics and respects the reserve.
+            - Farming remains stopped after the exchange workflow completes; restarting farming is a manual action.
             - Migrate valid saved gear to the built-in Poetics vendor profiles and remove unsupported non-Poetics entries.
             - Navigation timeouts, stop control, logout and profile-change safeguards.
             - Gear planner, item-level display, and developer testing tools.
