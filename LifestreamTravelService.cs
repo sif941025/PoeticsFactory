@@ -70,12 +70,55 @@ internal sealed class LifestreamTravelService
         return true;
     }
 
+    public bool TryFindNearestAetheryteFromMapCoordinates(
+        uint territoryId,
+        uint mapId,
+        float mapX,
+        float mapY,
+        out uint aetheryteId,
+        out string name,
+        out float distance,
+        out string message)
+    {
+        if (!TryResolveMapCoordinates(mapId, mapX, mapY, out var destination, out message))
+        {
+            aetheryteId = 0;
+            name = string.Empty;
+            distance = 0;
+            return false;
+        }
+
+        return TryFindNearestAetheryte(
+            territoryId, destination, out aetheryteId, out name, out distance, out message);
+    }
+
     public bool TryTeleportToNearestAetheryte(uint territoryId, Vector3 destination, out string message)
     {
         message = string.Empty;
         if (!TryFindNearestAetheryte(territoryId, destination, out var id, out var name, out var distance, out message))
             return false;
 
+        return RequestTeleport(territoryId, id, name, distance, out message);
+    }
+
+    public bool TryTeleportToNearestAetheryteFromMapCoordinates(
+        uint territoryId,
+        uint mapId,
+        float mapX,
+        float mapY,
+        out string message)
+    {
+        message = string.Empty;
+        if (!TryFindNearestAetheryteFromMapCoordinates(
+                territoryId, mapId, mapX, mapY, out var id, out var name, out var distance, out message))
+            return false;
+
+        return RequestTeleport(territoryId, id, name, distance, out message);
+    }
+
+    private bool RequestTeleport(uint territoryId, uint id, string name, float distance, out string message)
+    {
+        message = string.Empty;
         try
         {
             teleport ??= pluginInterface.GetIpcSubscriber<uint, byte, bool>("Lifestream.Teleport");
@@ -102,6 +145,33 @@ internal sealed class LifestreamTravelService
             log.Warning(ex, "Could not request Lifestream teleport to aetheryte {AetheryteId}.", id);
             return false;
         }
+    }
+
+    private bool TryResolveMapCoordinates(uint mapId, float mapX, float mapY, out Vector3 position, out string message)
+    {
+        position = default;
+        message = string.Empty;
+        var map = dataManager.GetExcelSheet<Map>().FirstOrDefault(x => x.RowId == mapId);
+        if (map.RowId == 0 || map.SizeFactor == 0)
+        {
+            message = $"Map data {mapId} is unavailable; cannot resolve the built-in vendor location.";
+            return false;
+        }
+
+        // Reverse the same Map sheet transform used by Dalamud's MapLinkPayload.
+        // Public vendor coordinates are shown to one decimal place, so add the
+        // standard +0.05 correction before converting back to game world coordinates.
+        var scale = Convert.ToSingle(map.SizeFactor) / 100f;
+        var x = MapCoordinateToWorld(mapX + 0.05f, scale, Convert.ToSingle(map.OffsetX));
+        var z = MapCoordinateToWorld(mapY + 0.05f, scale, Convert.ToSingle(map.OffsetY));
+        position = new Vector3(x, 0, z);
+        return true;
+    }
+
+    private static float MapCoordinateToWorld(float coordinate, float scale, float offset)
+    {
+        var world = (((coordinate - 1f) * scale / 41f * 2048f) - 1024f) / scale;
+        return world - offset;
     }
 
     private void EnsureLoaded()
