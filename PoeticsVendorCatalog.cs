@@ -27,6 +27,11 @@ internal sealed record PoeticsVendorPreset(
 
 internal static class PoeticsVendorCatalog
 {
+    public const uint CurrencyItemId = 28; // Allagan Tomestones of Poetics
+
+    public static bool IsSupportedPoeticsGear(GameItemRecord? item) =>
+        item is { IsEquipment: true, IsPoeticsSeries: true } && FindForItem(item) != null;
+
     // Primary Tomestone of Poetics exchange NPCs for the five standard gear families.
     // The game exchange tables confirm these vendors sell the corresponding weapons,
     // armor and accessories; the Token Exchange NPCs are not required for these items.
