@@ -111,11 +111,12 @@ public sealed class Plugin : IDalamudPlugin
         stylist = new StylistIntegration(pluginInterface, commandManager, log);
         poeticsBalance = new PoeticsBalanceReader(log);
         var travelService = new LifestreamTravelService(pluginInterface, dataManager, log);
+        var vendorNavigation = new VendorNavigationController(clientState, objectTable, travelService, dependencies, log);
         gameDataCatalog = new GameDataCatalog(dataManager, log);
         inclusionShopReader = new InclusionShopReader(gameGui, log, gameDataCatalog);
         exchangeProfiles = new ExchangeProfileManager(
             configuration, clientState, targetManager, log, SaveConfiguration,
-            gameDataCatalog, inclusionShopReader, poeticsBalance, travelService, dependencies);
+            gameDataCatalog, inclusionShopReader, poeticsBalance, travelService, dependencies, vendorNavigation);
         var commendation = new AutoCommendation(sigScanner, partyList, objectTable, clientState, log, Print);
         automation = new DutyAutomationController(
             dependencies,
@@ -163,6 +164,7 @@ public sealed class Plugin : IDalamudPlugin
         poeticsBalance.Update(clientState.IsLoggedIn);
         exchangeProfiles.RefreshInventory(clientState.IsLoggedIn);
         exchangeProfiles.RefreshExchangeShop();
+        exchangeProfiles.TickVendorTravel();
         exchangeProfiles.TickAutomaticPurchase();
         stylist.Update();
         dependencies.TickVnav();
@@ -256,6 +258,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.OpenConfigUi -= OpenMainUi;
         commandManager.RemoveHandler(CommandName);
         automation.Stop("Plugin unloaded.");
+        exchangeProfiles.StopVendorTravel();
         dependencies.Dispose();
         log.Information("Poetics Factory unloaded.");
     }
