@@ -222,21 +222,36 @@ internal sealed unsafe class VendorShopOpener
         {
             if (shopReader.IsCurrencyExchangeShop)
             {
-                if (shopReader.Listings.Any(x => x.ItemId == requestedItemId))
+                if (shopReader.TrySelectCurrencyExchangeItemPage(
+                        requestedItemId, out var currencyTabChanged, out var currencyTabMessage))
                 {
-                    phase = OpenPhase.Idle;
-                    ShopReady = true;
-                    Status = $"Opened {vendorName}'s Currency Exchange. {shopReader.Listings.Count} offers detected on the current category; {requestedItemName} is available.";
-                }
-                else
-                {
-                    phase = OpenPhase.Idle;
-                    ShopReady = false;
-                    Status = $"Opened {vendorName}'s Currency Exchange. The current category does not contain {requestedItemName}. Select the Weapons, Armor or Accessories category that contains it, then press Scan shop and inventory.";
+                    if (currencyTabChanged)
+                    {
+                        Status = currencyTabMessage;
+                        nextMenuActionUtc = DateTime.UtcNow.AddMilliseconds(450);
+                        return;
+                    }
+
+                    shopReader.Refresh(force: true);
+                    if (shopReader.Listings.Any(x => x.ItemId == requestedItemId))
+                    {
+                        phase = OpenPhase.Idle;
+                        ShopReady = true;
+                        Status = $"Opened {vendorName}'s Currency Exchange and selected the page containing {requestedItemName}. {shopReader.Listings.Count} live offers detected.";
+                        log.Information(
+                            "Opened Currency Exchange for {VendorName}; item {ItemId} is visible on the selected tab with {OfferCount} live offers.",
+                            vendorName, requestedItemId, shopReader.Listings.Count);
+                        return;
+                    }
                 }
 
-                log.Information("Detected Currency Exchange for {VendorName}; {OfferCount} offers on current category; requested item {ItemId} visible: {Visible}.",
-                    vendorName, shopReader.Listings.Count, requestedItemId, ShopReady);
+                if (DateTime.UtcNow >= deadlineUtc)
+                {
+                    Stop($"Timed out selecting the Currency Exchange page for {requestedItemName}. {currencyTabMessage}");
+                    return;
+                }
+
+                Status = $"Selecting Currency Exchange page for {requestedItemName}: {currencyTabMessage}";
                 return;
             }
 
@@ -292,19 +307,31 @@ internal sealed unsafe class VendorShopOpener
             }
             else
             {
-                var selected = poeticsOptions.FirstOrDefault(x =>
-                    x.entry.Contains(requestedItemName, StringComparison.OrdinalIgnoreCase));
-                if (selected == default)
+                var item = catalog.FindItem(requestedItemId);
+                var expectedRole = item != null && IsMagicJobItem(item) ? "DoM" : "DoW";
+                var matchingOptions = poeticsOptions
+                    .Where(x => x.entry.Contains(expectedRole, StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+
+                (string entry, int index) selected;
+                if (matchingOptions.Length == 1)
+                    selected = matchingOptions[0];
+                else if (poeticsOptions.Length == 1)
                     selected = poeticsOptions[0];
+                else
+                {
+                    Status = $"Found multiple Poetics menu options, but could not safely identify {expectedRole} for {requestedItemName}. Options: {string.Join(" | ", poeticsOptions.Select(x => x.entry))}";
+                    return;
+                }
 
                 if (!string.Equals(selected.entry, lastSelectedMenu, StringComparison.Ordinal))
                 {
                     FireMenu(addon, selected.index);
                     lastSelectedMenu = selected.entry;
                     nextMenuActionUtc = DateTime.UtcNow.AddMilliseconds(800);
-                    Status = $"Selected vendor menu: {selected.entry}. Waiting for Item Exchange...";
-                    log.Information("Selected Poetics vendor menu option {MenuOption} for {VendorName}.",
-                        selected.entry, vendorName);
+                    Status = $"Selected {expectedRole} Poetics exchange: {selected.entry}. Waiting for Currency Exchange...";
+                    log.Information("Selected Poetics vendor menu option {MenuOption} for {VendorName} and role {Role}.",
+                        selected.entry, vendorName, expectedRole);
                     return;
                 }
             }
@@ -349,6 +376,16 @@ internal sealed unsafe class VendorShopOpener
         ShopReady = false;
         Status = reason;
         log.Information("Vendor shop opener stopped: {Reason}", reason);
+    }
+
+    private static bool IsMagicJobItem(GameItemRecord item)
+    {
+        var magicJobs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "WHM", "SCH", "AST", "SGE", "BLM", "SMN", "RDM", "PCT"
+        };
+
+        return item.JobAbbreviations.Any(magicJobs.Contains);
     }
 
     private bool IsPoeticsMenuOption(string value)
