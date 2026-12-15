@@ -6,7 +6,8 @@ on:
       - main
       - feature/automatic-exchange-purchasing
       - test/v0.0.21-vnav-vendor-approach
-      - test/v0.0.46-framework-update
+      - test/v0.0.45-framework-update
+      - test/v0.0.46-eventdata-restore
   pull_request:
     branches:
       - main
@@ -75,14 +76,14 @@ jobs:
           if-no-files-found: error
 
       - name: Move testing tag to this commit
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.46-framework-update')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore')
         shell: pwsh
         run: |
           git tag --force poetics-v0.0.46 $env:GITHUB_SHA
           git push origin --force refs/tags/poetics-v0.0.46
 
       - name: Create GitHub Release and upload plugin package
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.46-framework-update')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: poetics-v0.0.46
