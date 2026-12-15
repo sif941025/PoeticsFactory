@@ -71,6 +71,13 @@ jobs:
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
+      - name: Move testing tag to this commit
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/automatic-exchange-purchasing'
+        shell: pwsh
+        run: |
+          git tag --force poetics-v0.0.20 $env:GITHUB_SHA
+          git push origin --force refs/tags/poetics-v0.0.20
+
       - name: Create GitHub Release and upload plugin package
         if: github.event_name == 'push' && github.ref == 'refs/heads/feature/automatic-exchange-purchasing'
         uses: softprops/action-gh-release@v2
@@ -86,6 +93,7 @@ jobs:
             - Nearest-aetheryte resolution and Lifestream teleport integration foundation.
             - Gear planner, item-level display, and developer testing tools.
           files: poetics-factory-latest.zip
+          overwrite_files: true
           prerelease: true
           make_latest: false
           fail_on_unmatched_files: true
