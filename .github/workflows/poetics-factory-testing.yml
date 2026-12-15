@@ -4,9 +4,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - "**"
-      - ".github/workflows/poetics-factory-testing.yml"
+    paths-ignore:
+      - "AI_LOG.md"
+      - "README.md"
+      - "CHANGELOG.md"
 
 permissions:
   contents: write
