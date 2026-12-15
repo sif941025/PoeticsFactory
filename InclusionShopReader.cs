@@ -616,35 +616,42 @@ internal sealed class InclusionShopReader
         if ((node->NodeFlags & NodeFlags.Visible) == 0)
             return false;
 
-        // Find the registered ButtonClick event for this addon and exact node.
-        // Do not dispatch the first arbitrary event (MouseOver/MouseClick/etc.).
-        var expectedListener = (AtkEventListener*)addon;
+        // Pass the event to the native addon exactly as registered on this button.
+        // Do not clear StateFlags / ReturnFlags or sever NextEvent: the native
+        // ReceiveEvent handler owns that event payload, and altering it can prevent
+        // a synthetic click from behaving like the same mouse click.
+        AtkEvent* selectedEvent = null;
         var registeredEvent = node->AtkEventManager.Event;
         var attempts = 0;
         while (registeredEvent != null && attempts++ < 64)
         {
             if (registeredEvent->State.EventType == AtkEventType.ButtonClick &&
-                registeredEvent->Listener == expectedListener &&
+                registeredEvent->Listener == (AtkEventListener*)addon &&
                 registeredEvent->Param <= int.MaxValue &&
                 !registeredEvent->State.StateFlags.HasFlag(AtkEventStateFlags.IsGlobalEvent))
             {
-                var click = *registeredEvent;
-                click.NextEvent = null;
-                click.State.ReturnFlags = 0;
-                click.State.StateFlags = 0;
-                AtkEventData eventData = default;
-                registeredEvent->Listener->ReceiveEvent(
-                    AtkEventType.ButtonClick,
-                    unchecked((int)registeredEvent->Param),
-                    &click,
-                    &eventData);
-                return true;
+                // Ambiguous click registrations should fail closed rather than fire
+                // an arbitrary handler.
+                if (selectedEvent != null)
+                    return false;
+
+                selectedEvent = registeredEvent;
             }
 
             registeredEvent = registeredEvent->NextEvent;
         }
 
-        return false;
+        if (selectedEvent == null)
+            return false;
+
+        var click = *selectedEvent;
+        AtkEventData eventData = default;
+        selectedEvent->Listener->ReceiveEvent(
+            AtkEventType.ButtonClick,
+            checked((int)click.Param),
+            &click,
+            &eventData);
+        return true;
     }
 
 
