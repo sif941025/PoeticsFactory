@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.29] - 2026-12-15 (Testing)
+
+- The Developer Tools window can now be opened at all times from the Exchange tab; it is no longer hidden until Developer Mode has been enabled.
+- Added a Developer Mode toggle inside the Developer Tools window itself. Test controls display a clear explanation while locked.
+- Manual live-offer tests now accept any equipment item currently visible in a built-in Poetics vendor's live Item Exchange page, including accessories not yet included in the curated gear planner Item ID list.
+- Live-offer test purchases remain restricted to built-in Poetics vendors and equipment. They open the game's native purchase confirmation for the user to review and confirm manually.
+- The normal gear search, saved purchase lists and automatic purchasing remain restricted to the curated supported Poetics gear sets; the broader allowance applies only to explicit Developer Mode live-offer tests.
+- Retains v0.0.28 safe player-side vendor approach and actual NPC interaction-range checks.
+
 ## [0.0.28] - 2026-12-15 (Testing)
 
 - Fixed the v0.0.27 false-positive direct-interaction condition: being visible on screen no longer counts as being within NPC interaction range.
