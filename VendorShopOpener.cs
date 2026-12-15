@@ -340,19 +340,41 @@ internal sealed unsafe class VendorShopOpener
             else
             {
                 var item = catalog.FindItem(requestedItemId);
-                var expectedRole = item != null && IsMagicJobItem(item) ? "DoM" : "DoW";
+                if (item == null)
+                {
+                    Status = $"Could not resolve game data for {requestedItemName}; refusing to guess a vendor menu option.";
+                    return;
+                }
+
+                var isWeapon = item.Slots.Any(x => x is "MainHand" or "OffHand");
+                var hasSeparateLevelledWeaponShop = isWeapon && item.EquipLevel >= 60;
+                var expectedRole = hasSeparateLevelledWeaponShop
+                    ? "Weapons"
+                    : IsMagicJobItem(item) ? "DoM" : "DoW";
+
                 var matchingOptions = poeticsOptions
                     .Where(x => x.entry.Contains(expectedRole, StringComparison.OrdinalIgnoreCase))
                     .ToArray();
 
+                // Levels 60/70/80/90 have several Poetics shop rows on the same NPC:
+                // old (240/370/500/630) and augmented (270/400/530/660) variants.
+                // Match the exact ItemLevel encoded in the game's Item sheet so the
+                // dialogue cannot select a lower-level legacy shop by accident.
+                var levelSpecificOptions = matchingOptions
+                    .Where(x => x.entry.Contains(item.ItemLevel.ToString(
+                        System.Globalization.CultureInfo.InvariantCulture), StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+
                 (string entry, int index) selected;
-                if (matchingOptions.Length == 1)
+                if (levelSpecificOptions.Length == 1)
+                    selected = levelSpecificOptions[0];
+                else if (matchingOptions.Length == 1)
                     selected = matchingOptions[0];
                 else if (poeticsOptions.Length == 1)
                     selected = poeticsOptions[0];
                 else
                 {
-                    Status = $"Found multiple Poetics menu options, but could not safely identify {expectedRole} for {requestedItemName}. Options: {string.Join(" | ", poeticsOptions.Select(x => x.entry))}";
+                    Status = $"Found multiple Poetics menu options for {requestedItemName}. Required route: {expectedRole}, iLvl {item.ItemLevel}. Refusing to guess. Options: {string.Join(" | ", poeticsOptions.Select(x => x.entry))}";
                     return;
                 }
 
@@ -361,9 +383,9 @@ internal sealed unsafe class VendorShopOpener
                     FireMenu(addon, selected.index);
                     lastSelectedMenu = selected.entry;
                     nextMenuActionUtc = DateTime.UtcNow.AddMilliseconds(800);
-                    Status = $"Selected {expectedRole} Poetics exchange: {selected.entry}. Waiting for Currency Exchange...";
-                    log.Information("Selected Poetics vendor menu option {MenuOption} for {VendorName} and role {Role}.",
-                        selected.entry, vendorName, expectedRole);
+                    Status = $"Selected {expectedRole} Poetics exchange (iLvl {item.ItemLevel}): {selected.entry}. Waiting for Currency Exchange...";
+                    log.Information("Selected Poetics vendor menu option {MenuOption} for {VendorName}, role {Role}, and item level {ItemLevel}.",
+                        selected.entry, vendorName, expectedRole, item.ItemLevel);
                     return;
                 }
             }
