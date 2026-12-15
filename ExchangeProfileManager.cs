@@ -127,8 +127,9 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
-        var existing = configuration.ExchangeProfiles.FirstOrDefault(x =>
-            x.TerritoryId == clientState.TerritoryType && x.MatchesNpc(target.BaseId));
+        var existing = configuration.ExchangeProfiles
+            .OrderByDescending(x => x.IsBuiltInPreset)
+            .FirstOrDefault(x => x.TerritoryId == clientState.TerritoryType && x.MatchesNpc(target.BaseId));
 
         if (existing != null)
         {
@@ -836,8 +837,9 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
-        var profile = configuration.ExchangeProfiles.FirstOrDefault(x =>
-            x.TerritoryId == clientState.TerritoryType && x.MatchesNpc(target.BaseId));
+        var profile = configuration.ExchangeProfiles
+            .OrderByDescending(x => x.IsBuiltInPreset)
+            .FirstOrDefault(x => x.TerritoryId == clientState.TerritoryType && x.MatchesNpc(target.BaseId));
         if (profile == null)
         {
             message = "The targeted NPC is not one of the preconfigured Poetics vendors or a saved custom vendor. Use Record current target NPC only for a custom vendor.";
@@ -859,8 +861,9 @@ internal sealed class ExchangeProfileManager
         if (target == null || !target.IsValid() || target.ObjectKind != ObjectKind.EventNpc)
             return;
 
-        var profile = configuration.ExchangeProfiles.FirstOrDefault(x =>
-            x.TerritoryId == clientState.TerritoryType && x.MatchesNpc(target.BaseId));
+        var profile = configuration.ExchangeProfiles
+            .OrderByDescending(x => x.IsBuiltInPreset)
+            .FirstOrDefault(x => x.TerritoryId == clientState.TerritoryType && x.MatchesNpc(target.BaseId));
         if (profile != null && configuration.SelectedExchangeProfileId != profile.Id)
         {
             configuration.SelectedExchangeProfileId = profile.Id;
