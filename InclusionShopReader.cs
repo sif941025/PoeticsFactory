@@ -1,4 +1,5 @@
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
@@ -183,10 +184,7 @@ internal sealed class InclusionShopReader
         message = string.Empty;
 
         if (IsCurrencyExchangeShop)
-        {
-            message = "This vendor uses the Currency Exchange window. Select the Weapons, Armor or Accessories category in-game, then scan the visible offers.";
-            return false;
-        }
+            return TrySelectCurrencyExchangeItemPage(itemId, out selectionChanged, out message);
 
         var agent = AgentInclusionShop.Instance();
         if (agent == null || agent->Data == null)
@@ -307,6 +305,93 @@ internal sealed class InclusionShopReader
         return true;
     }
 
+    /// <summary>
+    /// Selects the correct native Currency Exchange tab for a Poetics equipment item.
+    /// Weapons are the default page; the shared FFXIV ShopExchangeCurrency layout uses
+    /// registered radio nodes 9 (Armor) and 10 (Accessories).
+    /// </summary>
+    public unsafe bool TrySelectCurrencyExchangeItemPage(
+        uint itemId,
+        out bool selectionChanged,
+        out string message)
+    {
+        selectionChanged = false;
+        message = string.Empty;
+
+        if (!IsCurrencyExchangeShop)
+        {
+            message = "The Currency Exchange window is not the active shop.";
+            return false;
+        }
+
+        var item = catalog.FindItem(itemId);
+        if (item is not { IsEquipment: true })
+        {
+            message = $"Item {itemId} is not a recognized equipment row.";
+            return false;
+        }
+
+        // Weapons are the native default page. Queue ordering keeps weapons first,
+        // followed by armor and accessories, so the workflow only moves forward through
+        // the two selectable tabs. If a weapon is requested after changing tabs, the
+        // caller must reopen the vendor exchange to restore its native default page.
+        var isAccessory = item.Slots.Any(x => x is "Ears" or "Neck" or "Wrists" or "FingerL" or "FingerR");
+        var isArmor = item.Slots.Any(x => x is "Head" or "Body" or "Gloves" or "Legs" or "Feet");
+        var tabNodeId = isAccessory ? 10u : isArmor ? 9u : 0u;
+
+        if (tabNodeId == 0)
+        {
+            if (Listings.Any(x => x.ItemId == itemId))
+            {
+                message = $"The Weapons page already contains {item.Name}.";
+                return true;
+            }
+
+            message = $"The Weapons page is the default Currency Exchange page, but {item.Name} is not currently listed. Reopen this vendor's exchange to reset the default page before purchasing weapons.";
+            return false;
+        }
+
+        var addon = gameGui.GetAddonByName<AtkUnitBase>(CurrencyShopAddonName, 1);
+        if (addon == null || !addon->IsVisible || !addon->IsReady ||
+            addon->UldManager.LoadedState != AtkLoadState.Loaded)
+        {
+            message = "The Currency Exchange addon is no longer available.";
+            return false;
+        }
+
+        var node = addon->GetNodeById(tabNodeId);
+        if (node == null || !node->IsVisible())
+        {
+            message = $"The Currency Exchange tab node {tabNodeId} is not visible.";
+            return false;
+        }
+
+        var radio = node->GetAsAtkComponentRadioButton();
+        if (radio == null || !radio->AtkComponentButton.IsEnabled)
+        {
+            message = $"The Currency Exchange tab for {(isAccessory ? "Accessories" : "Armor")} is not ready.";
+            return false;
+        }
+
+        if (radio->IsSelected)
+        {
+            message = $"The {(isAccessory ? "Accessories" : "Armor")} tab is already selected.";
+            return true;
+        }
+
+        if (!TryDispatchRegisteredButtonClick(&node->AtkResNode))
+        {
+            message = $"Could not activate the Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab.";
+            return false;
+        }
+
+        selectionChanged = true;
+        message = $"Selected Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab for {item.Name}.";
+        log.Information("Selected Currency Exchange tab node {NodeId} for item {ItemId} ({ItemName}).",
+            tabNodeId, itemId, item.Name);
+        return true;
+    }
+
     public bool TryRequestPurchaseConfirmation(uint itemId, int quantity, out string message)
     {
         message = string.Empty;
@@ -389,6 +474,28 @@ internal sealed class InclusionShopReader
         }
     }
 
+    private static unsafe bool TryDispatchRegisteredButtonClick(AtkResNode* node)
+    {
+        if (node == null)
+            return false;
+
+        var registeredEvent = node->AtkEventManager.Event;
+        while (registeredEvent != null && registeredEvent->State.EventType != AtkEventType.ButtonClick)
+            registeredEvent = registeredEvent->NextEvent;
+
+        if (registeredEvent == null || registeredEvent->Listener == null ||
+            registeredEvent->Listener->VirtualTable == null ||
+            registeredEvent->Listener->VirtualTable->ReceiveEvent == null ||
+            registeredEvent->Param > int.MaxValue ||
+            registeredEvent->State.StateFlags.HasFlag(AtkEventStateFlags.IsGlobalEvent))
+            return false;
+
+        var click = *registeredEvent;
+        var eventData = new AtkEventData();
+        click.Listener->ReceiveEvent(click.State.EventType, (int)click.Param, &click, &eventData);
+        return true;
+    }
+
     public bool TryConfirmPurchaseDialog(out string message)
     {
         message = string.Empty;
@@ -396,33 +503,40 @@ internal sealed class InclusionShopReader
         {
             unsafe
             {
-                var addon = gameGui.GetAddonByName<AtkUnitBase>(ConfirmAddonName, 1);
-                if (addon == null || !addon->IsVisible || !addon->IsReady ||
-                    addon->UldManager.LoadedState != AtkLoadState.Loaded)
+                var addon = gameGui.GetAddonByName<AddonShopExchangeItemDialog>(ConfirmAddonName, 1);
+                if (addon == null || !addon->AtkUnitBase.IsVisible || !addon->AtkUnitBase.IsReady ||
+                    addon->AtkUnitBase.UldManager.LoadedState != AtkLoadState.Loaded)
                 {
                     message = "The native exchange confirmation dialog is not ready.";
                     return false;
                 }
 
-                var values = stackalloc AtkValue[1];
-                values[0] = default;
-                values[0].Type = AtkValueType.Int;
-                values[0].Int = 0;
-                addon->FireCallback(1, values);
-                addon->Close(true);
+                var button = addon->ExchangeButton;
+                if (button == null || !button->IsEnabled || button->AtkComponentBase.OwnerNode == null)
+                {
+                    message = "The native exchange confirmation button is not available or enabled.";
+                    return false;
+                }
+
+                if (!TryDispatchRegisteredButtonClick(&button->AtkComponentBase.OwnerNode->AtkResNode))
+                {
+                    message = "Could not dispatch the native Exchange button click.";
+                    return false;
+                }
             }
 
-            message = "Automatically confirmed the native exchange dialog.";
-            log.Information("Automatically confirmed the native Item Exchange dialog.");
+            message = "Clicked the game's native Exchange button; waiting for inventory verification.";
+            log.Information("Clicked native Item Exchange confirmation button.");
             return true;
         }
         catch (Exception ex)
         {
-            message = "Could not confirm the native Item Exchange dialog.";
-            log.Warning(ex, "Failed to confirm the native Item Exchange dialog.");
+            message = "Could not click the native Item Exchange confirmation button.";
+            log.Warning(ex, "Failed to click the native Item Exchange confirmation button.");
             return false;
         }
     }
+
 }
 
 internal sealed record ExchangeShopListing(
