@@ -53,6 +53,7 @@ internal sealed class ExchangeProfileManager
     private uint developerPurchaseItemId;
     private int developerPurchaseQuantity;
     private int developerPurchaseBaselineCount;
+    private long developerPurchaseExpectedCost;
     private DateTime developerPurchaseDeadlineUtc;
     private DateTime nextDeveloperPurchaseTickUtc;
 
@@ -62,6 +63,8 @@ internal sealed class ExchangeProfileManager
     private readonly List<string> automaticPurchaseUnavailable = [];
     private int automaticPurchaseCursor;
     private uint automaticPurchaseItemId;
+    private int automaticPurchaseQuantity;
+    private long automaticPurchaseExpectedCost;
     private int automaticPurchaseBaselineCount;
     private DateTime automaticPurchaseDeadlineUtc;
     private DateTime nextAutomaticPurchaseTickUtc;
@@ -555,9 +558,9 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
-        if (listing.CostPerItem > int.MaxValue)
+        if (listing.CostPerItem == 0 || listing.CostPerItem > int.MaxValue)
         {
-            message = "The exchange cost is outside the supported range.";
+            message = "The live exchange price is zero or outside the supported range. No purchase was requested.";
             return false;
         }
 
@@ -745,7 +748,13 @@ internal sealed class ExchangeProfileManager
         {
             if (shopReader.IsPurchaseConfirmationOpen)
             {
-                if (shopReader.TryConfirmPurchaseDialog(out var confirmMessage))
+                var currencyName = catalog.FindItem(PoeticsVendorCatalog.CurrencyItemId)?.Name ?? string.Empty;
+                if (shopReader.TryConfirmPurchaseDialog(
+                        automaticPurchaseItemId,
+                        automaticPurchaseQuantity,
+                        automaticPurchaseExpectedCost,
+                        currencyName,
+                        out var confirmMessage))
                 {
                     automaticPurchasePhase = AutomaticPurchasePhase.WaitingForInventory;
                     automaticPurchaseDeadlineUtc = now.AddSeconds(12);
@@ -879,9 +888,9 @@ internal sealed class ExchangeProfileManager
             automaticPurchasePageSwitchItemId = 0;
             automaticPurchasePageSwitchDeadlineUtc = DateTime.MinValue;
 
-            if (listing.CostPerItem > int.MaxValue)
+            if (listing.CostPerItem == 0 || listing.CostPerItem > int.MaxValue)
             {
-                StopAutomaticPurchase($"Stopped: unsupported exchange cost for {listing.Name}.");
+                StopAutomaticPurchase($"Stopped: the live exchange price for {listing.Name} is zero or outside the supported range. No purchase request was sent.");
                 return;
             }
 
@@ -909,6 +918,8 @@ internal sealed class ExchangeProfileManager
             }
 
             automaticPurchaseItemId = itemId;
+            automaticPurchaseQuantity = quantity;
+            automaticPurchaseExpectedCost = requiredCurrency;
             automaticPurchaseBaselineCount = GetOwnedCount(itemId);
 
             if (!shopReader.TryRequestPurchaseConfirmation(itemId, quantity, out var requestMessage))
@@ -1520,6 +1531,12 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
+        if (liveListing.CostPerItem == 0)
+        {
+            message = "The live exchange price is zero. No purchase was requested.";
+            return false;
+        }
+
         var required = liveListing.CostFor(quantity);
         var currencyItemId = PoeticsVendorCatalog.CurrencyItemId;
         var reserve = configuration.PoeticsReserve;
@@ -1578,6 +1595,12 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
+        if (listing.CostPerItem == 0)
+        {
+            message = "The live exchange price is zero. No purchase was requested.";
+            return false;
+        }
+
         var reserve = configuration.PoeticsReserve;
         var spendable = Math.Max(0L, (long)shopReader.CurrencyBalance - reserve);
         var required = listing.CostFor(quantity);
@@ -1596,6 +1619,7 @@ internal sealed class ExchangeProfileManager
 
         developerPurchaseItemId = itemId;
         developerPurchaseQuantity = quantity;
+        developerPurchaseExpectedCost = required;
         developerPurchaseBaselineCount = baseline;
         developerPurchaseDeadlineUtc = DateTime.UtcNow.AddSeconds(10);
         nextDeveloperPurchaseTickUtc = DateTime.UtcNow.AddMilliseconds(200);
@@ -1643,7 +1667,13 @@ internal sealed class ExchangeProfileManager
             shopReader.Refresh(force: true);
             if (shopReader.IsPurchaseConfirmationOpen)
             {
-                if (shopReader.TryConfirmPurchaseDialog(out var confirmMessage))
+                var currencyName = catalog.FindItem(PoeticsVendorCatalog.CurrencyItemId)?.Name ?? string.Empty;
+                if (shopReader.TryConfirmPurchaseDialog(
+                        developerPurchaseItemId,
+                        developerPurchaseQuantity,
+                        developerPurchaseExpectedCost,
+                        currencyName,
+                        out var confirmMessage))
                 {
                     developerPurchasePhase = DeveloperPurchasePhase.WaitingForInventory;
                     developerPurchaseDeadlineUtc = now.AddSeconds(15);
