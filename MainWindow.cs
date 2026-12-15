@@ -564,6 +564,22 @@ internal sealed class MainWindow : Window
         else
             ImGui.TextDisabled($"Nearest aetheryte: unavailable — {travelMessage}");
 
+        ImGui.Spacing();
+        DrawSection("Travel to selected vendor", "Lifestream handles the aetheryte transfer. After arriving, Poetics Factory finds the live NPC and uses VNAV to walk into interaction range.");
+        ImGui.BeginDisabled(automation.IsRunning || exchangeProfiles.IsVendorNavigationRunning);
+        if (ImGui.Button("Travel to selected vendor", new Vector2(260, 32)))
+        {
+            if (!exchangeProfiles.TryStartVendorTravel(out var result))
+                ImGui.SetTooltip(result);
+        }
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.BeginDisabled(!exchangeProfiles.IsVendorNavigationRunning);
+        if (ImGui.Button("Stop travel", new Vector2(140, 32)))
+            exchangeProfiles.StopVendorTravel();
+        ImGui.EndDisabled();
+        ImGui.TextWrapped(exchangeProfiles.VendorTravelStatus);
+
         if (developerMode)
         {
             ImGui.Spacing();
