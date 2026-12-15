@@ -180,53 +180,65 @@ internal sealed class LifestreamTravelService
         if (loaded)
             return;
 
+        // Aetheryte.Level does not provide a reliable world-position source across current
+        // Lumina sheet schemas. Use the game's MapMarker sheet instead: DataType 3/4 rows
+        // are keyed to Aetheryte row IDs and contain the exact aetheryte marker coordinates.
+        // This is the same data path used by Aetheric Flow (Dalamud API 15).
+        var markerPositions = new Dictionary<uint, (float X, float Y)>();
+        foreach (var marker in dataManager.GetSubrowExcelSheet<MapMarker>().SelectMany(subrows => subrows))
+        {
+            if (marker.DataType is 3 or 4)
+                markerPositions.TryAdd(marker.DataKey.RowId, (marker.X, marker.Y));
+        }
+
         var rows = new List<AetheryteLocation>();
+        var territory963Candidates = 0;
+        var territory963Added = 0;
+
         foreach (var row in dataManager.GetExcelSheet<Aetheryte>())
         {
-            if (!row.IsAetheryte || row.Territory.RowId == 0)
+            if (!row.IsAetheryte || row.Invisible || row.Territory.RowId == 0)
                 continue;
 
-            var position = ReadLevelPosition(row);
-            if (position == null)
+            if (row.Territory.RowId == 963)
+                territory963Candidates++;
+
+            if (!markerPositions.TryGetValue(row.RowId, out var marker))
                 continue;
 
+            var map = row.Map.ValueNullable;
+            if (map == null || map.Value.SizeFactor == 0)
+                continue;
+
+            var sizeFactor = Convert.ToSingle(map.Value.SizeFactor);
+            var mapX = MarkerToMapCoordinate(marker.X, sizeFactor);
+            var mapY = MarkerToMapCoordinate(marker.Y, sizeFactor);
+            var scale = sizeFactor / 100f;
+
+            // Convert exact MapMarker coordinates back to world space. This allows the
+            // existing 3D nearest-position selector to work for both built-in map positions
+            // and manually recorded custom vendor world positions.
+            var worldX = MapCoordinateToWorld(mapX, scale, Convert.ToSingle(map.Value.OffsetX));
+            var worldZ = MapCoordinateToWorld(mapY, scale, Convert.ToSingle(map.Value.OffsetY));
             var name = row.PlaceName.ValueNullable?.Name.ExtractText() ?? $"Aetheryte {row.RowId}";
-            rows.Add(new AetheryteLocation(row.RowId, row.Territory.RowId, name, position.Value));
+
+            rows.Add(new AetheryteLocation(
+                row.RowId, row.Territory.RowId, name, new Vector3(worldX, 0, worldZ)));
+
+            if (row.Territory.RowId == 963)
+                territory963Added++;
         }
 
         aetherytes = rows;
         loaded = true;
-        log.Information("Loaded {Count} aetherytes with world positions for nearest-vendor travel.", rows.Count);
+
+        log.Information(
+            "Loaded {Count} teleportable aetheryte positions from MapMarker data. Territory 963: {CandidateCount} candidates, {ResolvedCount} with known positions.",
+            rows.Count, territory963Candidates, territory963Added);
     }
 
-    private static Vector3? ReadLevelPosition(Aetheryte row)
-    {
-        foreach (var levelRef in row.Level)
-        {
-            try
-            {
-                // Aetheryte.Level is exposed as a non-generic RowRef by current Lumina.
-                // Its data is accessed through GetValueOrDefault<T>/TryGetValue<T>, not
-                // through the generic RowRef<T>.ValueNullable property. The old reflection
-                // path silently returned null for every untyped reference and discarded
-                // otherwise valid aetherytes such as Radz-at-Han (territory 963).
-                var reference = (RowRef)levelRef;
-                if (!reference.TryGetValue<Level>(out var level))
-                    continue;
-
-                return new Vector3(
-                    Convert.ToSingle(level.X),
-                    Convert.ToSingle(level.Y),
-                    Convert.ToSingle(level.Z));
-            }
-            catch
-            {
-                // A missing or incompatible level reference only excludes this candidate.
-            }
-        }
-
-        return null;
-    }
+    private static float MarkerToMapCoordinate(float marker, float sizeFactor) =>
+        (marker * 41f / 2048f / sizeFactor * 100f) + 1f;
 
     private sealed record AetheryteLocation(uint Id, uint TerritoryId, string Name, Vector3 Position);
 }
