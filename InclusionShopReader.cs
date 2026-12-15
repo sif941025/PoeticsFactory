@@ -600,7 +600,7 @@ internal sealed class InclusionShopReader
         }
     }
 
-    private static unsafe bool TryDispatchRegisteredButtonClick(
+    private unsafe bool TryDispatchRegisteredButtonClick(
         AtkUnitBase* addon,
         AtkComponentButton* button,
         ComponentType expectedType = ComponentType.Button)
@@ -623,17 +623,28 @@ internal sealed class InclusionShopReader
         AtkEvent* selectedEvent = null;
         var registeredEvent = node->AtkEventManager.Event;
         var attempts = 0;
+        var eventDiagnostics = new List<string>();
         while (registeredEvent != null && attempts++ < 64)
         {
+            var listenerMatches = registeredEvent->Listener == (AtkEventListener*)addon;
+            var isGlobal = registeredEvent->State.StateFlags.HasFlag(AtkEventStateFlags.IsGlobalEvent);
+            eventDiagnostics.Add(
+                $"{registeredEvent->State.EventType}/listener={listenerMatches}/global={isGlobal}/param={registeredEvent->Param}");
+
             if (registeredEvent->State.EventType == AtkEventType.ButtonClick &&
-                registeredEvent->Listener == (AtkEventListener*)addon &&
+                listenerMatches &&
                 registeredEvent->Param <= int.MaxValue &&
-                !registeredEvent->State.StateFlags.HasFlag(AtkEventStateFlags.IsGlobalEvent))
+                !isGlobal)
             {
                 // Ambiguous click registrations should fail closed rather than fire
                 // an arbitrary handler.
                 if (selectedEvent != null)
+                {
+                    log.Warning(
+                        "Native ButtonClick is ambiguous for addon {AddonId}, node {NodeId}, component {ComponentType}. Events: {Events}",
+                        addon->Id, node->NodeId, expectedType, string.Join(" | ", eventDiagnostics));
                     return false;
+                }
 
                 selectedEvent = registeredEvent;
             }
@@ -642,10 +653,21 @@ internal sealed class InclusionShopReader
         }
 
         if (selectedEvent == null)
+        {
+            log.Warning(
+                "No usable native ButtonClick was registered for addon {AddonId}, node {NodeId}, component {ComponentType}. Events: {Events}",
+                addon->Id, node->NodeId, expectedType, string.Join(" | ", eventDiagnostics));
             return false;
+        }
 
+        // Keep the copied event byte-for-byte intact. In particular, preserve
+        // NextEvent and the native state/return flags because the addon handler may
+        // inspect them while processing the click.
         var click = *selectedEvent;
         AtkEventData eventData = default;
+        log.Information(
+            "Dispatching native ButtonClick for addon {AddonId}, node {NodeId}, component {ComponentType}, param {Param}, state flags {StateFlags}, return flags {ReturnFlags}.",
+            addon->Id, node->NodeId, expectedType, click.Param, click.State.StateFlags, click.State.ReturnFlags);
         selectedEvent->Listener->ReceiveEvent(
             AtkEventType.ButtonClick,
             checked((int)click.Param),
