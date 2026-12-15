@@ -6,7 +6,7 @@
 - Automatically requests and confirms the native exchange dialog, then verifies an inventory increase before proceeding to the next purchase.
 - Added safeguards for login, selected vendor identity, territory, live shop availability, currency reserve, quantity limits, timeouts and manual stop.
 - Keeps Developer Mode separate: its individual test purchases still open the native confirmation without auto-confirming.
-- Corrected the InclusionShop callback argument layout and fixed configuration saves to retain schema version 6.
+- Fixed configuration saves to retain schema version 6.
 
 
 ## [0.0.14] - 2026-12-15 (Testing)
