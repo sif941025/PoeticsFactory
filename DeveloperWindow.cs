@@ -65,6 +65,14 @@ internal sealed class DeveloperWindow : Window
         }
 
         ImGui.TextWrapped(exchangeProfiles.GearWorkflowStatus);
+        if (exchangeProfiles.IsGearWorkflowRunning ||
+            exchangeProfiles.IsAutomaticPurchaseRunning ||
+            exchangeProfiles.IsVendorShopOpening)
+        {
+            ImGui.TextWrapped($"Vendor interaction: {exchangeProfiles.VendorShopOpeningStatus}");
+            ImGui.TextWrapped($"Purchase engine: {exchangeProfiles.AutomaticPurchaseStatus}");
+            ImGui.TextWrapped($"Live shop reader: {exchangeProfiles.ShopStatus}");
+        }
         ImGui.TextColored(WarningColor, "This test spends real Allagan Tomestones of Poetics. It respects your reserve, skips owned items, and stops on a failed purchase or route.");
 
         ImGui.Spacing();
