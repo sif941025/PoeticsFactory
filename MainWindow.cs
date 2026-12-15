@@ -482,7 +482,7 @@ internal sealed class MainWindow : Window
         private void DrawExchangeTab()
     {
         ImGui.Spacing();
-        DrawSection("Built-in Poetics vendors", "The standard level 50/60/70/80/90 Poetics vendors and their map positions are preloaded. Walk to the relevant NPC, open its Item Exchange window, and the plugin recognizes the vendor automatically.");
+        DrawSection("Poetics-only equipment exchange", "Only the five supported augmented Poetics gear series (Ironworks, Shire, Scaevan, Cryptlurker and Credendum) can be selected or purchased. Gear requiring scrips, seals or other currencies is excluded.");
 
         var developerMode = exchangeProfiles.IsDeveloperModeEnabled;
         if (ImGui.Checkbox("Developer Mode — enable direct exchange tests", ref developerMode))
@@ -494,11 +494,6 @@ internal sealed class MainWindow : Window
                 openDeveloperWindow();
         }
 
-        if (ImGui.Button("Record custom vendor (optional)", new Vector2(240, 30)))
-        {
-            if (!exchangeProfiles.TryRecordTargetNpc(out var result))
-                ImGui.SetTooltip(result);
-        }
         ImGui.SameLine();
         ImGui.TextDisabled("Standard Poetics vendors are already included.");
         ImGui.TextWrapped(exchangeProfiles.Status);
@@ -538,20 +533,7 @@ internal sealed class MainWindow : Window
         ImGui.Spacing();
         DrawSection("Vendor profile", "The location is built into the plugin. Walk into interaction range and open the vendor's Item Exchange window; no coordinate capture is needed.");
 
-        if (!selectedProfile.IsBuiltInPreset)
-        {
-            var profileName = selectedProfile.Name;
-            ImGui.SetNextItemWidth(-1);
-            if (ImGui.InputText("Profile name", ref profileName, 128))
-            {
-                selectedProfile.Name = profileName;
-                exchangeProfiles.SaveChanges();
-            }
-        }
-        else
-        {
-            ImGui.TextDisabled($"Built-in Poetics vendor: Level {selectedProfile.GearLevel} · {selectedProfile.LocationName}");
-        }
+        ImGui.TextDisabled($"Built-in Poetics vendor: Level {selectedProfile.GearLevel} · {selectedProfile.LocationName}");
 
         ImGui.TextDisabled($"Vendor: {selectedProfile.NpcName}  ·  Base ID: {selectedProfile.NpcBaseId}");
         ImGui.TextDisabled($"Territory: {selectedProfile.TerritoryId}");
@@ -598,20 +580,10 @@ internal sealed class MainWindow : Window
             ImGui.TextDisabled($"VNAV: {dependencies.VnavStatus}");
         }
 
-        ImGui.BeginDisabled(selectedProfile.IsBuiltInPreset);
-        if (ImGui.Button("Remove selected custom profile"))
-        {
-            if (!exchangeProfiles.RemoveSelectedProfile(out var result))
-                ImGui.SetTooltip(result);
-            ImGui.EndDisabled();
-            return;
-        }
-        ImGui.EndDisabled();
-        if (selectedProfile.IsBuiltInPreset)
-            ImGui.TextDisabled("Built-in Poetics vendor profiles are managed by the plugin and cannot be removed.");
+        ImGui.TextDisabled("Vendor profiles are fixed to the built-in Poetics exchange NPCs; other vendor currencies are not supported.");
 
         ImGui.Spacing();
-        DrawSection("Search game items", "Type a name in the language used by your game client. Select a result to add it; the internal Item ID is kept out of the normal UI.");
+        DrawSection("Search Poetics equipment", "Only equipment directly exchangeable with Allagan Tomestones of Poetics appears here. Items requiring other currencies are filtered out.");
 
         var itemSearch = configuration.ExchangeItemSearchQuery;
         ImGui.SetNextItemWidth(-1);
@@ -647,7 +619,7 @@ internal sealed class MainWindow : Window
         DrawSection("Purchase list", "Choose the quantity you want to own. Equipment is restricted to one copy. Costs update from the currently open Item Exchange page.");
 
         ImGui.Spacing();
-        DrawSection("Automatic purchasing", "Automatically selects each enabled item on the currently open exchange page, confirms the native dialog, and verifies the inventory change before continuing.");
+        DrawSection("Automatic Poetics purchasing", "Automatically selects enabled Poetics gear found on the currently open exchange page, confirms the native dialog, and verifies the inventory change before continuing.");
         ImGui.BeginDisabled(developerMode || exchangeProfiles.IsAutomaticPurchaseRunning || !exchangeProfiles.IsShopOpen);
         if (ImGui.Button("Start automatic purchasing", new Vector2(240, 30)))
         {
