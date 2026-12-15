@@ -6,7 +6,7 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.35` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.36` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
 **Plugin collection:** [SIF Shifts website](https://sif941025.github.io/GuildhestLooper/) · [Guildhest Looper source](https://github.com/sif941025/GuildhestLooper) · [Poetics Factory product page](https://sif941025.github.io/GuildhestLooper/poetics-factory/)
 
@@ -17,7 +17,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.35` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.36` |
 
 ## Features
 
@@ -30,7 +30,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - Fixes equipment target quantity to one; non-equipment items can use custom target quantities.
 - Scans the currently open Item Exchange page, matches live offers to selected items, and calculates inventory gaps and currency costs.
 - Starts a multi-vendor gear exchange automatically when the configured Poetics trigger is reached: it finishes the current duty, stops re-queueing, visits each built-in vendor needed by the checked gear list, switches Weapons / Armor / Accessories tabs, purchases missing items and verifies inventory.
-- The Developer Mode button in the Gear tab can immediately test-exchange every checked item across all required vendor locations without waiting for the Poetics trigger. It uses real Poetics and does not purchase items already owned.
+- Developer Tools now puts **TEST ALL CHECKED GEAR — ALL VENDORS** at the top, immediately below the Developer Mode checkbox. It immediately runs every checked, missing item across all required vendor locations without waiting for the Poetics trigger. It uses real Poetics and skips items already owned. The same entry point is also available from the Gear tab.
 - Provides a separate Developer Tools window for live offer scans and single-visible-offer tests. These test actions click the native Exchange confirmation button once and verify the acquired item in the inventory.
 - Uses cutscene-aware VNAV approach and hands movement back to BossMod.
 - Supports role-based commendation in Party mode.
@@ -120,7 +120,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941
 
 Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
 
-**目前測試版本：** `v0.0.35` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+**目前測試版本：** `v0.0.36` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
 
 ### 功能
 
@@ -154,7 +154,7 @@ Gear 頁籤是一份全局裝備清單，不需要手動記錄或選擇 NPC。�
 - 裝備目標數量固定為 1；非裝備道具可自訂目標持有數量。
 - 讀取目前開啟的 Item Exchange 頁面，將清單中的商品與選取的 Item 對應，計算缺少數量及目前兌換貨幣成本。
 - 當詩學數量達到「Start purchase at Poetics」門檻時，會先完成目前副本並停止下一輪排隊，再依勾選清單自動前往需要的詩學商人，逐站開啟交易介面、切換分頁、兌換尚未持有的裝備並驗證背包數量。
-- Gear 頁籤的 Developer Mode 提供「Developer test: exchange all checked gear」按鈕，可不等待門檻，直接跨 NPC 測試所有已勾選且尚未持有的裝備；仍會使用真實詩學，並保留詩學保留量與購買前檢查。
+- Developer Tools 視窗最上方、Developer Mode 勾選框下方提供「TEST ALL CHECKED GEAR — ALL VENDORS」按鈕，可不等待門檻，直接跨 NPC 測試所有已勾選且尚未持有的裝備；仍會使用真實詩學，並保留詩學保留量與購買前檢查。Gear 頁也保留相同入口。
 - Developer Tools 仍可測試目前畫面上可見的單筆商品；執行前會檢查商人、商品、背包數量與詩學餘額，接著自動點擊遊戲原生的 Exchange 確認按鈕一次，並驗證背包數量確實增加。
 
 ### 目前限制
