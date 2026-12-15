@@ -567,7 +567,18 @@ internal sealed class ExchangeProfileManager
         return true;
     }
 
-    public bool StartAutomaticPurchase(out string message)
+    public bool StartAutomaticPurchase(out string message) =>
+        gearWorkflowRunning
+            ? RejectGearWorkflowConflict(out message)
+            : StartAutomaticPurchaseCore(allowDeveloperMode: false, out message);
+
+    private bool RejectGearWorkflowConflict(out string message)
+    {
+        message = "A multi-vendor gear exchange workflow is already running.";
+        return false;
+    }
+
+    private bool StartAutomaticPurchaseCore(bool allowDeveloperMode, out string message)
     {
         message = string.Empty;
         if (!clientState.IsLoggedIn)
@@ -576,9 +587,15 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
-        if (configuration.DeveloperModeEnabled)
+        if (configuration.DeveloperModeEnabled && !allowDeveloperMode)
         {
             message = "Turn off Developer Mode before starting normal automatic purchasing.";
+            return false;
+        }
+
+        if (!configuration.DeveloperModeEnabled && allowDeveloperMode)
+        {
+            message = "Enable Developer Mode before running the selected-gear test.";
             return false;
         }
 
