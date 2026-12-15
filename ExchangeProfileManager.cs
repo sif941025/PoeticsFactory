@@ -78,6 +78,7 @@ internal sealed class ExchangeProfileManager
     private int gearWorkflowVendorCursor;
     private string gearWorkflowStartError = string.Empty;
     private int gearWorkflowCompletedVendorCount;
+    private readonly List<string> gearWorkflowVendorResults = [];
 
     public bool IsAutomaticPurchaseRunning => automaticPurchaseRunning;
     public bool IsGearWorkflowRunning => gearWorkflowRunning;
@@ -1003,6 +1004,7 @@ internal sealed class ExchangeProfileManager
         gearWorkflowVendorCursor = 0;
         gearWorkflowStartError = string.Empty;
         gearWorkflowCompletedVendorCount = 0;
+        gearWorkflowVendorResults.Clear();
         vendorShopReadyHandled = false;
 
         var modeLabel = developerMode ? "Developer Mode test" : "Poetics threshold exchange";
@@ -1091,6 +1093,7 @@ internal sealed class ExchangeProfileManager
                             "There are no enabled items missing from your inventory.",
                             StringComparison.Ordinal))
                     {
+                        gearWorkflowVendorResults.Add($"{SelectedProfile?.NpcName ?? "Vendor"}: all checked items were already owned on arrival.");
                         gearWorkflowPhase = GearWorkflowPhase.Advancing;
                         return;
                     }
@@ -1119,6 +1122,7 @@ internal sealed class ExchangeProfileManager
                 if (AutomaticPurchaseStatus.StartsWith("Automatic purchasing finished", StringComparison.Ordinal))
                 {
                     gearWorkflowCompletedVendorCount++;
+                    gearWorkflowVendorResults.Add($"{SelectedProfile?.NpcName ?? "Vendor"}: {AutomaticPurchaseStatus}");
                     GearWorkflowStatus = $"Completed vendor {gearWorkflowCompletedVendorCount}/{gearWorkflowVendorIds.Count}: {AutomaticPurchaseStatus}";
                     gearWorkflowPhase = GearWorkflowPhase.Advancing;
                     return;
@@ -1174,7 +1178,10 @@ internal sealed class ExchangeProfileManager
         gearWorkflowVendorIds.Clear();
         gearWorkflowStartError = string.Empty;
         vendorShopReadyHandled = false;
-        GearWorkflowStatus = $"Gear exchange workflow completed. Visited {gearWorkflowCompletedVendorCount} vendor location(s); all purchase batches completed or already owned.";
+        var vendorSummary = gearWorkflowVendorResults.Count == 0
+            ? string.Empty
+            : $" Results: {string.Join(" | ", gearWorkflowVendorResults)}";
+        GearWorkflowStatus = $"Gear exchange workflow completed. Visited {gearWorkflowCompletedVendorCount} vendor location(s).{vendorSummary}";
         log.Information("Multi-vendor gear exchange workflow completed across {VendorCount} vendor(s).", gearWorkflowCompletedVendorCount);
         message = GearWorkflowStatus;
         return true;
