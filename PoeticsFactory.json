@@ -3,11 +3,11 @@
   "Name": "Poetics Factory",
   "InternalName": "PoeticsFactory",
   "AssemblyVersion": "0.0.20.0",
-  "Description": "Localized item search, automatic Poetics gear exchange, built-in Poetics vendor locations, automatic gear-to-vendor routing, localized item search, item-level grouped gear planning, automatic exchange, and Party/NPC farming.",
+  "Description": "Built-in Poetics gear vendors and map locations, global augmented gear planning with automatic vendor assignment, localized item search, automatic exchange, and Party/NPC farming.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "RepoUrl": "https://github.com/sif941025/PoeticsFactory",
-  "Punchline": "Cutscene-aware Poetics farming with live currency tracking.",
+  "Punchline": "Poetics farming with preconfigured gear vendors and live currency tracking.",
   "Tags": [
     "utility",
     "duty"
