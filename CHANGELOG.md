@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.0.27] - 2026-12-15 (Testing)
+
+- Vendor travel now attempts direct interaction immediately when the live NPC is on screen or within direct interaction range.
+- VNAV is stopped as soon as the NPC becomes visible; the controller no longer insists on reaching the exact NPC position behind a vendor stall/counter.
+- Direct interaction bypasses the line-of-sight check first, with a retry if the dialogue menu does not appear.
+- Added live InclusionShop agent inspection using AgentInclusionShop data to find the exact category and subcategory containing each requested Item ID.
+- Automatic purchase now switches categories and subcategories per saved item instead of skipping every item not on the currently visible page.
+- Once the selected vendor's requested item page is open, normal mode automatically starts the saved Poetics purchase queue; Developer Mode retains manual purchase tests.
+- Every purchase still goes through the game's native confirmation and an inventory-count verification before the queue proceeds.
+- Auriana's travel anchor remains the user's nearby world position converted to Mor Dhona map coordinates (22.76207, 6.73461).
+
 ## [0.0.26] - 2026-12-15 (Testing)
 
 - Adds an Open selected vendor's Poetics shop action to the Exchange tab and Developer Tools.
