@@ -867,10 +867,8 @@ internal sealed class ExchangeProfileManager
         }
 
         var entry = profile.Items
-            .Where(x => x.Enabled && IsSupportedPoeticsEntry(x))
-            .OrderByDescending(x => GetMissingCount(x) > 0)
-            .ThenBy(x => x.ItemName, StringComparer.CurrentCultureIgnoreCase)
-            .FirstOrDefault();
+            .FirstOrDefault(x => x.Enabled && IsSupportedPoeticsEntry(x) && GetMissingCount(x) > 0)
+            ?? profile.Items.FirstOrDefault(x => x.Enabled && IsSupportedPoeticsEntry(x));
 
         if (entry == null)
         {
