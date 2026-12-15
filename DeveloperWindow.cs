@@ -128,7 +128,7 @@ internal sealed class DeveloperWindow : Window
                 ImGui.PushID($"live-offer-{listing.ItemId}");
                 ImGui.Text($"{listing.Name}  ·  {listing.CostPerItem:N0} each  ·  owned {listing.Owned:N0}");
                 ImGui.SameLine();
-                ImGui.BeginDisabled(listing.MaxAmount == 0 && listing.CostPerItem == 0);
+                ImGui.BeginDisabled(!exchangeProfiles.IsShopOpen);
                 if (ImGui.SmallButton("Test exchange ×1"))
                 {
                     if (!exchangeProfiles.TryRequestDeveloperListingPurchase(listing, 1, out var result))
