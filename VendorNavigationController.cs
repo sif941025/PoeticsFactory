@@ -356,16 +356,13 @@ internal sealed class VendorNavigationController
 
     private IGameObject? FindVendor()
     {
-        foreach (var obj in objectTable)
-        {
-            if (obj == null || !obj.IsValid() || obj.ObjectKind != ObjectKind.EventNpc)
-                continue;
-
-            if (obj.BaseId == vendorBaseId || additionalVendorBaseIds.Contains(obj.BaseId))
-                return obj;
-        }
-
-        return null;
+        var playerPosition = objectTable.LocalPlayer?.Position ?? Vector3.Zero;
+        return objectTable
+            .Where(obj => obj != null && obj.IsValid() && obj.IsTargetable &&
+                          obj.ObjectKind == ObjectKind.EventNpc &&
+                          (obj.BaseId == vendorBaseId || additionalVendorBaseIds.Contains(obj.BaseId)))
+            .OrderBy(obj => Vector3.DistanceSquared(obj.Position, playerPosition))
+            .FirstOrDefault();
     }
 
     private string PhaseDescription() => phase switch
