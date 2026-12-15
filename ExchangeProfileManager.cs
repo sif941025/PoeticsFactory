@@ -22,6 +22,7 @@ internal sealed class ExchangeProfileManager
     private readonly LifestreamTravelService travelService;
     private readonly DependencyMonitor dependencies;
     private readonly VendorNavigationController vendorNavigation;
+    private readonly VendorShopOpener vendorShopOpener;
     private readonly Dictionary<uint, int> inventoryCounts = [];
     private DateTime nextInventoryRefreshUtc = DateTime.MinValue;
     private bool inventoryReadFailed;
@@ -53,6 +54,8 @@ internal sealed class ExchangeProfileManager
     public string VendorNavigationStatus { get; private set; } = "Vendor navigation test has not been run.";
     public bool IsVendorNavigationRunning => vendorNavigation.IsRunning;
     public string VendorTravelStatus => vendorNavigation.Status;
+    public bool IsVendorShopOpening => vendorShopOpener.IsRunning;
+    public string VendorShopOpeningStatus => vendorShopOpener.Status;
     public string LanguageCode => catalog.LanguageCode;
     public bool IsLoggedIn => clientState.IsLoggedIn;
     public IReadOnlyList<ExchangeShopListing> ShopListings => shopReader.Listings;
@@ -102,7 +105,8 @@ internal sealed class ExchangeProfileManager
         PoeticsBalanceReader poeticsBalance,
         LifestreamTravelService travelService,
         DependencyMonitor dependencies,
-        VendorNavigationController vendorNavigation)
+        VendorNavigationController vendorNavigation,
+        VendorShopOpener vendorShopOpener)
     {
         this.configuration = configuration;
         this.clientState = clientState;
@@ -115,6 +119,7 @@ internal sealed class ExchangeProfileManager
         this.travelService = travelService;
         this.dependencies = dependencies;
         this.vendorNavigation = vendorNavigation;
+        this.vendorShopOpener = vendorShopOpener;
         NormalizeProfiles();
     }
 
@@ -851,6 +856,34 @@ internal sealed class ExchangeProfileManager
         return travelService.TryFindNearestAetheryte(
             profile.TerritoryId, profile.NpcPosition, out _, out name, out distance, out message);
     }
+
+    public bool TryOpenSelectedVendorShop(out string message)
+    {
+        var profile = SelectedProfile;
+        if (profile == null || !profile.IsBuiltInPreset)
+        {
+            message = "Select one of the built-in Poetics vendor profiles first.";
+            return false;
+        }
+
+        var entry = profile.Items
+            .Where(x => x.Enabled && IsSupportedPoeticsEntry(x))
+            .OrderByDescending(x => GetMissingCount(x) > 0)
+            .ThenBy(x => x.ItemName, StringComparer.CurrentCultureIgnoreCase)
+            .FirstOrDefault();
+
+        if (entry == null)
+        {
+            message = "Enable at least one supported Poetics equipment item in this vendor profile before opening its shop.";
+            return false;
+        }
+
+        return vendorShopOpener.TryStart(profile, entry.ItemId, out message);
+    }
+
+    public void TickVendorShopOpener() => vendorShopOpener.Tick(SelectedProfile);
+
+    public void StopVendorShopOpener() => vendorShopOpener.Stop();
 
     public bool TryStartVendorTravel(out string message)
     {
