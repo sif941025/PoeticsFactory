@@ -6,9 +6,9 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.45` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.46` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
-**v0.0.45 runtime fix:** Automation, vendor navigation, shop scanning and native addon interactions run on `IFramework.Update`. `UiBuilder.Draw` is reserved for rendering the plugin window.
+**v0.0.46 native event fix:** Restored the v0.0.42 listener validation and `ButtonClick` event-chain filtering, and restored the initialized, non-null `AtkEventData` pointer passed to `ReceiveEvent`. Retains the v0.0.45 `IFramework.Update` execution context; `UiBuilder.Draw` only renders the plugin window.
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
@@ -21,7 +21,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.45` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.46` |
 
 ## Features
 
@@ -124,7 +124,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941
 
 Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
 
-**目前測試版本：** `v0.0.45` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+**目前測試版本：** `v0.0.46` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
 
 ### 功能
 
