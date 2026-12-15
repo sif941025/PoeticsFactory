@@ -6,7 +6,7 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.15` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.16` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
 **Plugin collection:** [SIF Shifts website](https://sif941025.github.io/GuildhestLooper/) · [Guildhest Looper source](https://github.com/sif941025/GuildhestLooper) · [Poetics Factory product page](https://sif941025.github.io/GuildhestLooper/poetics-factory/)
 
@@ -26,11 +26,11 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - Provides farming thresholds, reserve settings and gear-strategy options.
 - Records NPC exchange vendors by territory and NPC Base ID; the player walks to the NPC and opens its exchange window manually.
 - Searches item names from the active game data language (Japanese, English, German or French) and keeps Item IDs internal.
-- Plans Poetics equipment by combat job, equipment level (50/60/70/80/90) and slot, with checkboxes for individual items.
+- Plans Poetics equipment by combat job (excluding limited jobs such as Blue Mage), equipment level (50/60/70/80/90), item level and slot, with checkboxes for individual items.
 - Fixes equipment target quantity to one; non-equipment items can use custom target quantities.
 - Scans the currently open Item Exchange page, matches live offers to selected items, and calculates inventory gaps and currency costs.
 - Provides normal-mode automatic purchasing: selects the current-page offer, requests the native exchange dialog, confirms it, and verifies the inventory increase before moving to the next item.
-- Provides Developer Mode tests that scan live offers and request an individual native purchase confirmation without auto-confirming.
+- Provides a separate Developer Tools window for live offer scans, saved gear exchange tests and single-offer tests. Test actions request the native purchase confirmation without auto-confirming.
 - Uses cutscene-aware VNAV approach and hands movement back to BossMod.
 - Supports role-based commendation in Party mode.
 - Supports optional NightmareXIV Stylist gearset refresh.
