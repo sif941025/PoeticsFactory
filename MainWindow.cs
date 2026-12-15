@@ -66,7 +66,7 @@ internal sealed class MainWindow : Window
     {
         ImGui.TextColored(AccentColor, "POETICS FACTORY");
         ImGui.SameLine();
-        ImGui.TextDisabled("v0.0.14  |  TESTING");
+        ImGui.TextDisabled("v0.0.15  |  TESTING");
         ImGui.Text("Tomestone farming and exchange manager");
         ImGui.Separator();
     }
@@ -557,6 +557,23 @@ internal sealed class MainWindow : Window
 
         ImGui.Spacing();
         DrawSection("Purchase list", "Choose the quantity you want to own. Equipment is restricted to one copy. Costs update from the currently open Item Exchange page.");
+
+        ImGui.Spacing();
+        DrawSection("Automatic purchasing", "Automatically selects each enabled item on the currently open exchange page, confirms the native dialog, and verifies the inventory change before continuing.");
+        ImGui.BeginDisabled(developerMode || exchangeProfiles.IsAutomaticPurchaseRunning || !exchangeProfiles.IsShopOpen);
+        if (ImGui.Button("Start automatic purchasing", new Vector2(240, 30)))
+        {
+            if (!exchangeProfiles.StartAutomaticPurchase(out var result))
+                ImGui.SetTooltip(result);
+        }
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.BeginDisabled(!exchangeProfiles.IsAutomaticPurchaseRunning);
+        if (ImGui.Button("Stop purchasing", new Vector2(160, 30)))
+            exchangeProfiles.StopAutomaticPurchase("Stopped by user.");
+        ImGui.EndDisabled();
+        ImGui.TextWrapped(exchangeProfiles.AutomaticPurchaseStatus);
+        ImGui.TextDisabled("Only offers on the currently visible shop category can be purchased. If some selected items are on another category, switch to that category and start the process again.");
 
         ImGui.TextDisabled(exchangeProfiles.InventoryStatus);
         var totalPoetics = exchangeProfiles.GetTotalRequiredCurrency(selectedProfile, 28);
