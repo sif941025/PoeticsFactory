@@ -148,24 +148,12 @@ internal sealed class InclusionShopReader
                     return false;
                 }
 
-                // InclusionShop uses callback event 0 with the row index and quantity.
-                // Keep the fourth value initialized because the native callback expects four arguments.
-                var values = stackalloc AtkValue[4];
-                values[0] = default;
-                values[1] = default;
-                values[2] = default;
-                values[3] = default;
-                values[0].Type = AtkValueType.Int;
-                values[0].Int = 0;
-                values[1].Type = AtkValueType.UInt;
-                values[1].UInt = (uint)listing.Index;
-                values[2].Type = AtkValueType.Int;
-                values[2].Int = quantity;
-                if (!addon->FireCallback(4, values, true))
-                {
-                    message = "The game rejected the Item Exchange purchase request.";
-                    return false;
-                }
+                // InclusionShop's selection callback is event 14 with the listing index and quantity.
+                var values = stackalloc AtkValue[3];
+                values[0] = new AtkValue { Type = AtkValueType.Int, Int = 14 };
+                values[1] = new AtkValue { Type = AtkValueType.UInt, UInt = (uint)listing.Index };
+                values[2] = new AtkValue { Type = AtkValueType.UInt, UInt = (uint)quantity };
+                addon->FireCallback(3, values);
             }
 
             message = $"Requested the in-game confirmation for {listing.Name} × {quantity}. Review the native dialog before confirming.";
@@ -201,11 +189,7 @@ internal sealed class InclusionShopReader
                 values[0] = default;
                 values[0].Type = AtkValueType.Int;
                 values[0].Int = 0;
-                if (!addon->FireCallback(1, values, true))
-                {
-                    message = "The game rejected the exchange confirmation callback.";
-                    return false;
-                }
+                addon->FireCallback(1, values);
             }
 
             message = "Automatically confirmed the native exchange dialog.";
