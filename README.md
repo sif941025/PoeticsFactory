@@ -6,7 +6,7 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.16` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.20` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
 **Plugin collection:** [SIF Shifts website](https://sif941025.github.io/GuildhestLooper/) · [Guildhest Looper source](https://github.com/sif941025/GuildhestLooper) · [Poetics Factory product page](https://sif941025.github.io/GuildhestLooper/poetics-factory/)
 
@@ -17,14 +17,14 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.14` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.20` |
 
 ## Features
 
 - Runs The Porta Decumana through Party Duty Finder or NPC Duty Support.
 - Displays the live Allagan Tomestone of Poetics balance.
 - Provides farming thresholds, reserve settings and gear-strategy options.
-- Records NPC exchange vendors by territory and NPC Base ID; the player walks to the NPC and opens its exchange window manually.
+- Includes built-in Poetics gear vendors and map positions for levels 50/60/70/80/90; no manual NPC recording is required for standard Poetics gear.
 - Searches item names from the active game data language (Japanese, English, German or French) and keeps Item IDs internal.
 - Plans Poetics equipment by combat job (excluding limited jobs such as Blue Mage), equipment level (50/60/70/80/90), item level and slot, with checkboxes for individual items.
 - Fixes equipment target quantity to one; non-equipment items can use custom target quantities.
@@ -111,7 +111,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941
 
 Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
 
-**目前測試版本：** `v0.0.15` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+**目前測試版本：** `v0.0.20` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
 
 ### 功能
 
