@@ -5,9 +5,11 @@ on:
     branches:
       - main
       - feature/automatic-exchange-purchasing
+      - test/v0.0.21-vnav-vendor-approach
   pull_request:
     branches:
       - main
+      - feature/automatic-exchange-purchasing
   workflow_dispatch:
 
 permissions:
