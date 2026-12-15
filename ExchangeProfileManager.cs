@@ -46,7 +46,7 @@ internal sealed class ExchangeProfileManager
     public bool IsAutomaticPurchaseRunning => automaticPurchaseRunning;
     public string AutomaticPurchaseStatus { get; private set; } = "Automatic purchasing is idle.";
 
-    public string Status { get; private set; } = "Record an Event NPC vendor to create an exchange profile.";
+    public string Status { get; private set; } = "Built-in Poetics vendor locations are ready. No manual NPC recording is required for standard Poetics gear.";
     public string InventoryStatus { get; private set; } = "Inventory has not been scanned yet.";
     public string LanguageCode => catalog.LanguageCode;
     public bool IsLoggedIn => clientState.IsLoggedIn;
@@ -57,11 +57,34 @@ internal sealed class ExchangeProfileManager
     public uint ShopCurrencyBalance => shopReader.CurrencyBalance;
     public IReadOnlyList<GameJobOption> Jobs => catalog.Jobs;
 
-    public IReadOnlyList<ExchangeProfile> Profiles => configuration.ExchangeProfiles;
+    public IReadOnlyList<ExchangeProfile> Profiles => configuration.ExchangeProfiles
+        .OrderBy(x => x.IsBuiltInPreset ? 0 : 1)
+        .ThenBy(x => x.GearLevel)
+        .ThenBy(x => x.VendorRole)
+        .ThenBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+        .ToArray();
 
     public ExchangeProfile? SelectedProfile =>
         configuration.ExchangeProfiles.FirstOrDefault(x => x.Id == configuration.SelectedExchangeProfileId)
-        ?? configuration.ExchangeProfiles.FirstOrDefault();
+        ?? Profiles.FirstOrDefault();
+
+    public int PlannedItemCount => configuration.ExchangeProfiles
+        .SelectMany(x => x.Items)
+        .Where(x => x.ItemId > 0 && x.Enabled)
+        .Select(x => x.ItemId)
+        .Distinct()
+        .Count();
+
+    public int PlannedVendorCount => configuration.ExchangeProfiles
+        .Count(x => x.Items.Any(i => i.ItemId > 0 && i.Enabled));
+
+    public bool CanPlanItem(GameItemRecord item) => PoeticsVendorCatalog.FindForItem(item) != null;
+
+    public string GetVendorSummary(GameItemRecord item)
+    {
+        var preset = PoeticsVendorCatalog.FindForItem(item);
+        return preset == null ? "No built-in Poetics vendor mapping" : $"{preset.VendorName} · {preset.LocationName}";
+    }
 
     public ExchangeProfileManager(
         PluginConfiguration configuration,
@@ -105,17 +128,22 @@ internal sealed class ExchangeProfileManager
         }
 
         var existing = configuration.ExchangeProfiles.FirstOrDefault(x =>
-            x.TerritoryId == clientState.TerritoryType && x.NpcBaseId == target.BaseId);
+            x.TerritoryId == clientState.TerritoryType && x.MatchesNpc(target.BaseId));
 
         if (existing != null)
         {
-            existing.NpcName = target.Name.TextValue;
-            existing.Name = target.Name.TextValue;
+            if (!existing.IsBuiltInPreset)
+            {
+                existing.NpcName = target.Name.TextValue;
+                existing.Name = target.Name.TextValue;
+            }
             existing.NpcPositionX = target.Position.X;
             existing.NpcPositionY = target.Position.Y;
             existing.NpcPositionZ = target.Position.Z;
             configuration.SelectedExchangeProfileId = existing.Id;
-            Status = $"Selected existing vendor profile: {existing.Name}.";
+            Status = existing.IsBuiltInPreset
+                ? $"Recognized built-in Poetics vendor: {existing.NpcName} — {existing.Name}."
+                : $"Selected existing custom vendor profile: {existing.Name}.";
             saveConfiguration();
             message = Status;
             return true;
@@ -167,8 +195,14 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
+        if (profile.IsBuiltInPreset)
+        {
+            message = "Built-in Poetics vendor locations are managed by the plugin and cannot be removed.";
+            return false;
+        }
+
         configuration.ExchangeProfiles.Remove(profile);
-        configuration.SelectedExchangeProfileId = configuration.ExchangeProfiles.FirstOrDefault()?.Id ?? string.Empty;
+        configuration.SelectedExchangeProfileId = Profiles.FirstOrDefault()?.Id ?? string.Empty;
         saveConfiguration();
         Status = $"Removed exchange profile: {profile.Name}.";
         message = Status;
@@ -205,32 +239,54 @@ internal sealed class ExchangeProfileManager
     public bool AddOrSelectItem(uint itemId, out string message)
     {
         message = string.Empty;
-        var profile = SelectedProfile;
         var item = catalog.FindItem(itemId);
-        if (profile == null || item == null)
+        if (item == null)
         {
-            message = profile == null ? "Record or select a vendor profile first." : "The selected item is not present in the current game data.";
+            message = "The selected item is not present in the current game data.";
             return false;
         }
 
-        var existing = profile.Items.FirstOrDefault(x => x.ItemId == itemId);
+        var preset = PoeticsVendorCatalog.FindForItem(item);
+        if (preset == null)
+        {
+            message = $"{item.Name} is not mapped to a supported Poetics gear vendor.";
+            return false;
+        }
+
+        var targetProfile = configuration.ExchangeProfiles.FirstOrDefault(x => x.VendorKey == preset.Key);
+        if (targetProfile == null)
+        {
+            message = $"The built-in vendor profile for {preset.GearSeries} could not be initialized.";
+            return false;
+        }
+
+        var existingProfile = configuration.ExchangeProfiles.FirstOrDefault(x => x.Items.Any(i => i.ItemId == itemId));
+        var existing = existingProfile?.Items.FirstOrDefault(x => x.ItemId == itemId);
         if (existing != null)
         {
+            if (existingProfile != targetProfile)
+            {
+                existingProfile!.Items.Remove(existing);
+                targetProfile.Items.Add(existing);
+            }
             existing.Enabled = true;
-            message = $"{item.Name} is already in this profile; it has been enabled.";
+            existing.ItemName = item.Name;
+            message = $"Enabled {item.Name} → {preset.VendorName} ({preset.LocationName}).";
         }
         else
         {
-            profile.Items.Add(new ExchangeItemEntry
+            targetProfile.Items.Add(new ExchangeItemEntry
             {
                 ItemId = item.ItemId,
                 ItemName = item.Name,
-                TargetQuantity = item.IsEquipment ? 1 : 1,
-                CurrencyItemId = profile.CurrencyItemId,
-                CurrencyCostPerItem = FindShopListing(item.ItemId)?.CostPerItem is uint cost ? (int)Math.Min(int.MaxValue, cost) : 0,
+                TargetQuantity = 1,
+                CurrencyItemId = targetProfile.CurrencyItemId,
+                CurrencyCostPerItem = FindShopListing(item.ItemId)?.CostPerItem is uint cost
+                    ? (int)Math.Min(int.MaxValue, cost)
+                    : 0,
                 Enabled = true
             });
-            message = $"Added {item.Name} to the selected exchange profile.";
+            message = $"Added {item.Name} → {preset.VendorName} ({preset.LocationName}).";
         }
 
         saveConfiguration();
@@ -279,6 +335,7 @@ internal sealed class ExchangeProfileManager
         shopReader.Refresh(force);
         if (shopReader.IsShopOpen)
         {
+            TrySelectProfileForCurrentTarget();
             var changed = false;
             foreach (var profile in configuration.ExchangeProfiles)
             foreach (var entry in profile.Items)
@@ -714,18 +771,21 @@ internal sealed class ExchangeProfileManager
         var profile = SelectedProfile;
         if (profile == null)
         {
-            message = "Select a saved vendor profile first.";
+            message = "Select a vendor profile first.";
             return false;
         }
+
+        if (profile.MapId > 0)
+            return travelService.TryTeleportToNearestAetheryteFromMapCoordinates(
+                profile.TerritoryId, profile.MapId, profile.MapX, profile.MapY, out message);
 
         if (profile.NpcPositionX == 0 && profile.NpcPositionY == 0 && profile.NpcPositionZ == 0)
         {
-            message = "This vendor profile has no recorded world position. Target the vendor NPC and record it again.";
+            message = "This custom vendor has no recorded position. Target it and use Record current target NPC.";
             return false;
         }
 
-        return travelService.TryTeleportToNearestAetheryte(
-            profile.TerritoryId, profile.NpcPosition, out message);
+        return travelService.TryTeleportToNearestAetheryte(profile.TerritoryId, profile.NpcPosition, out message);
     }
 
     public bool TryGetNearestVendorAetheryte(out string name, out float distance, out string message)
@@ -736,13 +796,18 @@ internal sealed class ExchangeProfileManager
         var profile = SelectedProfile;
         if (profile == null)
         {
-            message = "Select a saved vendor profile first.";
+            message = "Select a vendor profile first.";
             return false;
         }
 
+        if (profile.MapId > 0)
+            return travelService.TryFindNearestAetheryteFromMapCoordinates(
+                profile.TerritoryId, profile.MapId, profile.MapX, profile.MapY,
+                out _, out name, out distance, out message);
+
         if (profile.NpcPositionX == 0 && profile.NpcPositionY == 0 && profile.NpcPositionZ == 0)
         {
-            message = "This vendor profile has no recorded world position. Record the vendor again.";
+            message = "This custom vendor has no recorded position.";
             return false;
         }
 
@@ -753,22 +818,44 @@ internal sealed class ExchangeProfileManager
     public bool TryRecordTargetIsSelectedVendor(out string message)
     {
         message = string.Empty;
-        var profile = SelectedProfile;
-        if (profile == null)
+        var target = targetManager.Target;
+        if (target == null || !target.IsValid() || target.ObjectKind != ObjectKind.EventNpc)
         {
-            message = "Select a vendor profile first.";
+            message = "Target the Poetics exchange NPC before testing this exchange.";
             return false;
         }
 
-        var target = targetManager.Target;
-        if (target == null || !target.IsValid() || target.ObjectKind != ObjectKind.EventNpc ||
-            target.BaseId != profile.NpcBaseId || clientState.TerritoryType != profile.TerritoryId)
+        var profile = configuration.ExchangeProfiles.FirstOrDefault(x =>
+            x.TerritoryId == clientState.TerritoryType && x.MatchesNpc(target.BaseId));
+        if (profile == null)
         {
-            message = "Target the NPC saved in the selected profile before testing this exchange.";
+            message = "The targeted NPC is not one of the preconfigured Poetics vendors or a saved custom vendor. Use Record current target NPC only for a custom vendor.";
             return false;
+        }
+
+        if (configuration.SelectedExchangeProfileId != profile.Id)
+        {
+            configuration.SelectedExchangeProfileId = profile.Id;
+            saveConfiguration();
         }
 
         return true;
+    }
+
+    private void TrySelectProfileForCurrentTarget()
+    {
+        var target = targetManager.Target;
+        if (target == null || !target.IsValid() || target.ObjectKind != ObjectKind.EventNpc)
+            return;
+
+        var profile = configuration.ExchangeProfiles.FirstOrDefault(x =>
+            x.TerritoryId == clientState.TerritoryType && x.MatchesNpc(target.BaseId));
+        if (profile != null && configuration.SelectedExchangeProfileId != profile.Id)
+        {
+            configuration.SelectedExchangeProfileId = profile.Id;
+            saveConfiguration();
+            Status = $"Automatically selected {profile.NpcName} — {profile.Name}.";
+        }
     }
 
     public bool IsDeveloperModeEnabled => configuration.DeveloperModeEnabled;
@@ -783,13 +870,17 @@ internal sealed class ExchangeProfileManager
     }
 
     public ExchangeItemEntry? FindProfileItem(uint itemId) =>
-        SelectedProfile?.Items.FirstOrDefault(x => x.ItemId == itemId);
+        configuration.ExchangeProfiles.SelectMany(x => x.Items).FirstOrDefault(x => x.ItemId == itemId);
 
     public void RemoveProfileItem(uint itemId)
     {
-        var entry = FindProfileItem(itemId);
-        if (entry != null)
-            RemoveItem(entry);
+        var profile = configuration.ExchangeProfiles.FirstOrDefault(x => x.Items.Any(i => i.ItemId == itemId));
+        var entry = profile?.Items.FirstOrDefault(x => x.ItemId == itemId);
+        if (entry == null || profile == null)
+            return;
+
+        profile.Items.Remove(entry);
+        saveConfiguration();
     }
 
     public void SetProfileItemEnabled(uint itemId, bool enabled)
@@ -865,6 +956,7 @@ internal sealed class ExchangeProfileManager
             if (string.IsNullOrWhiteSpace(profile.Id))
                 profile.Id = Guid.NewGuid().ToString("N");
             profile.Items ??= [];
+            profile.AdditionalNpcBaseIds ??= [];
             foreach (var entry in profile.Items)
             {
                 if (entry.ItemId == 0)
@@ -874,8 +966,47 @@ internal sealed class ExchangeProfileManager
             }
         }
 
+        var changed = false;
+        foreach (var preset in PoeticsVendorCatalog.All)
+        {
+            var profile = configuration.ExchangeProfiles.FirstOrDefault(x => x.VendorKey == preset.Key);
+            if (profile == null)
+            {
+                profile = new ExchangeProfile
+                {
+                    Id = preset.Key,
+                    VendorKey = preset.Key
+                };
+                configuration.ExchangeProfiles.Add(profile);
+                changed = true;
+            }
+
+            profile.IsBuiltInPreset = true;
+            profile.VendorKey = preset.Key;
+            profile.Name = $"{preset.GearSeries} · {preset.VendorName}";
+            profile.GearLevel = preset.GearLevel;
+            profile.VendorRole = preset.Role;
+            profile.NpcName = preset.VendorName;
+            profile.NpcBaseId = preset.NpcBaseId;
+            profile.AdditionalNpcBaseIds = preset.AdditionalNpcBaseIds;
+            profile.TerritoryId = preset.TerritoryId;
+            profile.MapId = preset.MapId;
+            profile.MapX = preset.MapX;
+            profile.MapY = preset.MapY;
+            profile.CurrencyItemId = 28;
+        }
+
         if (!configuration.ExchangeProfiles.Any(x => x.Id == configuration.SelectedExchangeProfileId))
-            configuration.SelectedExchangeProfileId = configuration.ExchangeProfiles.FirstOrDefault()?.Id ?? string.Empty;
+        {
+            configuration.SelectedExchangeProfileId = configuration.ExchangeProfiles
+                .FirstOrDefault(x => x.IsBuiltInPreset)?.Id
+                ?? configuration.ExchangeProfiles.FirstOrDefault()?.Id
+                ?? string.Empty;
+            changed = true;
+        }
+
+        if (changed)
+            saveConfiguration();
     }
 }
 
@@ -883,13 +1014,22 @@ internal sealed class ExchangeProfile
 {
     public string Id { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public bool IsBuiltInPreset { get; set; }
+    public string VendorKey { get; set; } = string.Empty;
+    public int GearLevel { get; set; }
+    public PoeticsVendorRole VendorRole { get; set; }
     public uint TerritoryId { get; set; }
     public uint NpcBaseId { get; set; }
+    public uint[] AdditionalNpcBaseIds { get; set; } = [];
     public string NpcName { get; set; } = string.Empty;
     public float NpcPositionX { get; set; }
     public float NpcPositionY { get; set; }
     public float NpcPositionZ { get; set; }
     public Vector3 NpcPosition => new(NpcPositionX, NpcPositionY, NpcPositionZ);
+    public uint MapId { get; set; }
+    public float MapX { get; set; }
+    public float MapY { get; set; }
+    public bool MatchesNpc(uint npcBaseId) => NpcBaseId == npcBaseId || AdditionalNpcBaseIds.Contains(npcBaseId);
     public uint CurrencyItemId { get; set; } = 28;
     public List<ExchangeItemEntry> Items { get; set; } = [];
 }
