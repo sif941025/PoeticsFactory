@@ -4,7 +4,7 @@
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-15 18:08 (Asia/Taipei)**
+> Last updated: **2026-12-15 18:12 (Asia/Taipei)**
 
 ---
 
@@ -18,7 +18,7 @@
 4. `GuildhestLooper/main/pluginmaster.json` 中 PoeticsFactory 的版本與下載連結。
 5. 確認本紀錄中的狀態是否已被新 Commit、Release、使用者遊戲內測試或新問題覆蓋。
 
-**重要：目前 repository 的預設 `main` 分支仍是舊版 v0.0.14，並不是目前的主開發程式碼。** 目前 v0.0.37 的實際程式碼位於 `test/v0.0.21-vnav-vendor-approach`。不要因為 GitHub 預設開啟 main，就在未檢查的情況下把舊版 main 當成最新程式碼。
+**重要：目前 repository 的預設 `main` 分支仍是舊版 v0.0.14，並不是目前的主開發程式碼。** 目前 v0.0.39 的實際程式碼位於 `test/v0.0.21-vnav-vendor-approach`。不要因為 GitHub 預設開啟 main，就在未檢查的情況下把舊版 main 當成最新程式碼。
 
 ---
 
@@ -37,9 +37,9 @@
 ### 主要開發分支
 
 - Branch：`test/v0.0.21-vnav-vendor-approach`
-- HEAD：`e4e42e41f0920db97f5600e3996f8b15c3d41a74`
+- HEAD：`cd8a380e10a201650912b1e097dd5c24f0dab8da`
 - Branch URL：<https://github.com/sif941025/PoeticsFactory/tree/test/v0.0.21-vnav-vendor-approach>
-- 這是 v0.0.37 的實際來源分支。程式修改應先確認使用者目前要繼續的分支，再在這個開發分支上工作；不要直接修改舊版 main 的程式碼。
+- 這是 v0.0.39 的實際來源分支。程式修改應先確認使用者目前要繼續的分支，再在這個開發分支上工作；不要直接修改舊版 main 的程式碼。
 
 ### Pull Request
 
@@ -48,40 +48,37 @@
 - Base：`feature/automatic-exchange-purchasing`
 - Head：`test/v0.0.21-vnav-vendor-approach`
 - 狀態：**Open / Draft / 尚未合併**
-- PR head SHA：`cd55d2b26671e354a9704892b424df19efe56534`
+- PR head SHA：`cd8a380e10a201650912b1e097dd5c24f0dab8da`
 - 不要宣稱 PR 已合併。若後續 PR 狀態改變，請重新查 GitHub。
 
 ### 最新測試版
 
 - Version：`0.0.39`
 - AssemblyVersion：`0.0.39.0`
-- Release：待 v0.0.39 CI 成功後確認（tag 預期為 `poetics-v0.0.39`）
-- ZIP：待 v0.0.39 CI 成功後確認
-- v0.0.38 latest ZIP size：126,322 bytes（final successful push build on cd55d2b…）
-- v0.0.38 final verified successful build run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49512577328>
-- Run ID：`49512577328`（final SHA `cd55d2b...`; compilation, package verification, artifact upload, testing tag update and Release upload all succeeded）
-- v0.0.37 previous successful build：<https://github.com/sif941025/PoeticsFactory/actions/runs/49506428078>
-- Result：**Build, package verification, ZIP upload, testing tag update, GitHub Release upload all succeeded.**
-- 同一 HEAD 另有成功 run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49506438470>
-- v0.0.38 final successful build HEAD：`cd55d2b26671e354a9704892b424df19efe56534`.
+- Release：<https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.39>
+- ZIP：<https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.39/poetics-factory-latest.zip>
+- ZIP size：127,464 bytes
+- Latest verified successful build run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49515189145>
+- Run ID：`49515189145`；SHA `cd8a380e10a201650912b1e097dd5c24f0dab8da`
+- Result：**.NET 10 / Dalamud API 15 build, package verification, ZIP upload, testing tag update and GitHub Release upload all succeeded.**
 
 ### Custom Plugin Repository
 
 - Repository：<https://github.com/sif941025/GuildhestLooper>
 - Manifest：<https://github.com/sif941025/GuildhestLooper/blob/main/pluginmaster.json>
-- PoeticsFactory manifest 目前為 `0.0.38.0`；v0.0.39 CI 成功後需更新。
-- Manifest update commit：`912b46b5bcd295ddcd0ec9442c75938e62e0a822`
-- Install / Update / Testing URLs 都指向 v0.0.38 ZIP。
+- PoeticsFactory manifest 已更新為 `0.0.39.0`。
+- Manifest update commit：`f1eb09f10034d64a4f89ca39e3a74f8cf8a0df62`
+- Install / Update / Testing URLs 都指向 v0.0.39 ZIP。
 - GuildhestLooper 的其他插件項目必須保留；修改 manifest 時只更新 PoeticsFactory entry，不可覆蓋其他插件。
 
 ### 預設 main 分支注意事項
 
 - Repository default branch：`main`
-- main HEAD（本次 AI_LOG 與 README commits 完成後）：`d1c0e5990f3283215b9abfeb55af7da08d351e61`
+- main HEAD（本次 AI_LOG 更新前）：`0804b99465e43e5bdb802d45e906896d1e9c33c6`
 - 已修改 `.github/workflows/poetics-factory-testing.yml`，對 `AI_LOG.md`、`README.md`、`CHANGELOG.md` 設定 `paths-ignore`，避免純交接紀錄／文件更新不斷觸發舊版 main 的測試封裝工作。
 - main 的 `PoeticsFactory.csproj` 仍為 v0.0.14。
 - main README / CHANGELOG 也仍描述 v0.0.14。
-- **main 是舊線，v0.0.37 開發不在 main。** 本檔放在 main 是為了長期保留交接紀錄；這不代表應把 v0.0.37 程式碼或功能描述誤認為已經合併至 main。
+- **main 是舊線，v0.0.39 開發不在 main。** 本檔放在 main 是為了長期保留交接紀錄；這不代表應把 v0.0.37 程式碼或功能描述誤認為已經合併至 main。
 
 ---
 
@@ -112,7 +109,7 @@
 
 ---
 
-## 4. 目前最重要的 Bug：Currency Exchange 顯示 0 詩學而沒有購買
+## 4. 歷史購買 Bug 與目前 v0.0.39 修正
 
 ### 使用者回報與證據
 
@@ -134,7 +131,7 @@
 3. **真正的確認視窗辨識**
    - Poetics Currency Exchange 使用帶商品資料的 `SelectYesno`，先前只監控 `ShopExchangeItemDialog` 不足以處理使用者截圖中的視窗。
    - v0.0.37 改為辨識 `SelectYesno`。
-   - 確認前核對 22-value dialog layout、商品 Item ID、在地化商品名稱、詩學貨幣名稱及彈窗顯示總成本。
+   - v0.0.37 原本錯誤地要求 22-value dialog layout；此判斷已在 v0.0.39 修正，實際 item-bearing SelectYesno layout 為 16 AtkValues。
    - 彈窗成本必須等於 live offer 成本 × 請求數量，否則不按 Yes。
    - 0 成本、商品不符、貨幣不符、價格無法解析或 layout 不符時，不會自動確認。
 4. **UI event dispatch**
@@ -143,26 +140,24 @@
    - 獨立的 `ShopExchangeItemDialog` 保留自己的確認處理。
    - `ShopExchangeCurrencyDialog` 若出現，因數量 layout 尚未獨立驗證，目前採取保留視窗、不自動確認的 fail-closed 行為。
 
-### v0.0.37 尚未完成的事
+### v0.0.39 尚未完成的事
 
-- CI 成功只證明 C# 編譯與 package integrity，不證明遊戲內 callback 真的能完成交易。
-- **尚未取得使用者回報，證實 v0.0.37 已顯示正確的非零詩學成本並成功購買。**
-- 下一個 AI 不可說「購買已修好」或「五個商人都已實測成功」；應說「已修正程式並通過 CI，等待 v0.0.37 遊戲內驗證」。
+- v0.0.39 已修正 16-value SelectYesno layout、貨幣單複數比較與實際按鈕事件派送，並通過 CI。
+- **尚未取得使用者回報，證實 v0.0.39 已自動按下 Yes、成功購買並使背包數量 +1。**
+- Accessories 分頁未跳出確認視窗的情況也尚未由使用者用 v0.0.39 驗證。
+- 不可宣稱購買已修好；目前只能說程式修正與 CI 成功，等待遊戲內驗證。
 
 ---
 
 ## 5. 下一次遊戲內測試計畫（優先順序）
 
-1. 先透過自訂 repo 更新至 v0.0.37，確認插件標題顯示 `v0.0.37`。
-2. 暫時只勾選 **一件** 尚未持有的裝備，不要一次勾選整套。
-3. 優先使用 Developer Tools 的 live-offer 單件測試（`Test exchange ×1`），保持 NPC、商品頁面與商品都可見。
-4. 觀察原生確認視窗：
-   - 若顯示合理的非零詩學價格，讓插件依核對結果自動確認。
-   - 若仍顯示 `Exchange 0`，不要手動按 Yes；留下原生視窗與插件 Developer Purchase Status 截圖。
-   - 若狀態顯示商品／貨幣／價格不匹配，保留完整訊息。
-5. 確認該商品背包數量確實增加 1，並檢查詩學餘額變化。
-6. 單件成功後，再分別測試 Weapons、Armor、Accessories 頁面與其他 vendor。
-7. 單件流程穩定後，才測全域 `TEST ALL CHECKED GEAR — ALL VENDORS`；最後再驗證門檻觸發的完整 farm-to-exchange 流程。
+1. 透過自訂 repo 更新至 v0.0.39，確認插件標題顯示 `v0.0.39`。
+2. 只勾選一件 Armor 裝備，優先重測使用者截圖中的 **Augmented Ironworks Leg Guards of Aiming**。
+3. 執行 Developer Tools 的 `TEST ALL CHECKED GEAR — ALL VENDORS`，觀察原生視窗是否自動按 Yes。
+4. 確認詩學餘額減少 345，背包中該裝備數量增加 1；只看到彈窗不算成功。
+5. 再單獨勾選一件 Accessories，例如 **Augmented Ironworks Earrings of Healing**，檢查 Accessories 分頁是否切換、是否跳出正確價格的確認視窗，以及能否購買。
+6. 若仍失敗，保留 Developer Tools 三個狀態（Vendor interaction、Purchase engine、Live shop reader）、原生確認視窗截圖及 Dalamud log。
+7. Armor 與 Accessories 單件都成功後，才測多 NPC 全域清單與詩學門檻觸發流程。
 
 ---
 
@@ -207,25 +202,23 @@
 
 | 項目 | 狀態 | 說明 |
 |---|---|---|
-| v0.0.39 source code | Implemented, CI pending | 16-value SelectYesno parsing, singular/plural currency matching, native Yes dispatch, tab event-kind agnostic |
-| .NET 10 / Dalamud API 15 build | In progress | Actions run 49515189145 on v0.0.39 documentation HEAD cd8a380… |
-| Latest workflow release-note commit build | Passed | Actions run 49512577328 on SHA cd55d2b… |
-| Plugin package / ZIP | Pending | v0.0.39 push build running |
-| GuildhestLooper pluginmaster | Pending update | Currently 0.0.38.0; update only after v0.0.39 release succeeds |
-| PR #3 | Open / Draft | Head should now be cd55d2b…; not merged |
+| v0.0.39 source code | Implemented | 16-value SelectYesno parser, plural currency matching, native Yes dispatch |
+| .NET 10 / Dalamud API 15 build | Passed | Actions run 49515189145 on SHA cd8a380… |
+| Plugin package / ZIP | Passed | Release v0.0.39, asset 127,464 bytes |
+| GuildhestLooper pluginmaster | Updated | PoeticsFactory 0.0.39.0; manifest commit f1eb09f… |
+| PR #3 | Open / Draft | Head cd8a380…; not merged |
 | Five vendor catalog | Implemented | Full in-game routes still need verification |
-| Weapons / Armor / Accessories switching | Implemented | Accessories selection confirmed in user's screenshot; purchase handoff failed |
-| Currency Exchange dual AtkValue layouts | Implemented in v0.0.38 | Reads standard 1066/456/1310 and shifted -2 1064/454/1308; expected Item ID selects layout |
-| Developer Tools live diagnostics | Implemented in v0.0.38 | Shows Vendor interaction, Purchase engine, Live shop reader |
-| Currency Exchange purchase callback + SelectYesno validation | Updated in v0.0.39 | 16-value structure and event dispatch corrected; needs live validation |
-| Developer one-item purchase | Pending in-game test | Retest Armor 345 prompt auto-confirm and inventory +1 |
-| All-vendor cross-series purchase | Pending in-game test | Retest Accessories after a single-item confirmation succeeds |
+| Currency Exchange dual AtkValue layouts | Implemented in v0.0.38 | Reads standard 1066/456/1310 and shifted -2 1064/454/1308 |
+| SelectYesno confirmation | Updated in v0.0.39 | Correct 16-value layout, item/name/currency/price validation, native Yes action |
+| Currency Exchange tab dispatch | Updated in v0.0.39 | Uses registered node event type rather than ButtonClick-only |
+| Developer one-item purchase | Pending in-game test | Retest 345-Poetics Armor prompt, confirm auto-Yes and inventory +1 |
+| Accessories single-item purchase | Pending in-game test | Must confirm page switch, prompt, auto-Yes and inventory +1 |
+| All-vendor cross-series purchase | Pending in-game test | Test after Armor and Accessories single-item purchases |
 | Threshold-triggered farm → exchange | Pending in-game test | Last |
 
 ---
 
 ## 8. Append-only Session Log
-
 
 ### 2026-12-15 18:08 Asia/Taipei — v0.0.39 SelectYesno purchase stall and Accessories tab fix
 
@@ -292,3 +285,13 @@
 - GuildhestLooper/main/pluginmaster.json was verified at `0.0.38.0` with Install / Update / Testing all pointing to the v0.0.38 ZIP (manifest commit `912b46b5bcd295ddcd0ec9442c75938e62e0a822`).
 - PR #3 is still Open / Draft / not merged, with head SHA `cd55d2b26671e354a9704892b424df19efe56534`.
 - The exact Accessories no-purchase game scenario remains unverified. Next user test: update to v0.0.38, repeat the single checked `Augmented Ironworks Earrings of Healing` workflow. Confirm the shop reader reports the expected Item ID matched and which AtkValue layout was selected; then confirm purchase request, non-zero SelectYesno cost and inventory +1.
+
+
+### 2026-12-15 18:12 Asia/Taipei — v0.0.39 release verified and custom repository updated
+
+- Final push CI run `49515189145` succeeded on branch `test/v0.0.21-vnav-vendor-approach`, SHA `cd8a380e10a201650912b1e097dd5c24f0dab8da`. All steps passed: SDK/API setup, dotnet build, packaged plugin validation, artifact upload, testing tag move and GitHub Release upload.
+- Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.39>.
+- ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.39/poetics-factory-latest.zip>, 127,464 bytes.
+- Custom repository `GuildhestLooper/main/pluginmaster.json` updated and verified at `0.0.39.0`; Install / Update / Testing all reference the v0.0.39 ZIP. Manifest commit: `f1eb09f10034d64a4f89ca39e3a74f8cf8a0df62`.
+- PR #3 remains Open / Draft / not merged; head SHA `cd8a380e10a201650912b1e097dd5c24f0dab8da`.
+- User still needs to validate the Armor 345-Poetics confirmation auto-click + inventory increase, then separately validate Accessories tab request and purchase. CI success is not in-game purchase success.
