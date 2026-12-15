@@ -24,7 +24,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - Runs The Porta Decumana through Party Duty Finder or NPC Duty Support.
 - Displays the live Allagan Tomestone of Poetics balance.
 - Provides farming thresholds, reserve settings and gear-strategy options.
-- Includes built-in Poetics gear vendors and map positions for levels 50/60/70/80/90; no manual NPC recording is required for standard Poetics gear.
+- Includes the five primary Poetics gear vendors and map positions: Auriana (Ironworks), Hismena (Shire), Enna (Scaevan), Aymark (Cryptlurker) and Cihanti (Credendum). Standard gear planning requires no manual NPC recording.
 - Searches item names from the active game data language (Japanese, English, German or French) and keeps Item IDs internal.
 - Plans Poetics equipment globally by combat job (excluding limited jobs such as Blue Mage), equipment level (50/60/70/80/90), item level and slot; each checked item is automatically assigned to the correct built-in vendor.
 - Fixes equipment target quantity to one; non-equipment items can use custom target quantities.
@@ -70,6 +70,12 @@ Both SIF Shifts plugins use the same custom repository URL.
 | `/pf start party` | Start the Party Duty Finder loop |
 | `/pf stop` | Stop the active loop |
 
+## Built-in vendor routing
+
+The Gear tab is a global checklist. It assigns each augmented item to the correct preconfigured primary vendor automatically. The Exchange tab lists those five vendor profiles; when the player targets one of the known NPCs and opens its Item Exchange window, the matching profile is selected automatically. Custom vendor recording remains optional for non-standard exchanges.
+
+The vendor map positions also support nearest-aetheryte lookup through Lifestream. The complete threshold → duty exit → teleport → VNAV approach → exchange → resume-farming state machine is not yet implemented.
+
 ## Runtime integrations
 
 - **BossMod/VBM** — combat autorotation and AI.
@@ -82,7 +88,7 @@ Both SIF Shifts plugins use the same custom repository URL.
 
 - Both automatic purchasing and Developer Mode read only the currently selected Item Exchange page. Switch the category/subcategory in-game and run again for items on another page.
 - Normal mode automatically confirms each native exchange dialog and verifies an inventory increase before proceeding. Developer Mode remains manual: its test buttons open the native confirmation dialog for the user to review and confirm.
-- Gear candidates are sourced from the game's live item/job/slot tables; the Poetics-series mapping should be validated on each game client/version.
+- The planner identifies augmented Poetics gear through stable game Item IDs and uses the current client language only for display. Unaugmented legacy pieces are not offered as direct Poetics shop purchases.
 - Stylist does not purchase missing items.
 - CI build/package success is not the same as live-client validation. Duty registration, cutscene detection, VNAV-to-BossMod hand-off, TextAdvance control ownership and Stylist hand-off still require in-game testing.
 
@@ -122,6 +128,12 @@ Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學�
 - Party 模式支援職能推薦。
 - 可選擇整合 NightmareXIV Stylist 更新裝備套裝。
 - 提供 `/pf`、`/pf status`、`/pf start npc`、`/pf start party`、`/pf stop` 指令。
+
+### 內建詩學商人與裝備規劃
+
+Gear 頁籤是一份全局裝備清單，不需要先記錄 NPC。插件內建五個主要詩學裝備商人與地圖位置：Auriana（Ironworks）、Hismena（Shire）、Enna（Scaevan）、Aymark（Cryptlurker）、Cihanti（Credendum）。勾選裝備時，會依裝備系列與等級自動分配到正確商人；玩家到達對應 NPC 並開啟 Item Exchange 時，插件會自動選取該商人設定檔。自訂 NPC 記錄僅保留給非標準兌換。
+
+內建商人座標可供 Lifestream 查找最近乙太之光；「詩學門檻 → 離開副本 → 傳送 → VNAV 接近 NPC → 兌換 → 恢復刷本」完整自動流程尚未實作。
 
 ### 相依插件
 
