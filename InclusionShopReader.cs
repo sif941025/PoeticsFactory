@@ -190,6 +190,7 @@ internal sealed class InclusionShopReader
                 values[0].Type = AtkValueType.Int;
                 values[0].Int = 0;
                 addon->FireCallback(1, values);
+                addon->Close(true);
             }
 
             message = "Automatically confirmed the native exchange dialog.";
