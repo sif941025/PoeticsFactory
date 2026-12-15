@@ -601,26 +601,30 @@ internal sealed class InclusionShopReader
             (node->NodeFlags & NodeFlags.Visible) == 0)
             return false;
 
+        // Different FFXIV controls register different event kinds (for example,
+        // radio tabs may use MouseClick while ordinary buttons use ButtonClick).
+        // Dispatch the event registered on this exact node for this addon instead
+        // of hard-coding ButtonClick or mutating a copied AtkEvent.
         var expectedListener = (AtkEventListener*)addon;
         var registeredEvent = node->AtkEventManager.Event;
         var attempts = 0;
         while (registeredEvent != null && attempts++ < 64 &&
-               (registeredEvent->State.EventType != AtkEventType.ButtonClick ||
-                registeredEvent->Listener != expectedListener))
+               registeredEvent->Listener != expectedListener)
             registeredEvent = registeredEvent->NextEvent;
 
         if (registeredEvent == null || registeredEvent->Param > int.MaxValue ||
             registeredEvent->State.StateFlags.HasFlag(AtkEventStateFlags.IsGlobalEvent))
             return false;
 
-        var click = *registeredEvent;
-        click.NextEvent = null;
-        click.State.ReturnFlags = 0;
-        click.State.StateFlags = 0;
         AtkEventData eventData = default;
-        addon->ReceiveEvent(click.State.EventType, (int)click.Param, &click, &eventData);
+        addon->ReceiveEvent(
+            registeredEvent->State.EventType,
+            (int)registeredEvent->Param,
+            registeredEvent,
+            &eventData);
         return true;
     }
+
 
     public bool TryConfirmPurchaseDialog(
         uint expectedItemId,
@@ -641,34 +645,58 @@ internal sealed class InclusionShopReader
         {
             unsafe
             {
-                // Poetics Currency Exchange uses an item-bearing SelectYesno prompt.
-                // Match the exact item and total cost before ever clicking the native Yes.
+                // The native item-bearing SelectYesno layout is the 16-value
+                // CollectibleAtkValues layout. The generic dialog only has 12 values;
+                // it is not valid to require 22 values here.
                 var yesNo = gameGui.GetAddonByName<AddonSelectYesno>("SelectYesno", 1);
                 var yesNoBase = (AtkUnitBase*)yesNo;
                 if (yesNoBase != null && yesNoBase->IsVisible && yesNoBase->IsReady)
                 {
                     var addon = yesNoBase;
-                    if (addon->AtkValues == null || addon->AtkValuesCount != 22)
+                    if (addon->AtkValues == null || addon->AtkValuesCount <= 15)
                     {
-                        message = $"Rejected an unexpected SelectYesno layout ({addon->AtkValuesCount} values); no confirmation was sent.";
+                        message = $"Rejected a non-item SelectYesno layout ({addon->AtkValuesCount} values); expected the 16-value item-bearing layout.";
                         return false;
                     }
 
                     var values = addon->AtkValues;
-                    if (values[12].Type != AtkValueType.Int || values[12].Int != 1 ||
-                        values[14].Type != AtkValueType.UInt || values[14].UInt != expectedItemId)
+                    if (values[12].Type != AtkValueType.Int || values[12].Int <= 0 ||
+                        values[14].Type != AtkValueType.UInt)
                     {
-                        message = $"Rejected a different or unrecognized confirmation prompt. Expected item ID {expectedItemId}; the game prompt did not match.";
+                        message = $"Rejected an unrecognized item-bearing SelectYesno layout. Types/values: [12]={values[12].Type}:{values[12].Int}, [14]={values[14].Type}:{values[14].UInt}.";
                         return false;
                     }
 
-                    var prompt = ReadAtkString(values, 0);
+                    var prompt = yesNo->PromptText != null
+                        ? yesNo->PromptText->NodeText.ToString()
+                        : ReadAtkString(values, 0);
                     var promptItemName = ReadAtkString(values, 15);
                     var expectedItemName = catalog.FindItem(expectedItemId)?.Name;
+                    var normalizedExpectedName = NormalizeConfirmationText(expectedItemName ?? string.Empty);
+                    var normalizedPromptName = NormalizeConfirmationText(promptItemName);
+
                     if (string.IsNullOrWhiteSpace(expectedItemName) ||
-                        !string.Equals(promptItemName, expectedItemName, StringComparison.OrdinalIgnoreCase))
+                        normalizedExpectedName.Length == 0 ||
+                        !normalizedPromptName.Contains(normalizedExpectedName, StringComparison.Ordinal))
                     {
-                        message = $"Rejected confirmation for an unexpected item name. Expected {expectedItemName ?? expectedItemId.ToString()}, received {promptItemName}.";
+                        message = $"Rejected confirmation for an unexpected item name. Expected {expectedItemName ?? expectedItemId.ToString()}, received '{promptItemName}'.";
+                        log.Warning(
+                            "Rejected SelectYesno item-name mismatch for expected item {ItemId}: expected '{ExpectedName}', received '{PromptItemName}'.",
+                            expectedItemId, expectedItemName, promptItemName);
+                        return false;
+                    }
+
+                    // ClientStructs documents collectible item IDs as item ID + 500,000.
+                    // Accept either representation, but only after the exact localized
+                    // item name also matched the expected item.
+                    var dialogItemId = values[14].UInt;
+                    var encodedCollectibleItemId = expectedItemId + 500_000u;
+                    if (dialogItemId != expectedItemId && dialogItemId != encodedCollectibleItemId)
+                    {
+                        message = $"Rejected a different item confirmation. Expected Item ID {expectedItemId} (or encoded {encodedCollectibleItemId}); dialog reports {dialogItemId}.";
+                        log.Warning(
+                            "Rejected SelectYesno Item ID mismatch: expected {ExpectedItemId}, encoded {EncodedItemId}, dialog {DialogItemId}.",
+                            expectedItemId, encodedCollectibleItemId, dialogItemId);
                         return false;
                     }
 
@@ -676,8 +704,8 @@ internal sealed class InclusionShopReader
                     {
                         message = $"Rejected the confirmation because its currency or price could not be verified. Prompt: {prompt}";
                         log.Warning(
-                            "Rejected unverified exchange confirmation for item {ItemId}: prompt={Prompt}",
-                            expectedItemId, prompt);
+                            "Rejected unverified exchange confirmation for item {ItemId}: prompt={Prompt}, expected currency={CurrencyName}.",
+                            expectedItemId, prompt, expectedCurrencyName);
                         return false;
                     }
 
@@ -698,15 +726,25 @@ internal sealed class InclusionShopReader
                         return false;
                     }
 
-                    if (!TryDispatchRegisteredButtonClick(addon, &button->AtkComponentBase.OwnerNode->AtkResNode))
+                    var clickNode = &button->AtkComponentBase.OwnerNode->AtkResNode;
+                    var clickMethod = "registered Yes-button event";
+                    if (!TryDispatchRegisteredButtonClick(addon, clickNode))
                     {
-                        message = "Could not dispatch the verified native Yes button event.";
-                        return false;
+                        // The native SelectYesno addon exposes callback 0 as its Yes action.
+                        // Use it only after all item/currency/price checks above succeeded.
+                        if (!addon->FireCallbackInt(0))
+                        {
+                            message = "Could not dispatch the verified native Yes action (button event and callback 0 both failed).";
+                            return false;
+                        }
+
+                        clickMethod = "SelectYesno callback 0";
                     }
-                    message = $"Verified {expectedItemName} × {expectedQuantity} at {displayedCost:N0} {expectedCurrencyName}; clicked the native Yes button.";
+
+                    message = $"Verified {expectedItemName} × {expectedQuantity} at {displayedCost:N0} {expectedCurrencyName}; invoked Yes using {clickMethod}.";
                     log.Information(
-                        "Confirmed Currency Exchange purchase for item {ItemId} ({ItemName}) x{Quantity} at {Cost} {Currency}.",
-                        expectedItemId, expectedItemName, expectedQuantity, displayedCost, expectedCurrencyName);
+                        "Confirmed Currency Exchange purchase for item {ItemId} ({ItemName}) x{Quantity} at {Cost} {Currency} using {ClickMethod}; raw dialog Item ID {DialogItemId}.",
+                        expectedItemId, expectedItemName, expectedQuantity, displayedCost, expectedCurrencyName, clickMethod, dialogItemId);
                     return true;
                 }
 
@@ -721,11 +759,14 @@ internal sealed class InclusionShopReader
                         return false;
                     }
 
-                    if (!TryDispatchRegisteredButtonClick((AtkUnitBase*)itemDialog, &button->AtkComponentBase.OwnerNode->AtkResNode))
+                    if (!TryDispatchRegisteredButtonClick(
+                            (AtkUnitBase*)itemDialog,
+                            &button->AtkComponentBase.OwnerNode->AtkResNode))
                     {
                         message = "Could not dispatch the native Item Exchange button event.";
                         return false;
                     }
+
                     message = "Clicked the native Item Exchange confirmation button.";
                     log.Information("Clicked native ShopExchangeItemDialog Exchange button.");
                     return true;
@@ -750,6 +791,9 @@ internal sealed class InclusionShopReader
         }
     }
 
+    private static string NormalizeConfirmationText(string value) =>
+        new(value.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+
     private static unsafe string ReadAtkString(AtkValue* values, int index)
     {
         if (values == null || index < 0)
@@ -772,18 +816,54 @@ internal sealed class InclusionShopReader
     private static bool TryReadConfirmationCost(string prompt, string currencyName, out long cost)
     {
         cost = 0;
-        if (string.IsNullOrWhiteSpace(prompt) ||
-            !prompt.Contains(currencyName, StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(prompt) || !ContainsExpectedCurrency(prompt, currencyName))
             return false;
 
-        var withoutCurrency = prompt.Replace(currencyName, string.Empty, StringComparison.OrdinalIgnoreCase);
-        var matches = Regex.Matches(withoutCurrency, @"[0-9]+(?:[,.' \u00A0\u202F][0-9]{3})*");
+        // English Currency Exchange prompts pluralize "Tomestone", while the Item
+        // sheet commonly provides the singular currency name. Extract the amount
+        // immediately after "Exchange" so the currency wording cannot consume it.
+        var exchangeMatch = Regex.Match(
+            prompt,
+            @"\bExchange\s+([0-9][0-9,.' \u00A0\u202F]*)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (exchangeMatch.Success)
+        {
+            var digits = new string(exchangeMatch.Groups[1].Value.Where(char.IsAsciiDigit).ToArray());
+            return long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out cost);
+        }
+
+        // Fallback for localized prompts whose leading verb is not the English word
+        // "Exchange". Currency validation above must pass and exactly one amount must exist.
+        var matches = Regex.Matches(prompt, @"[0-9]+(?:[,.' \u00A0\u202F][0-9]{3})*");
         if (matches.Count != 1)
             return false;
 
-        var digits = new string(matches[0].Value.Where(char.IsAsciiDigit).ToArray());
-        return long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out cost);
+        var fallbackDigits = new string(matches[0].Value.Where(char.IsAsciiDigit).ToArray());
+        return long.TryParse(fallbackDigits, NumberStyles.None, CultureInfo.InvariantCulture, out cost);
     }
+
+    private static bool ContainsExpectedCurrency(string prompt, string currencyName)
+    {
+        var normalizedPrompt = NormalizeConfirmationText(prompt);
+        var normalizedCurrency = NormalizeConfirmationText(currencyName);
+        if (normalizedCurrency.Length > 0 &&
+            normalizedPrompt.Contains(normalizedCurrency, StringComparison.Ordinal))
+            return true;
+
+        // English item sheet uses "Allagan Tomestone of Poetics"; the exchange prompt
+        // uses "Allagan tomestones of poetics". Allow the grammatical plural only.
+        var englishCurrencyPattern = Regex.Replace(
+            Regex.Escape(currencyName),
+            "Tomestone",
+            "Tomestones?",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (englishCurrencyPattern.Length > 0 &&
+            Regex.IsMatch(prompt, englishCurrencyPattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
+            return true;
+
+        return normalizedPrompt.Contains("ALLAGANTOMESTONESOFPOETICS", StringComparison.Ordinal);
+    }
+
 
 }
 
