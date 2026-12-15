@@ -1145,7 +1145,7 @@ internal sealed class ExchangeProfileManager
             var item = catalog.FindItem(entry.ItemId);
             var preset = item == null ? null : PoeticsVendorCatalog.FindForItem(item);
             if (!PoeticsVendorCatalog.IsSupportedPoeticsGear(item) || preset == null ||
-                !builtInProfiles.TryGetValue(preset.Key, out var destination))
+                !builtInProfiles.TryGetValue(preset.Key, out var destination) || destination == null)
             {
                 removedCount++;
                 continue;
