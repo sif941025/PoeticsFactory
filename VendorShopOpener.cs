@@ -34,6 +34,9 @@ internal sealed unsafe class VendorShopOpener
     private string requestedCategory = "DoW";
     private DateTime deadlineUtc;
     private DateTime nextMenuActionUtc;
+    private DateTime nextInteractionRetryUtc;
+    private ulong vendorGameObjectId;
+    private int interactionAttempts;
     private string lastSelectedMenu = string.Empty;
 
     public bool IsRunning => phase != OpenPhase.Idle;
@@ -144,13 +147,10 @@ internal sealed unsafe class VendorShopOpener
             }
 
             targetSystem->SetHardTarget(nativeNpc, false, false, 0);
-            var result = targetSystem->InteractWithObject(nativeNpc, true);
-            if (result == 0)
-            {
-                message = $"The game rejected interaction with {profile.NpcName}. Check line of sight and move closer.";
-                Status = message;
-                return false;
-            }
+            // The return value is not a reliable indicator of whether the client opened
+            // the NPC conversation. Watch for the resulting menu/shop and retry without
+            // line-of-sight checking if the first interaction receives no response.
+            targetSystem->InteractWithObject(nativeNpc, true);
         }
         catch (Exception ex)
         {
@@ -165,6 +165,9 @@ internal sealed unsafe class VendorShopOpener
         vendorName = profile.NpcName;
         deadlineUtc = DateTime.UtcNow.AddSeconds(18);
         nextMenuActionUtc = DateTime.MinValue;
+        nextInteractionRetryUtc = DateTime.UtcNow.AddSeconds(2.5);
+        vendorGameObjectId = npc.GameObjectId;
+        interactionAttempts = 1;
         lastSelectedMenu = string.Empty;
         phase = OpenPhase.WaitingForMenuOrShop;
         Status = $"Interacted with {vendorName}. Waiting for its Poetics exchange menu ({requestedCategory})...";
@@ -210,8 +213,11 @@ internal sealed unsafe class VendorShopOpener
             return;
         }
 
-        if (DateTime.UtcNow >= nextMenuActionUtc && TryReadMenu(out var addon, out var entries))
+        var menuVisible = false;
+        if (DateTime.UtcNow >= nextMenuActionUtc &&
+            TryReadMenu(out var addon, out var entries))
         {
+            menuVisible = true;
             var poeticsOptions = entries
                 .Select((entry, index) => (entry, index))
                 .Where(x => IsPoeticsMenuOption(x.entry))
@@ -241,6 +247,28 @@ internal sealed unsafe class VendorShopOpener
                     selected.entry, vendorName);
                 return;
             }
+        }
+
+        if (!menuVisible && interactionAttempts == 1 && DateTime.UtcNow >= nextInteractionRetryUtc)
+        {
+            var npc = objectTable.SearchById(vendorGameObjectId);
+            if (npc != null && npc.IsValid() && npc.ObjectKind == ObjectKind.EventNpc &&
+                Vector3.Distance(objectTable.LocalPlayer?.Position ?? npc.Position, npc.Position) <= MaxInteractDistance)
+            {
+                var nativeNpc = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)npc.Address;
+                TargetSystem.Instance()->SetHardTarget(nativeNpc, false, false, 0);
+                TargetSystem.Instance()->InteractWithObject(nativeNpc, false);
+                Status = $"No menu response from {vendorName}; retrying interaction without the line-of-sight check...";
+                log.Information("Retried interaction with Poetics vendor {VendorName} without line-of-sight checking.", vendorName);
+            }
+            else
+            {
+                Status = $"Waiting for {vendorName}'s menu; the NPC is no longer within interaction range.";
+            }
+
+            interactionAttempts = 2;
+            nextInteractionRetryUtc = DateTime.UtcNow.AddSeconds(3);
+            return;
         }
 
         if (DateTime.UtcNow >= deadlineUtc)
