@@ -1,4 +1,5 @@
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 
 namespace PoeticsFactory;
@@ -106,6 +107,135 @@ internal sealed class InclusionShopReader
         }
 
         return IsShopOpen;
+    }
+
+    /// <summary>
+    /// Finds the selected gear item in the live InclusionShop agent data and switches
+    /// the category/subcategory to the exact page that contains it. This avoids guessing
+    /// UI tab numbers and works across vendor gear families and job categories.
+    /// </summary>
+    public unsafe bool TrySelectItemPage(uint itemId, out bool selectionChanged, out string message)
+    {
+        selectionChanged = false;
+        message = string.Empty;
+
+        var agent = AgentInclusionShop.Instance();
+        if (agent == null || agent->Data == null)
+        {
+            message = "The InclusionShop agent data is not available yet.";
+            return false;
+        }
+
+        var data = agent->Data;
+        if (!data->IsShopReady || data->CategoryCount == 0)
+        {
+            message = "The InclusionShop category data is still loading.";
+            return false;
+        }
+
+        var foundCategoryIndex = -1;
+        var foundSubCategoryIndex = -1;
+
+        for (var categoryIndex = 0; categoryIndex < data->Categories.Length; categoryIndex++)
+        {
+            var category = data->Categories[categoryIndex];
+            if (category.SubCategories == null || category.SubCategoryCount == 0)
+                continue;
+
+            for (var subCategoryIndex = 0; subCategoryIndex < category.SubCategoryCount; subCategoryIndex++)
+            {
+                var subCategory = category.SubCategories[subCategoryIndex];
+                var found = false;
+                for (var itemIndex = 0; itemIndex < subCategory.ItemCount; itemIndex++)
+                {
+                    var shopItem = subCategory.Items[itemIndex];
+                    if (shopItem.GiveItemId[0] == itemId || shopItem.GiveItemId[1] == itemId)
+                    {
+                        found = true;
+                        break;
+                    }
+                }
+
+                if (!found)
+                    continue;
+
+                foundCategoryIndex = categoryIndex;
+                foundSubCategoryIndex = subCategoryIndex;
+                break;
+            }
+
+            if (foundCategoryIndex >= 0)
+                break;
+        }
+
+        if (foundCategoryIndex < 0)
+        {
+            message = $"Item {itemId} was not found in this vendor's live InclusionShop data.";
+            return false;
+        }
+
+        // CategoryIndexMap maps the visible category selector to the backing Categories array.
+        var visibleCategoryIndex = -1;
+        for (var visibleIndex = 0; visibleIndex < data->CategoryCount; visibleIndex++)
+        {
+            if (data->CategoryIndexMap[visibleIndex] == foundCategoryIndex)
+            {
+                visibleCategoryIndex = visibleIndex;
+                break;
+            }
+        }
+
+        if (visibleCategoryIndex < 0)
+        {
+            message = $"The category containing item {itemId} is not exposed by the current vendor menu.";
+            return false;
+        }
+
+        if (data->SelectedCategoryIndex != visibleCategoryIndex)
+        {
+            agent->SelectCategory((byte)visibleCategoryIndex);
+            selectionChanged = true;
+            message = $"Selected InclusionShop category {visibleCategoryIndex} for item {itemId}.";
+            log.Information("Selected InclusionShop category {CategoryIndex} for item {ItemId}.",
+                visibleCategoryIndex, itemId);
+            return true;
+        }
+
+        // SubCategoryIndexMap maps the visible subcategory tabs to the backing
+        // Category.SubCategories array. The first tab can be the empty placeholder.
+        var visibleSubCategoryIndex = -1;
+        for (var visibleIndex = 0; visibleIndex < data->VisibleSubCategoryCount; visibleIndex++)
+        {
+            if (data->SubCategoryIndexMap[visibleIndex] == foundSubCategoryIndex)
+            {
+                visibleSubCategoryIndex = visibleIndex;
+                break;
+            }
+        }
+
+        if (visibleSubCategoryIndex < 0)
+        {
+            message = $"The subcategory containing item {itemId} is not currently exposed by the selected category.";
+            return false;
+        }
+
+        if (data->SelectedSubCategoryIndex != foundSubCategoryIndex)
+        {
+            if (!data->SelectSubCategory((byte)visibleSubCategoryIndex))
+            {
+                message = $"The game rejected subcategory selection for item {itemId}.";
+                return false;
+            }
+
+            selectionChanged = true;
+            message = $"Selected InclusionShop subcategory {visibleSubCategoryIndex} for item {itemId}.";
+            log.Information("Selected InclusionShop subcategory {SubCategoryIndex} (tab {TabIndex}) for item {ItemId}.",
+                foundSubCategoryIndex, visibleSubCategoryIndex, itemId);
+            return true;
+        }
+
+        message = $"The correct InclusionShop category/subcategory for item {itemId} is already selected.";
+        return true;
     }
 
     public bool TryRequestPurchaseConfirmation(uint itemId, int quantity, out string message)
