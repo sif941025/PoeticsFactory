@@ -827,8 +827,51 @@ internal sealed class ExchangeProfileManager
 
         if (!shopReader.IsShopOpen)
         {
-            StopAutomaticPurchase("Stopped because the exchange shop is closed before the next purchase request.");
-            return;
+            // Currency Exchange's native purchase callback may close the parent shop
+            // after the confirmation is accepted. If this vendor still has selected
+            // items queued, reopen its exchange for the next item instead of ending the
+            // entire all-checked-gear workflow after the first purchase.
+            if (vendorShopOpener.IsRunning)
+            {
+                AutomaticPurchaseStatus = $"Reopening {profile.NpcName}'s exchange before the next selected item...";
+                nextAutomaticPurchaseTickUtc = now.AddMilliseconds(300);
+                return;
+            }
+
+            while (automaticPurchaseCursor < automaticPurchaseQueue.Count)
+            {
+                var nextItemId = automaticPurchaseQueue[automaticPurchaseCursor];
+                var nextEntry = profile.Items.FirstOrDefault(x => x.ItemId == nextItemId && x.Enabled);
+                if (nextEntry == null || GetMissingCount(nextEntry) <= 0)
+                {
+                    automaticPurchaseCursor++;
+                    continue;
+                }
+
+                if (!IsSupportedPoeticsEntry(nextEntry))
+                {
+                    StopAutomaticPurchase($"Stopped: {nextEntry.ItemName} is not supported Poetics-currency equipment.");
+                    return;
+                }
+
+                vendorShopReadyHandled = false;
+                if (!vendorShopOpener.TryStart(profile, nextItemId, out var reopenMessage))
+                {
+                    StopAutomaticPurchase(
+                        $"Stopped after the previous purchase because {profile.NpcName}'s exchange could not be reopened for {catalog.FindItem(nextItemId)?.Name ?? nextEntry.ItemName}: {reopenMessage}");
+                    return;
+                }
+
+                AutomaticPurchaseStatus = $"Reopening {profile.NpcName}'s exchange for {catalog.FindItem(nextItemId)?.Name ?? nextEntry.ItemName}...";
+                log.Information(
+                    "Reopening {VendorName}'s Poetics exchange for queued item {ItemId} after the previous confirmation closed the shop.",
+                    profile.NpcName, nextItemId);
+                nextAutomaticPurchaseTickUtc = now.AddMilliseconds(300);
+                return;
+            }
+
+            // The remaining queue contains no missing enabled items. Let the normal
+            // completion block below record the verified batch count.
         }
 
         while (automaticPurchaseCursor < automaticPurchaseQueue.Count)
