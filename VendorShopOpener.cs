@@ -83,14 +83,30 @@ internal sealed unsafe class VendorShopOpener
             .ThenBy(x => x.ItemId)
             .FirstOrDefault();
 
-        if (entry == null)
+        if (entry != null)
+            return TryStart(profile, entry.ItemId, out message);
+
+        // Opening a vendor is also a navigation/interaction test. Do not silently skip
+        // the actual NPC interaction just because the user has not populated that
+        // vendor's purchase list yet. Use a known item from the relevant augmented
+        // Poetics series to select the correct vendor menu route, but never add or buy it.
+        var representativeItem = catalog.FindRepresentativePoeticsGear(profile.GearLevel);
+        if (representativeItem == null)
         {
-            message = $"No supported Poetics equipment is enabled for {profile.NpcName}.";
+            message = $"No enabled purchase item exists for {profile.NpcName}, and no representative Poetics item could be resolved for gear level {profile.GearLevel}.";
             Status = message;
             return false;
         }
 
-        return TryStart(profile, entry.ItemId, out message);
+        if (!TryStart(profile, representativeItem.ItemId, out message))
+            return false;
+
+        Status = $"No enabled gear is saved for {profile.NpcName}; using {representativeItem.Name} only to open the shop. It will not be added to the purchase list or purchased.";
+        message = Status;
+        log.Information(
+            "No enabled purchase entry for {VendorName}; using representative item {ItemId} ({ItemName}) only to open the shop.",
+            profile.NpcName, representativeItem.ItemId, representativeItem.Name);
+        return true;
     }
 
     private int GetCurrencyExchangePageOrder(uint itemId)
@@ -191,11 +207,13 @@ internal sealed unsafe class VendorShopOpener
 
             try
             {
-                targetSystem->SetHardTarget(nativeNpc, false, false, 0);
-                // Try interaction immediately and bypass the line-of-sight check. This is
-                // intentional for NPCs behind counters/stalls where a navmesh route can
-                // incorrectly lead around the back of the vendor stand.
-                targetSystem->InteractWithObject(nativeNpc, false);
+                // This is an explicit vendor action, so ignore target-mode filters and
+                // bypass the camera/line-of-sight raycast. Range was validated above.
+                var hardTargetSet = targetSystem->SetHardTarget(nativeNpc, true, false, 0);
+                var interactionResult = targetSystem->InteractWithObject(nativeNpc, false);
+                log.Information(
+                    "Vendor interaction request for {VendorName}: BaseId {BaseId}, ObjectId {ObjectId}, hard target set {HardTargetSet}, native result 0x{InteractionResult:X}.",
+                    profile.NpcName, npc.BaseId, npc.GameObjectId, hardTargetSet, interactionResult);
             }
             catch (Exception ex)
             {
@@ -408,24 +426,34 @@ internal sealed unsafe class VendorShopOpener
             }
         }
 
-        if (interactionAttempts == 1 && DateTime.UtcNow >= nextInteractionRetryUtc)
+        // Retry transient interaction failures, but never fire another interact while a
+        // vendor dialogue is already on screen. This matters after zone transitions and
+        // when the NPC becomes targetable a moment after the player arrives.
+        if (interactionAttempts < 4 &&
+            DateTime.UtcNow >= nextInteractionRetryUtc &&
+            !TryReadMenu(out _, out _))
         {
             var npc = objectTable.SearchById(vendorGameObjectId);
-            if (npc != null && npc.IsValid() && npc.ObjectKind == ObjectKind.EventNpc)
+            if (npc != null && npc.IsValid() && npc.IsTargetable && npc.ObjectKind == ObjectKind.EventNpc)
             {
                 var nativeNpc = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)npc.Address;
                 var targetSystem = TargetSystem.Instance();
                 if (targetSystem != null)
                 {
-                    targetSystem->SetHardTarget(nativeNpc, false, false, 0);
-                    targetSystem->InteractWithObject(nativeNpc, false);
-                    Status = $"No menu response from {vendorName}; retried direct interaction without a line-of-sight check.";
-                    log.Information("Retried direct interaction with Poetics vendor {VendorName}.", vendorName);
+                    var hardTargetSet = targetSystem->SetHardTarget(nativeNpc, true, false, 0);
+                    var interactionResult = targetSystem->InteractWithObject(nativeNpc, false);
+                    interactionAttempts++;
+                    nextInteractionRetryUtc = DateTime.UtcNow.AddSeconds(2.5);
+                    Status = $"No menu response from {vendorName}; interaction retry {interactionAttempts}/4 (target set: {hardTargetSet}, native result: 0x{interactionResult:X}).";
+                    log.Information(
+                        "Retried Poetics vendor interaction {Attempt}/4 for {VendorName}: hard target set {HardTargetSet}, native result 0x{InteractionResult:X}.",
+                        interactionAttempts, vendorName, hardTargetSet, interactionResult);
+                    return;
                 }
             }
 
-            interactionAttempts = 2;
-            nextInteractionRetryUtc = DateTime.UtcNow.AddSeconds(3);
+            interactionAttempts++;
+            nextInteractionRetryUtc = DateTime.UtcNow.AddSeconds(2.5);
             return;
         }
 
