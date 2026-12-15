@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.48] - 2026-12-15 (Testing)
+
+- Fixed the missing continuation after a threshold-triggered multi-vendor gear exchange: the farming controller preserves the previously selected NPC Duty Support or Party Duty Finder mode, releases combat/TextAdvance/VNAV control during vendor travel, and resumes the same mode only after the exchange manager reports that every required vendor has completed.
+- A threshold run with no checked missing gear is treated as a successful no-op and automatically resumes farming.
+- If the exchange cannot start, fails at a vendor, or is manually cancelled, farming remains paused and reports the exchange state; it does not silently resume with unchecked/unpurchased gear.
+- Added a threshold latch: after triggering, the threshold is not triggered again until the live Poetics balance falls below the configured threshold. This prevents an empty exchange from causing a farm/exchange loop after every duty.
+- Preserved v0.0.47's validated Currency Exchange request, native confirmation, exact Poetics deduction and inventory-increase verification.
+
 ## [0.0.47] - 2026-12-15 (Testing)
 
 - Fixed the Currency Exchange purchase-request gate seen in the user's in-game capture: the game opened the exact item-bearing purchase confirmation while `FireCallback()` returned `false`, but v0.0.46 treated that boolean as a definitive rejection and exited before the automatic confirmation state could run.
