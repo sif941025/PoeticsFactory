@@ -46,6 +46,10 @@ internal sealed unsafe class DutyAutomationController
     private bool wasInDuty;
     private bool dutyCompleted;
     private bool stopAfterCurrentDuty;
+    private bool thresholdTriggerSuppressed;
+    private bool resumeAfterGearExchange;
+    private bool resumeAfterExchangeOnNoWork;
+    private FarmingMode resumeFarmingMode;
     private bool commenceClicked;
     private DateTime lastQueueRequestUtc = DateTime.MinValue;
     private DateTime requeueAtUtc = DateTime.MinValue;
@@ -235,6 +239,8 @@ internal sealed unsafe class DutyAutomationController
         wasInDuty = false;
         dutyCompleted = false;
         stopAfterCurrentDuty = false;
+        resumeAfterGearExchange = false;
+        resumeAfterExchangeOnNoWork = false;
         commenceClicked = false;
         waitingForStylist = false;
         npcRegisterSubmitted = false;
@@ -282,6 +288,9 @@ internal sealed unsafe class DutyAutomationController
 
     public void Stop(string reason)
     {
+        // An explicit user stop always cancels a pending automatic post-exchange resume.
+        resumeAfterGearExchange = false;
+        resumeAfterExchangeOnNoWork = false;
         if (!enabled)
         {
             Status = reason;
@@ -319,6 +328,55 @@ internal sealed unsafe class DutyAutomationController
 
     public void Update()
     {
+        // Continue monitoring the exchange after farming has released its game controls.
+        if (resumeAfterGearExchange)
+        {
+            if (!clientState.IsLoggedIn)
+            {
+                Status = "Paused after Poetics threshold — waiting for character login before farming can resume.";
+                return;
+            }
+
+            if (exchangeProfiles.IsGearWorkflowRunning)
+            {
+                Status = $"Poetics threshold reached — exchanging checked gear. {exchangeProfiles.GearWorkflowStatus}";
+                return;
+            }
+
+            var exchangeFinished = exchangeProfiles.GearWorkflowStatus.StartsWith(
+                "Gear exchange workflow completed.", StringComparison.Ordinal);
+            if (exchangeFinished || resumeAfterExchangeOnNoWork)
+            {
+                poeticsBalance.Update(clientState.IsLoggedIn, force: true);
+                var threshold = configuration.PoeticsPurchaseThreshold;
+                if (threshold > 0 && poeticsBalance.Current.HasValue &&
+                    poeticsBalance.Current.Value < threshold)
+                    thresholdTriggerSuppressed = false;
+
+                var mode = resumeFarmingMode;
+                resumeAfterGearExchange = false;
+                resumeAfterExchangeOnNoWork = false;
+                log.Information(
+                    "Poetics exchange phase finished; resuming the previous {Mode} farming mode. Current Poetics: {Poetics}.",
+                    mode == FarmingMode.NpcSupport ? "NPC Duty Support" : "Party Duty Finder",
+                    poeticsBalance.Current?.ToString() ?? "unavailable");
+
+                if (!Start(mode))
+                {
+                    Status = $"Exchange finished, but farming could not resume automatically: {Status}";
+                    log.Warning("Automatic farming resume failed after gear exchange: {Reason}", Status);
+                }
+                else
+                {
+                    Status = $"Gear exchange finished. Resumed {mode} farming.";
+                }
+                return;
+            }
+
+            Status = $"Farming remains paused because the gear exchange did not complete. {exchangeProfiles.GearWorkflowStatus}";
+            return;
+        }
+
         if (!enabled)
             return;
 
@@ -372,12 +430,24 @@ internal sealed unsafe class DutyAutomationController
 
         var inDuty = condition[ConditionFlag.BoundByDuty] || queueState == ContentsFinderQueueState.InContent;
 
+        // Re-arm only after the verified exchange lowers Poetics below the threshold.
+        if (thresholdTriggerSuppressed && configuration.PoeticsPurchaseThreshold > 0 &&
+            poeticsBalance.Current.HasValue &&
+            poeticsBalance.Current.Value < configuration.PoeticsPurchaseThreshold)
+        {
+            thresholdTriggerSuppressed = false;
+            log.Information("Poetics threshold re-armed after balance fell below {Threshold}.",
+                configuration.PoeticsPurchaseThreshold);
+        }
+
         // Finish only the duty already queued/in progress after reaching the configured Poetics trigger.
-        if (!stopAfterCurrentDuty && configuration.PoeticsPurchaseThreshold > 0 &&
+        if (!stopAfterCurrentDuty && !thresholdTriggerSuppressed &&
+            configuration.PoeticsPurchaseThreshold > 0 &&
             poeticsBalance.Current.HasValue &&
             poeticsBalance.Current.Value >= configuration.PoeticsPurchaseThreshold)
         {
             stopAfterCurrentDuty = true;
+            thresholdTriggerSuppressed = true;
             log.Information("Poetics purchase threshold reached: {Current}/{Threshold}. No further duty will be queued.",
                 poeticsBalance.Current.Value, configuration.PoeticsPurchaseThreshold);
         }
@@ -550,17 +620,30 @@ internal sealed unsafe class DutyAutomationController
 
     private void StopFarmingAndStartGearExchange(string reason)
     {
+        resumeFarmingMode = activeMode;
         Stop(reason);
+        resumeAfterGearExchange = true;
+        resumeAfterExchangeOnNoWork = false;
 
         if (!exchangeProfiles.StartGearExchangeWorkflow(out var message))
         {
-            Status = $"{reason} Automatic gear exchange was not started: {message}";
-            log.Warning("Poetics trigger reached, but the multi-vendor gear exchange workflow did not start: {Reason}", message);
+            if (string.Equals(message,
+                    "No checked Poetics gear is missing from your inventory. Check items in the Gear planner first.",
+                    StringComparison.Ordinal))
+            {
+                resumeAfterExchangeOnNoWork = true;
+                Status = $"{reason} No checked gear is missing; resuming farming.";
+                log.Information("Poetics threshold reached, but all checked gear is already owned. Farming will resume without repeating this threshold trigger.");
+                return;
+            }
+
+            Status = $"{reason} Farming remains paused because automatic gear exchange could not start: {message}";
+            log.Warning("Poetics trigger reached, but the multi-vendor gear exchange workflow did not start; farming remains paused: {Reason}", message);
             return;
         }
 
         Status = $"{reason} {message}";
-        log.Information("Poetics trigger reached; started the selected multi-vendor gear exchange workflow.");
+        log.Information("Poetics trigger reached; started the selected multi-vendor gear exchange workflow. Farming will resume after verified completion.");
     }
 
     private void QueueNpcSupport(DateTime now)
