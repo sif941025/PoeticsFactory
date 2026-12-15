@@ -217,7 +217,7 @@ internal sealed class InclusionShopReader
         return IsShopOpen;
     }
 
-    private List<ExchangeShopListing> ReadCurrencyExchangeListings(
+    private unsafe List<ExchangeShopListing> ReadCurrencyExchangeListings(
         AtkUnitBase* addon,
         int entryCount,
         int itemIdStartIndex,
