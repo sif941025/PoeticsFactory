@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.25] - 2026-12-15 (Testing)
+
+- Restricts the gear planner and Exchange search to the five supported augmented Poetics gear series: Ironworks, Shire, Scaevan, Cryptlurker and Credendum.
+- Uses Allagan Tomestones of Poetics (currency item ID 28) as the only supported exchange currency.
+- Rejects non-Poetics gear when adding items, requesting developer purchases, or running automatic purchases.
+- Cleans saved profiles on load: retains valid Poetics gear, migrates it to the correct built-in vendor profile, and removes unsupported gear, other-currency entries and custom/obsolete vendor profiles.
+- Removes custom vendor/profile UI so the Exchange workflow stays focused on the built-in Poetics vendors.
+
 ## [0.0.24] - 2026-12-15 (Testing)
 
 - Replaced unreliable Aetheryte.Level position extraction with MapMarker-based position lookup, keyed by the aetheryte's DataKey row ID.
