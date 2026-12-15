@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.0.17] - 2026-12-15 (Testing)
+
+- Fixed gear planner selection so the item name is part of the clickable checkbox label.
+- Displays feedback when an item is added to or removed from the selected vendor profile.
+- Groups gear search results by item level, highest item level first.
+
 ## [0.0.16] - 2026-12-15 (Testing)
 
 - Removed Blue Mage from the standard combat-job gear planner because it is a limited job and does not use the normal Poetics gear progression.
