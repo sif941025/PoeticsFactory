@@ -922,6 +922,258 @@ internal sealed class ExchangeProfileManager
             automaticPurchaseSuccessCount, automaticPurchaseUnavailable.Count);
     }
 
+    /// <summary>
+    /// Starts a complete exchange run for every checked Poetics item that is not already
+    /// owned. The workflow visits each required built-in vendor in gear-level order.
+    /// Developer Mode uses the same guarded purchase state machine, but requires an
+    /// explicit user click and remains separate from threshold-triggered purchasing.
+    /// </summary>
+    public bool StartGearExchangeWorkflow(bool developerMode, out string message)
+    {
+        message = string.Empty;
+
+        if (configuration.DeveloperModeEnabled != developerMode)
+        {
+            message = developerMode
+                ? "Enable Developer Mode before testing the checked gear list."
+                : "Disable Developer Mode before starting threshold-based automatic purchasing.";
+            GearWorkflowStatus = message;
+            return false;
+        }
+
+        if (!clientState.IsLoggedIn)
+        {
+            message = "Log in before starting the gear exchange workflow.";
+            GearWorkflowStatus = message;
+            return false;
+        }
+
+        if (gearWorkflowRunning || automaticPurchaseRunning ||
+            developerPurchasePhase != DeveloperPurchasePhase.Idle ||
+            vendorNavigation.IsRunning || vendorShopOpener.IsRunning)
+        {
+            message = "Another vendor navigation or purchase operation is already running.";
+            GearWorkflowStatus = message;
+            return false;
+        }
+
+        RefreshInventory(clientState.IsLoggedIn, force: true);
+        if (inventoryReadFailed)
+        {
+            message = "Inventory could not be read safely; no exchange route was started.";
+            GearWorkflowStatus = message;
+            return false;
+        }
+
+        RefreshExchangeShop(force: true);
+        if (shopReader.IsPurchaseConfirmationOpen)
+        {
+            message = "Close the existing native purchase confirmation before starting another gear exchange.";
+            GearWorkflowStatus = message;
+            return false;
+        }
+
+        gearWorkflowVendorIds = Profiles
+            .Where(profile => profile.IsBuiltInPreset &&
+                              profile.CurrencyItemId == PoeticsVendorCatalog.CurrencyItemId &&
+                              profile.Items.Any(entry =>
+                                  entry.Enabled &&
+                                  IsSupportedPoeticsEntry(entry) &&
+                                  GetMissingCount(entry) > 0))
+            .OrderBy(profile => profile.GearLevel)
+            .Select(profile => profile.Id)
+            .ToList();
+
+        if (gearWorkflowVendorIds.Count == 0)
+        {
+            message = "No checked Poetics gear is missing from your inventory. Check items in the Gear planner first.";
+            GearWorkflowStatus = message;
+            return false;
+        }
+
+        gearWorkflowRunning = true;
+        gearWorkflowDeveloperMode = developerMode;
+        gearWorkflowPhase = GearWorkflowPhase.Traveling;
+        gearWorkflowVendorCursor = 0;
+        gearWorkflowStartError = string.Empty;
+        gearWorkflowCompletedVendorCount = 0;
+        vendorShopReadyHandled = false;
+
+        var modeLabel = developerMode ? "Developer Mode test" : "Poetics threshold exchange";
+        GearWorkflowStatus = $"{modeLabel} started — {gearWorkflowVendorIds.Count} vendor location(s) contain checked gear to exchange.";
+        log.Information(
+            "Started {WorkflowMode} for {VendorCount} Poetics vendor(s); developer mode {DeveloperMode}.",
+            modeLabel, gearWorkflowVendorIds.Count, developerMode);
+
+        if (!StartNextGearExchangeVendor(out message))
+        {
+            StopGearExchangeWorkflow($"Could not start the first vendor route: {message}");
+            return false;
+        }
+
+        message = GearWorkflowStatus;
+        return true;
+    }
+
+    public void StopGearExchangeWorkflow(string reason = "Gear exchange workflow stopped by user.")
+    {
+        if (!gearWorkflowRunning)
+        {
+            GearWorkflowStatus = reason;
+            return;
+        }
+
+        if (automaticPurchaseRunning)
+            StopAutomaticPurchase(reason);
+
+        if (vendorNavigation.IsRunning)
+            vendorNavigation.Stop(reason);
+
+        if (vendorShopOpener.IsRunning || vendorShopOpener.ShopReady)
+            vendorShopOpener.Stop(reason);
+
+        gearWorkflowRunning = false;
+        gearWorkflowPhase = GearWorkflowPhase.Idle;
+        gearWorkflowVendorIds.Clear();
+        gearWorkflowStartError = string.Empty;
+        vendorShopReadyHandled = false;
+        GearWorkflowStatus = reason;
+        log.Information("Stopped multi-vendor gear exchange workflow: {Reason}", reason);
+    }
+
+    /// <summary>
+    /// Advances the cross-vendor workflow. Call after the individual automatic-purchase
+    /// tick so a completed purchase batch can safely start the next vendor route.
+    /// </summary>
+    public void TickGearExchangeWorkflow()
+    {
+        if (!gearWorkflowRunning)
+            return;
+
+        if (!clientState.IsLoggedIn)
+        {
+            StopGearExchangeWorkflow("Stopped because the character logged out.");
+            return;
+        }
+
+        switch (gearWorkflowPhase)
+        {
+            case GearWorkflowPhase.Traveling:
+                if (vendorNavigation.IsRunning)
+                {
+                    GearWorkflowStatus = $"Vendor {gearWorkflowVendorCursor + 1}/{gearWorkflowVendorIds.Count}: {VendorTravelStatus}";
+                    return;
+                }
+
+                if (vendorShopOpener.IsRunning)
+                {
+                    GearWorkflowStatus = $"Vendor {gearWorkflowVendorCursor + 1}/{gearWorkflowVendorIds.Count}: {VendorShopOpeningStatus}";
+                    return;
+                }
+
+                if (!vendorShopOpener.ShopReady || !shopReader.IsShopOpen || !vendorShopReadyHandled)
+                {
+                    StopGearExchangeWorkflow(
+                        $"Vendor route ended without opening the exchange shop. Travel: {VendorTravelStatus} Shop: {VendorShopOpeningStatus}");
+                    return;
+                }
+
+                if (!string.IsNullOrWhiteSpace(gearWorkflowStartError))
+                {
+                    if (string.Equals(
+                            gearWorkflowStartError,
+                            "There are no enabled items missing from your inventory.",
+                            StringComparison.Ordinal))
+                    {
+                        gearWorkflowPhase = GearWorkflowPhase.Advancing;
+                        return;
+                    }
+
+                    StopGearExchangeWorkflow($"Could not start purchases at {SelectedProfile?.NpcName ?? "the current vendor"}: {gearWorkflowStartError}");
+                    return;
+                }
+
+                if (automaticPurchaseRunning)
+                {
+                    gearWorkflowPhase = GearWorkflowPhase.Purchasing;
+                    GearWorkflowStatus = $"Purchasing checked gear at {SelectedProfile?.NpcName ?? "the current vendor"}: {AutomaticPurchaseStatus}";
+                    return;
+                }
+
+                StopGearExchangeWorkflow("The vendor shop opened, but its purchase sequence did not start.");
+                return;
+
+            case GearWorkflowPhase.Purchasing:
+                if (automaticPurchaseRunning)
+                {
+                    GearWorkflowStatus = $"Vendor {gearWorkflowVendorCursor + 1}/{gearWorkflowVendorIds.Count}: {AutomaticPurchaseStatus}";
+                    return;
+                }
+
+                if (AutomaticPurchaseStatus.StartsWith("Automatic purchasing finished", StringComparison.Ordinal))
+                {
+                    gearWorkflowCompletedVendorCount++;
+                    GearWorkflowStatus = $"Completed vendor {gearWorkflowCompletedVendorCount}/{gearWorkflowVendorIds.Count}: {AutomaticPurchaseStatus}";
+                    gearWorkflowPhase = GearWorkflowPhase.Advancing;
+                    return;
+                }
+
+                StopGearExchangeWorkflow($"Purchase sequence stopped at {SelectedProfile?.NpcName ?? "the current vendor"}: {AutomaticPurchaseStatus}");
+                return;
+
+            case GearWorkflowPhase.Advancing:
+                if (!StartNextGearExchangeVendor(out var nextMessage))
+                    StopGearExchangeWorkflow($"Could not continue to the next Poetics vendor: {nextMessage}");
+                return;
+        }
+    }
+
+    private bool StartNextGearExchangeVendor(out string message)
+    {
+        message = string.Empty;
+
+        while (gearWorkflowVendorCursor < gearWorkflowVendorIds.Count)
+        {
+            var profileId = gearWorkflowVendorIds[gearWorkflowVendorCursor];
+            var profile = configuration.ExchangeProfiles.FirstOrDefault(x => x.Id == profileId);
+            if (profile == null ||
+                !profile.Items.Any(entry => entry.Enabled && IsSupportedPoeticsEntry(entry) && GetMissingCount(entry) > 0))
+            {
+                gearWorkflowVendorCursor++;
+                continue;
+            }
+
+            configuration.SelectedExchangeProfileId = profile.Id;
+            saveConfiguration();
+
+            // Clear the previous vendor's ready state before beginning Lifestream travel.
+            // Otherwise the previous open shop could be mistaken for the next vendor's shop.
+            vendorShopReadyHandled = false;
+            gearWorkflowStartError = string.Empty;
+            vendorShopOpener.Stop("Preparing the next Poetics vendor route.");
+
+            if (!vendorNavigation.TryStart(profile, out message))
+                return false;
+
+            gearWorkflowPhase = GearWorkflowPhase.Traveling;
+            GearWorkflowStatus = $"Vendor {gearWorkflowVendorCursor + 1}/{gearWorkflowVendorIds.Count}: travelling to {profile.NpcName} ({profile.GearSeries}, Lv.{profile.GearLevel}) — {message}";
+            log.Information(
+                "Started multi-vendor gear route {Current}/{Total} to {VendorName} ({GearSeries}, Lv.{GearLevel}).",
+                gearWorkflowVendorCursor + 1, gearWorkflowVendorIds.Count, profile.NpcName, profile.GearSeries, profile.GearLevel);
+            return true;
+        }
+
+        gearWorkflowRunning = false;
+        gearWorkflowPhase = GearWorkflowPhase.Idle;
+        gearWorkflowVendorIds.Clear();
+        gearWorkflowStartError = string.Empty;
+        vendorShopReadyHandled = false;
+        GearWorkflowStatus = $"Gear exchange workflow completed. Visited {gearWorkflowCompletedVendorCount} vendor location(s); all purchase batches completed or already owned.";
+        log.Information("Multi-vendor gear exchange workflow completed across {VendorCount} vendor(s).", gearWorkflowCompletedVendorCount);
+        message = GearWorkflowStatus;
+        return true;
+    }
+
     public bool TryTravelToSelectedVendorNearestAetheryte(out string message)
     {
         message = string.Empty;
