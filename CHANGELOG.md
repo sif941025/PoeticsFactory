@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.0.31] - 2026-12-15 (Testing)
+
+- Developer Tools one-item tests now run a confirmation/verification state machine: capture the inventory baseline, request the native exchange dialog, click the actual native Exchange button through its registered UI event, and wait for the requested inventory increase.
+- The native purchase confirmation is no longer left waiting for a manual click during a Developer Mode test. Tests remain one item at a time and are guarded against duplicate requests, concurrent normal purchasing, insufficient Poetics, stale offers, and missing inventory verification.
+- Added automatic Currency Exchange page selection using the game's registered radio-button nodes: Weapons is the default page, Armor uses node 9, and Accessories uses node 10.
+- Normal purchase queues are ordered Weapons -> Armor -> Accessories so the default page is handled first and the shared Currency Exchange UI only moves through the required subsequent tabs.
+- All five built-in vendors now use one profile-aware initial item selection path, ordered by shop page and Item ID: Auriana (Ironworks), Hismena (Shire), Enna (Scaevan), Aymark (Cryptlurker), and Cihanti (Credendum).
+- NPC dialogue routing chooses DoW or DoM from the selected equipment's job-category data and fails closed if a multi-option menu cannot be uniquely matched; it no longer picks the first Poetics option blindly.
+- Verified the five vendor NPC Base IDs and their level-specific Poetics SpecialShop row links against game data. Live in-game validation for levels 60/70/80/90 is still required.
+
 ## [0.0.30] - 2026-12-15 (Testing)
 
 - Added support for the separate `ShopExchangeCurrency` addon used by Poetics vendors such as Auriana. The previous reader only watched `InclusionShop`, so the visible Currency Exchange window was incorrectly reported as closed.
