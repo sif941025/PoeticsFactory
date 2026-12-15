@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -58,10 +58,30 @@ jobs:
           if (-not (Test-Path 'bin/Release/PoeticsFactory.dll')) {
             throw "Build output DLL not found at bin/Release/PoeticsFactory.dll."
           }
+          Copy-Item $package 'poetics-factory-latest.zip' -Force
 
       - name: Upload testing plugin package
         uses: actions/upload-artifact@v4
         with:
           name: PoeticsFactory-v0.0.16
-          path: bin/Release/PoeticsFactory/latest.zip
+          path: poetics-factory-latest.zip
           if-no-files-found: error
+
+      - name: Create GitHub Release and upload plugin package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/automatic-exchange-purchasing'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: poetics-v0.0.16
+          name: Poetics Factory v0.0.16
+          target_commitish: ${{ github.sha }}
+          body: |
+            Poetics Factory v0.0.16 testing release.
+
+            - Automatic Poetics gear exchange for the currently visible Item Exchange page.
+            - Poetics threshold stops further duty re-queueing after the current duty.
+            - Nearest-aetheryte resolution and Lifestream teleport integration foundation.
+            - Gear planner, item-level display, and developer testing tools.
+          files: poetics-factory-latest.zip
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true
