@@ -1008,6 +1008,48 @@ internal sealed class ExchangeProfileManager
             profile.CurrencyItemId = 28;
         }
 
+        // Migrate pre-release split weapon profiles (Eschina/Fathard) into the
+        // primary Poetics exchange vendor profiles. The actual Poetics gear items
+        // are sold directly by Enna/Aymark; token-exchange NPCs are not required.
+        var obsoleteBuiltIns = configuration.ExchangeProfiles
+            .Where(x => x.IsBuiltInPreset &&
+                        !PoeticsVendorCatalog.All.Any(p => string.Equals(p.Key, x.VendorKey, StringComparison.Ordinal)))
+            .ToArray();
+
+        foreach (var obsolete in obsoleteBuiltIns)
+        {
+            foreach (var entry in obsolete.Items.ToArray())
+            {
+                var item = catalog.FindItem(entry.ItemId);
+                var targetPreset = item == null ? null : PoeticsVendorCatalog.FindForItem(item);
+                var target = targetPreset == null
+                    ? null
+                    : configuration.ExchangeProfiles.FirstOrDefault(x => x.VendorKey == targetPreset.Key);
+
+                if (target == null)
+                    continue;
+
+                if (!target.Items.Any(x => x.ItemId == entry.ItemId))
+                    target.Items.Add(entry);
+                obsolete.Items.Remove(entry);
+                changed = true;
+            }
+
+            if (obsolete.Items.Count == 0)
+            {
+                configuration.ExchangeProfiles.Remove(obsolete);
+                changed = true;
+            }
+            else
+            {
+                // Keep any unmapped legacy entries available for manual review rather than deleting them.
+                obsolete.IsBuiltInPreset = false;
+                obsolete.VendorKey = string.Empty;
+                obsolete.Name = $"Legacy vendor profile — {obsolete.Name}";
+                changed = true;
+            }
+        }
+
         if (!configuration.ExchangeProfiles.Any(x => x.Id == configuration.SelectedExchangeProfileId))
         {
             configuration.SelectedExchangeProfileId = configuration.ExchangeProfiles
