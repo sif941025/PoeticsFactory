@@ -9,7 +9,8 @@ internal sealed class GameDataCatalog
 {
     private static readonly HashSet<uint> CombatJobIds =
     [
-        // Blue Mage (36) is a limited job and is intentionally excluded from the standard gear planner.\n        19, 20, 21, 22, 23, 24, 25, 27, 28, 30, 31, 32, 33, 34, 35, 37, 38, 39, 40, 41, 42
+        // Blue Mage (36) is a limited job and is intentionally excluded from the standard gear planner.
+        19, 20, 21, 22, 23, 24, 25, 27, 28, 30, 31, 32, 33, 34, 35, 37, 38, 39, 40, 41, 42
     ];
 
     private static readonly string[] SlotProperties =
@@ -101,6 +102,7 @@ internal sealed class GameDataCatalog
 
                 var itemType = row.GetType();
                 var level = Convert.ToInt32(itemType.GetProperty("LevelEquip")?.GetValue(row) ?? 0);
+                var itemLevel = ReadReferenceRowId(itemType.GetProperty("LevelItem")?.GetValue(row));
                 var slotRow = ResolveExcelReference(itemType.GetProperty("EquipSlotCategory")?.GetValue(row));
                 var slots = ReadEnabledFlags(slotRow, SlotProperties);
 
@@ -123,6 +125,7 @@ internal sealed class GameDataCatalog
                     id,
                     name,
                     level,
+                    itemLevel,
                     slots,
                     jobFlags,
                     jobFlags.Contains("All"),
@@ -157,6 +160,20 @@ internal sealed class GameDataCatalog
             log.Error(ex, "Could not load localized item and job data from the game sheets.");
             throw;
         }
+    }
+
+    private static int ReadReferenceRowId(object? reference)
+    {
+        if (reference == null)
+            return 0;
+
+        var rowId = reference.GetType().GetProperty("RowId")?.GetValue(reference);
+        if (rowId != null)
+            return Convert.ToInt32(rowId);
+
+        var resolved = ResolveExcelReference(reference);
+        var resolvedRowId = resolved?.GetType().GetProperty("RowId")?.GetValue(resolved);
+        return resolvedRowId == null ? 0 : Convert.ToInt32(resolvedRowId);
     }
 
     private static object? ResolveExcelReference(object? reference)
@@ -216,6 +233,7 @@ internal sealed record GameItemRecord(
     uint ItemId,
     string Name,
     int EquipLevel,
+    int ItemLevel,
     HashSet<string> Slots,
     HashSet<string> JobAbbreviations,
     bool AllJobs,
