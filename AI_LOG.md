@@ -4,7 +4,7 @@
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-15 17:28 (Asia/Taipei)**
+> Last updated: **2026-12-15 17:56 (Asia/Taipei)**
 
 ---
 
@@ -48,30 +48,30 @@
 - Base：`feature/automatic-exchange-purchasing`
 - Head：`test/v0.0.21-vnav-vendor-approach`
 - 狀態：**Open / Draft / 尚未合併**
-- PR head SHA：`7e0f9cf9a9525b45bfb6db59610a6f7874c62cf7`
+- PR head SHA：`cd55d2b26671e354a9704892b424df19efe56534`
 - 不要宣稱 PR 已合併。若後續 PR 狀態改變，請重新查 GitHub。
 
 ### 最新測試版
 
-- Version：`0.0.37`
-- AssemblyVersion：`0.0.37.0`
-- Release：<https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.37>
-- ZIP：<https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.37/poetics-factory-latest.zip>
-- 最新 ZIP size：124,111 bytes（README 交接連結更新後 CI 重新封裝）
-- 最新 verified successful build run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49507894181>
-- Run ID：`49507894181`（同一 HEAD 另有成功 run `49507884247`）
-- 原始 v0.0.37 程式修正的成功 build：<https://github.com/sif941025/PoeticsFactory/actions/runs/49506428078>
+- Version：`0.0.38`
+- AssemblyVersion：`0.0.38.0`
+- Release：<https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.38>
+- ZIP：<https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.38/poetics-factory-latest.zip>
+- v0.0.38 ZIP size：126,334 bytes（初次成功 build；release-note workflow change 的新 build pending）
+- v0.0.38 verified successful build run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49512162933>
+- Run ID：`49512162933`（code + package verification + Release upload succeeded on SHA `09d56f5...`; latest docs-only workflow commit is rebuilding）
+- v0.0.37 previous successful build：<https://github.com/sif941025/PoeticsFactory/actions/runs/49506428078>
 - Result：**Build, package verification, ZIP upload, testing tag update, GitHub Release upload all succeeded.**
 - 同一 HEAD 另有成功 run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49506438470>
-- 最新成功 build 的 HEAD：`7e0f9cf9a9525b45bfb6db59610a6f7874c62cf7`（README-only commit；程式邏輯基礎仍是 `e4e42e4`）
+- v0.0.38 code build HEAD：`09d56f511ea442b1f20357d6c346ad5b03c2ec3e`; latest branch HEAD now `cd55d2b...` due release-note-only change.
 
 ### Custom Plugin Repository
 
 - Repository：<https://github.com/sif941025/GuildhestLooper>
 - Manifest：<https://github.com/sif941025/GuildhestLooper/blob/main/pluginmaster.json>
-- PoeticsFactory 已更新為 `0.0.37.0`。
-- Manifest update commit：`7f441a1c568356c6f07bff9c6b60beee620cadcb`
-- Install / Update / Testing URLs 都指向 v0.0.37 ZIP。
+- PoeticsFactory 已更新為 `0.0.38.0`。
+- Manifest update commit：`912b46b5bcd295ddcd0ec9442c75938e62e0a822`
+- Install / Update / Testing URLs 都指向 v0.0.38 ZIP。
 - GuildhestLooper 的其他插件項目必須保留；修改 manifest 時只更新 PoeticsFactory entry，不可覆蓋其他插件。
 
 ### 預設 main 分支注意事項
@@ -122,7 +122,7 @@
 - 使用者確認沒有成功購買。
 - 因此 v0.0.36 不能視為成功完成交易；畫面有跳出確認視窗不等於交易成功。
 
-### v0.0.37 已做的程式修正
+### v0.0.37 已做的程式修正（保留作為歷史）
 
 1. **Currency Exchange callback 參數**
    - 原先程式將 quantity 送為 `AtkValueType.UInt`，而可比對的 Currency Exchange 實作使用 `Int 0`、`UInt callback row`、`Int quantity`。
@@ -207,18 +207,20 @@
 
 | 項目 | 狀態 | 說明 |
 |---|---|---|
-| v0.0.37 source code | Implemented | 開發分支 HEAD 為 e4e42e4… |
-| .NET 10 / Dalamud API 15 build | Passed | Actions run 49506428078 |
-| Plugin package / ZIP | Passed | Release asset 已上傳 |
-| GuildhestLooper pluginmaster | Updated | PoeticsFactory 0.0.37.0 |
-| PR #3 | Open / Draft | 尚未合併 |
-| 五組 vendor catalog | Implemented | 實際全流程仍需分別驗證 |
-| Weapons / Armor / Accessories switching | Implemented | 等待遊戲內完整驗證 |
-| Currency Exchange zero-cost callback fix | Implemented | v0.0.37，等待遊戲內確認 |
-| SelectYesno item/price validation | Implemented | 價格不符時 fail closed |
-| Developer one-item purchase | Pending in-game test | 最優先 |
-| All-vendor cross-series purchase | Pending in-game test | 單件成功後測 |
-| Threshold-triggered farm → exchange | Pending in-game test | 最後測完整流程 |
+| v0.0.38 source code | Implemented | Dual Currency Exchange layout parser + target Item ID matching |
+| .NET 10 / Dalamud API 15 build | Passed | Actions run 49512162933 on code HEAD 09d56f5… |
+| Latest workflow release-note commit build | In progress at last check | SHA cd55d2b…; verify before final delivery |
+| Plugin package / ZIP | Uploaded | Release v0.0.38, initial asset 126,334 bytes; latest push rebuild pending |
+| GuildhestLooper pluginmaster | Updated | PoeticsFactory 0.0.38.0, manifest commit 912b46b… |
+| PR #3 | Open / Draft | Head should now be cd55d2b…; not merged |
+| Five vendor catalog | Implemented | Full in-game routes still need verification |
+| Weapons / Armor / Accessories switching | Implemented | Accessories selection confirmed in user's screenshot; purchase handoff failed |
+| Currency Exchange dual AtkValue layouts | Implemented in v0.0.38 | Reads standard 1066/456/1310 and shifted -2 1064/454/1308; expected Item ID selects layout |
+| Developer Tools live diagnostics | Implemented in v0.0.38 | Shows Vendor interaction, Purchase engine, Live shop reader |
+| Currency Exchange purchase callback + SelectYesno validation | Implemented in v0.0.37 | Must still be verified in-game |
+| Developer one-item purchase | Pending in-game test | Next priority after verifying v0.0.38 resolves target offer |
+| All-vendor cross-series purchase | Pending in-game test | Test after one item purchases |
+| Threshold-triggered farm → exchange | Pending in-game test | Last |
 
 ---
 
@@ -232,6 +234,25 @@
 - PR #3 當時為 Open / Draft，尚未合併；main source code 為 v0.0.14，因此 main 不是目前程式開發線。
 - 已查證 GuildhestLooper 自訂 repo 的 PoeticsFactory manifest 指向 v0.0.37.0。
 - CI run 49506428078 成功；使用者尚未回報 v0.0.37 在遊戲內成功購買。
+
+
+### 2026-12-15 17:56 Asia/Taipei — v0.0.38 no-purchase after Accessories tab selection
+
+- User provided a new in-game screenshot. Global plan contains 1 checked item across 1 vendor: **Augmented Ironworks Earrings of Healing** (Auriana / Ironworks, Lv.50).
+- Currency Exchange UI visibly shows the Accessories tab selected, 8 accessory offers including Earrings of Healing, each priced 280 Poetics; visible currency balance is 616. Developer Tools reports `Shop open: YES`, `Confirmation open: NO`, and the workflow status remains at selecting the Currency Exchange Accessories page. No purchase callback/confirmation action occurred.
+- Code-path analysis: `VendorShopOpener.Tick` only sets `ShopReady = true` when `shopReader.Listings.Any(x => x.ItemId == requestedItemId)`. The screenshot shows the page visually selected but the reader never resolves the expected Item ID; therefore the global workflow remains in the vendor-opening/traveling phase and never hands off to `StartAutomaticPurchaseCore`.
+- Identified likely client-layout cause: `ShopExchangeCurrency` AtkValue arrays can use the standard offsets (Item ID 1066 / cost 456 / callback row 1310) or a variant shifted two slots earlier (1064 / 454 / 1308). Independent community plugin source also implements both and selects whichever returns more rows: <https://github.com/Senither/AutoWeeklyCap/blob/979787361f5eaa0110e24a0c0826ad5d36e40797/AutoWeeklyCap/Helpers/ShopHelper.cs>.
+- Implemented dual-layout parsing in `InclusionShopReader.cs`: parse both layouts, prefer whichever contains the exact expected Item ID, otherwise score valid game items/equipment/supported Poetics items. Use the selected layout's callback row index for subsequent purchase.
+- Added detailed Currency Exchange log output containing both candidate row counts/scores, target match state, selected layout and parsed offer tuples (Item ID, name, price and callback row).
+- Added vendor opener timeout diagnostics in `VendorShopOpener.cs` containing expected Item ID and all parsed offers.
+- Changed automatic purchasing in `ExchangeProfileManager.cs` so a missing Currency Exchange target stops with explicit diagnostics rather than silently skipping the item.
+- Added live workflow diagnostics in `DeveloperWindow.cs`: Vendor interaction, Purchase engine and Live shop reader statuses.
+- Version bumped to v0.0.38 / AssemblyVersion 0.0.38.0. Release URL: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.38>; ZIP URL: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.38/poetics-factory-latest.zip>.
+- v0.0.38 code commit / successful push build: `09d56f511ea442b1f20357d6c346ad5b03c2ec3e`; CI run `49512162933` passed including package and Release upload. PR validation run `49512167697` also passed.
+- Subsequent change `cd55d2b26671e354a9704892b424df19efe56534` only updates static release notes to document the dual-layout fallback; push and PR builds were in progress at last check. Verify latest build before saying final zip is rebuilt from that exact SHA.
+- GuildhestLooper custom repo manifest updated to 0.0.38.0 in commit `912b46b5bcd295ddcd0ec9442c75938e62e0a822`; all Install / Update / Testing links point to v0.0.38 ZIP.
+- PR #3 remains Open / Draft / not merged. Latest head expected `cd55d2b...`.
+- In-game outcome remains **unverified**. User must retest the same one-item Gear plan. Expected successful diagnostic: selected layout should show `target [itemId] matched`, Vendor opener should reach ShopReady, Purchase engine should show `Requested ...`, then non-zero SelectYesno price verification and inventory +1. If it still stops, ask for full Developer Tools screenshot showing the three new status fields and Dalamud log entries `Currency Exchange layout scan` / `Currency Exchange page did not resolve expected item`.
 
 ### 2026-12-15 17:27 Asia/Taipei — 導入 README 交接入口與文件更新排除
 
