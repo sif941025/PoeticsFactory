@@ -515,6 +515,21 @@ internal sealed class MainWindow : Window
         ImGui.TextDisabled($"Vendor: {selectedProfile.NpcName}  ·  Base ID: {selectedProfile.NpcBaseId}");
         ImGui.TextDisabled($"Territory: {selectedProfile.TerritoryId}");
 
+        ImGui.Spacing();
+        DrawSection("Navigation diagnostic", "Phase 1 tests VNAV only. Stand in the vendor's territory, target the saved NPC, then request a short approach. Lifestream travel is deliberately not part of this test.");
+        ImGui.BeginDisabled(!developerMode || automation.IsRunning);
+        if (ImGui.Button("Test walk to saved vendor (VNAV)", new Vector2(280, 30)))
+        {
+            if (!exchangeProfiles.TryNavigateToSelectedVendor(out var result))
+                ImGui.SetTooltip(result);
+        }
+        ImGui.SameLine();
+        if (ImGui.Button("Stop test movement", new Vector2(170, 30)))
+            exchangeProfiles.StopVendorNavigationTest();
+        ImGui.EndDisabled();
+        ImGui.TextWrapped(exchangeProfiles.NavigationStatus);
+        ImGui.TextDisabled($"VNAV dependency: {exchangeProfiles.VnavStatus}");
+
         if (ImGui.Button("Remove selected profile"))
         {
             if (!exchangeProfiles.RemoveSelectedProfile(out var result))
