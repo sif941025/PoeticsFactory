@@ -18,7 +18,7 @@ namespace PoeticsFactory;
 /// </summary>
 internal sealed unsafe class VendorShopOpener
 {
-    private const float MaxInteractDistance = 8f;
+    private const float MaxInteractDistance = 4f;
     private enum OpenPhase { Idle, WaitingForMenuOrShop }
 
     private readonly IClientState clientState;
@@ -150,10 +150,9 @@ internal sealed unsafe class VendorShopOpener
                 return false;
             }
 
-            var visible = targetSystem->IsObjectOnScreen(nativeNpc);
-            if (distance > MaxInteractDistance && !visible)
+            if (distance > MaxInteractDistance)
             {
-                message = $"{profile.NpcName} is {distance:F1} yalms away and not currently visible. Vendor travel will approach until the NPC can be interacted with directly.";
+                message = $"{profile.NpcName} is {distance:F1} yalms away. Visibility alone is not interaction range; use Travel to selected vendor to approach the customer side of the counter.";
                 Status = message;
                 return false;
             }
