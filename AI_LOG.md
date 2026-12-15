@@ -4,7 +4,7 @@
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-15 18:18 (Asia/Taipei)**
+> Last updated: **2026-12-15 18:27 (Asia/Taipei)**
 
 ---
 
@@ -201,8 +201,8 @@
 |---|---|---|
 | v0.0.39 source code | Implemented | 16-value SelectYesno parser, plural currency matching, native Yes dispatch |
 | .NET 10 / Dalamud API 15 build | Passed | Actions run 49515189145 on SHA cd8a380… |
-| Plugin package / ZIP | Pending | v0.0.40 push build running |
-| GuildhestLooper pluginmaster | Pending update | Currently 0.0.39.0; update after v0.0.40 release succeeds |
+| Plugin package / ZIP | Passed | Release v0.0.40, asset 128,156 bytes |
+| GuildhestLooper pluginmaster | Updated | PoeticsFactory 0.0.40.0; manifest commit e245d84… |
 | PR #3 | Open / Draft | Head 1dd07b2…; not merged |
 | Five vendor catalog | Implemented | Full in-game routes still need verification |
 | Currency Exchange dual AtkValue layouts | Implemented in v0.0.38 | Reads standard 1066/456/1310 and shifted -2 1064/454/1308 |
@@ -229,7 +229,11 @@
 - Currency Exchange Armor / Accessories radio tab selection now uses `AtkComponentRadioButton.SetActive()` commit path after the registered event dispatch, mirroring established Dalamud plugin patterns (e.g. GuildLeve sets IsSelected then calls SetActive). Result is logged and status includes event-dispatch / SetActive results.
 - Modified files: `InclusionShopReader.cs`, `ExchangeProfileManager.cs`, `PoeticsFactory.csproj`, `PoeticsFactory.json`, `Plugin.cs`, `MainWindow.cs`, `.github/workflows/build.yml`, `README.md`, `CHANGELOG.md`.
 - Code commits include `77e596367d4f08051f837d8d0fa08edae086bc60` (direct native Yes callback + WideString), `dabed4c0a5034a7c6a04e5fff20f844d61833191` (shop-close-safe confirmation/inventory phases), `5f9e93e3421af102585a099ba622fa0a223f2538` (radio SetActive), then version/docs up to `1dd07b223f484932a350f1255cb91d5231ef3113`.
-- v0.0.40 push build run `49518190451` was queued/in progress at time of this log write; no Release / package is claimed until this run succeeds.
+- Final v0.0.40 push build run `49518190451` completed successfully on SHA `1dd07b223f484932a350f1255cb91d5231ef3113`; .NET 10 build, package verification, ZIP upload, tag move and GitHub Release creation all succeeded.
+- Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.40>.
+- ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.40/poetics-factory-latest.zip>, 128,156 bytes.
+- GuildhestLooper custom manifest updated to `0.0.40.0` in commit `e245d84e8ac1bb618b2d7428da9ce0a7dc0f408c`; Install / Update / Testing all point to v0.0.40 ZIP.
+- PR #3 remains Open / Draft / not merged; head `1dd07b223f484932a350f1255cb91d5231ef3113`.
 - User's actual v0.0.39 failure must be treated as confirmed regression/unfinished behaviour. v0.0.40 must be tested in game; specifically confirm: (1) prompt exact item and cost, (2) plugin status reports native callback return true, (3) confirmation disappears, (4) inventory count increases. If it still fails, collect the status reason and Dalamud logs; do not blindly bump another version.
 
 ### 2026-12-15 18:08 Asia/Taipei — v0.0.39 SelectYesno purchase stall and Accessories tab fix
@@ -307,3 +311,13 @@
 - Custom repository `GuildhestLooper/main/pluginmaster.json` updated and verified at `0.0.39.0`; Install / Update / Testing all reference the v0.0.39 ZIP. Manifest commit: `f1eb09f10034d64a4f89ca39e3a74f8cf8a0df62`.
 - PR #3 remains Open / Draft / not merged; head SHA `cd8a380e10a201650912b1e097dd5c24f0dab8da`.
 - User still needs to validate the Armor 345-Poetics confirmation auto-click + inventory increase, then separately validate Accessories tab request and purchase. CI success is not in-game purchase success.
+
+
+### 2026-12-15 18:27 Asia/Taipei — v0.0.40 release verified; waiting for in-game proof
+
+- Confirmed Actions run `49518190451` completed `success` on SHA `1dd07b223f484932a350f1255cb91d5231ef3113`; restore/build, plugin package verification, artifact upload, testing tag move and Release upload all succeeded.
+- Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.40>.
+- ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.40/poetics-factory-latest.zip>, 128,156 bytes.
+- `GuildhestLooper/main/pluginmaster.json` verified at `0.0.40.0`, Install / Update / Testing point to v0.0.40 ZIP; manifest commit `e245d84e8ac1bb618b2d7428da9ce0a7dc0f408c`.
+- PR #3 remains Open / Draft / not merged, head SHA `1dd07b223f484932a350f1255cb91d5231ef3113`.
+- User must now test v0.0.40: Armor single-item test, verify callback true + prompt closes + Poetics decreases + inventory +1; then separately one Accessories item. No in-game fix is claimed yet.
