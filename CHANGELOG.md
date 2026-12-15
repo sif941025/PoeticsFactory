@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.34] - 2026-12-15 (Testing)
+
+- Fixed the vendor-opening path when a built-in vendor profile has no enabled purchase item: the plugin now resolves a representative augmented Poetics item for that vendor level solely to choose the shop route and open the NPC shop. The representative item is not added to the plan and is never purchased.
+- Vendor navigation now selects the nearest matching **targetable** Event NPC, preventing an untargetable duplicate/alternate object from being chosen for the approach.
+- Explicit vendor interactions now ignore target-mode filters, bypass the camera line-of-sight raycast after range validation, and retry up to four times while no vendor dialogue is open.
+- Added interaction diagnostics for the hard-target result and native interaction return value. Live NPC/shop behavior still requires in-game confirmation on the user's client.
+
 ## [0.0.33] - 2026-12-15 (Testing)
 
 - Hardened vendor-dialogue selection: levels 60/70/80/90 must match the exact requested item level and job/weapon route; legacy or ambiguous menu entries are rejected instead of falling back to a possibly incorrect offer.
