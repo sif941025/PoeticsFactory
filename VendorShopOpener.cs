@@ -249,7 +249,8 @@ internal sealed unsafe class VendorShopOpener
             }
         }
 
-        if (!menuVisible && interactionAttempts == 1 && DateTime.UtcNow >= nextInteractionRetryUtc)
+        if (!menuVisible && string.IsNullOrEmpty(lastSelectedMenu) &&
+            interactionAttempts == 1 && DateTime.UtcNow >= nextInteractionRetryUtc)
         {
             var npc = objectTable.SearchById(vendorGameObjectId);
             if (npc != null && npc.IsValid() && npc.ObjectKind == ObjectKind.EventNpc &&
