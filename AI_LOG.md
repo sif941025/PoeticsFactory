@@ -4,7 +4,7 @@
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-15 17:56 (Asia/Taipei)**
+> Last updated: **2026-12-15 18:00 (Asia/Taipei)**
 
 ---
 
@@ -57,13 +57,13 @@
 - AssemblyVersion：`0.0.38.0`
 - Release：<https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.38>
 - ZIP：<https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.38/poetics-factory-latest.zip>
-- v0.0.38 ZIP size：126,334 bytes（初次成功 build；release-note workflow change 的新 build pending）
-- v0.0.38 verified successful build run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49512162933>
-- Run ID：`49512162933`（code + package verification + Release upload succeeded on SHA `09d56f5...`; latest docs-only workflow commit is rebuilding）
+- v0.0.38 latest ZIP size：126,322 bytes（final successful push build on cd55d2b…）
+- v0.0.38 final verified successful build run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49512577328>
+- Run ID：`49512577328`（final SHA `cd55d2b...`; compilation, package verification, artifact upload, testing tag update and Release upload all succeeded）
 - v0.0.37 previous successful build：<https://github.com/sif941025/PoeticsFactory/actions/runs/49506428078>
 - Result：**Build, package verification, ZIP upload, testing tag update, GitHub Release upload all succeeded.**
 - 同一 HEAD 另有成功 run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49506438470>
-- v0.0.38 code build HEAD：`09d56f511ea442b1f20357d6c346ad5b03c2ec3e`; latest branch HEAD now `cd55d2b...` due release-note-only change.
+- v0.0.38 final successful build HEAD：`cd55d2b26671e354a9704892b424df19efe56534`.
 
 ### Custom Plugin Repository
 
@@ -209,8 +209,8 @@
 |---|---|---|
 | v0.0.38 source code | Implemented | Dual Currency Exchange layout parser + target Item ID matching |
 | .NET 10 / Dalamud API 15 build | Passed | Actions run 49512162933 on code HEAD 09d56f5… |
-| Latest workflow release-note commit build | In progress at last check | SHA cd55d2b…; verify before final delivery |
-| Plugin package / ZIP | Uploaded | Release v0.0.38, initial asset 126,334 bytes; latest push rebuild pending |
+| Latest workflow release-note commit build | Passed | Actions run 49512577328 on SHA cd55d2b… |
+| Plugin package / ZIP | Passed | Release v0.0.38, final asset 126,322 bytes |
 | GuildhestLooper pluginmaster | Updated | PoeticsFactory 0.0.38.0, manifest commit 912b46b… |
 | PR #3 | Open / Draft | Head should now be cd55d2b…; not merged |
 | Five vendor catalog | Implemented | Full in-game routes still need verification |
@@ -264,3 +264,13 @@
 - GuildhestLooper custom repo manifest updated to 0.0.38.0 in commit `912b46b5bcd295ddcd0ec9442c75938e62e0a822`; all Install / Update / Testing links point to v0.0.38 ZIP.
 - PR #3 remains Open / Draft / not merged. Latest head expected `cd55d2b...`.
 - In-game outcome remains **unverified**. User must retest the same one-item Gear plan. Expected successful diagnostic: selected layout should show `target [itemId] matched`, Vendor opener should reach ShopReady, Purchase engine should show `Requested ...`, then non-zero SelectYesno price verification and inventory +1. If it still stops, ask for full Developer Tools screenshot showing the three new status fields and Dalamud log entries `Currency Exchange layout scan` / `Currency Exchange page did not resolve expected item`.
+
+### 2026-12-15 18:00 Asia/Taipei — v0.0.38 final build/release verification
+
+- Confirmed final push workflow run `49512577328` completed successfully on branch `test/v0.0.21-vnav-vendor-approach`, SHA `cd55d2b26671e354a9704892b424df19efe56534`.
+- All steps passed: .NET 10 setup, Dalamud API 15 install, restore/build, package verification, testing artifact upload, testing tag update, and GitHub Release upload.
+- Final Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.38>.
+- Final ZIP asset: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.38/poetics-factory-latest.zip>, size 126,322 bytes.
+- GuildhestLooper/main/pluginmaster.json was verified at `0.0.38.0` with Install / Update / Testing all pointing to the v0.0.38 ZIP (manifest commit `912b46b5bcd295ddcd0ec9442c75938e62e0a822`).
+- PR #3 is still Open / Draft / not merged, with head SHA `cd55d2b26671e354a9704892b424df19efe56534`.
+- The exact Accessories no-purchase game scenario remains unverified. Next user test: update to v0.0.38, repeat the single checked `Augmented Ironworks Earrings of Healing` workflow. Confirm the shop reader reports the expected Item ID matched and which AtkValue layout was selected; then confirm purchase request, non-zero SelectYesno cost and inventory +1.
