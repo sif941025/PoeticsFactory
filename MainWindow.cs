@@ -550,7 +550,7 @@ internal sealed class MainWindow : Window
         }
         else
         {
-            ImGui.TextDisabled($"Built-in gear set: Level {selectedProfile.GearLevel} · {selectedProfile.VendorRole}");
+            ImGui.TextDisabled($"Built-in Poetics vendor: Level {selectedProfile.GearLevel} · {selectedProfile.LocationName}");
         }
 
         ImGui.TextDisabled($"Vendor: {selectedProfile.NpcName}  ·  Base ID: {selectedProfile.NpcBaseId}");
