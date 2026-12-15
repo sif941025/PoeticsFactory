@@ -548,6 +548,28 @@ internal sealed unsafe class DutyAutomationController
         QueuePortaDecumana(now);
     }
 
+    private void StopFarmingAndStartGearExchange(string reason)
+    {
+        Stop(reason);
+
+        if (configuration.DeveloperModeEnabled)
+        {
+            Status = $"{reason} Developer Mode is enabled, so threshold-based purchases remain paused. Use the Gear tab's selected-gear test button to run the checked list.";
+            log.Information("Poetics purchase trigger reached while Developer Mode is enabled; automatic purchases were intentionally not started.");
+            return;
+        }
+
+        if (!exchangeProfiles.StartGearExchangeWorkflow(developerMode: false, out var message))
+        {
+            Status = $"{reason} Automatic gear exchange was not started: {message}";
+            log.Warning("Poetics trigger reached, but the multi-vendor gear exchange workflow did not start: {Reason}", message);
+            return;
+        }
+
+        Status = $"{reason} {message}";
+        log.Information("Poetics trigger reached; started the selected multi-vendor gear exchange workflow.");
+    }
+
     private void QueueNpcSupport(DateTime now)
     {
         if (now < nextNpcSupportAttemptUtc)
