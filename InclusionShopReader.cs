@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.RegularExpressions;
+using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
@@ -87,6 +90,8 @@ internal sealed class InclusionShopReader
                     CurrencyBalance = currencyAddon->AtkValues[CurrencyBalanceValueIndex].UInt;
                     var entryCount = Math.Min(count, MaxVisibleEntries);
                     var results = new List<ExchangeShopListing>(entryCount);
+                    var seenItemIds = new HashSet<uint>();
+                    var seenCallbackRows = new HashSet<uint>();
                     for (var i = 0; i < entryCount; i++)
                     {
                         var itemId = currencyAddon->AtkValues[CurrencyItemIdStartIndex + i].UInt;
@@ -97,6 +102,18 @@ internal sealed class InclusionShopReader
                         var name = item?.Name ?? $"Unknown item {itemId}";
                         var cost = currencyAddon->AtkValues[CurrencyCostStartIndex + i].UInt;
                         var rowIndex = currencyAddon->AtkValues[CurrencyRowIndexStartIndex + i].UInt;
+
+                        // The shop exposes visible-row arrays and a separate callback-row array.
+                        // Reject ambiguous or empty-cost rows instead of ever submitting an invalid exchange.
+                        if (cost == 0 || rowIndex >= 122 ||
+                            !seenItemIds.Add(itemId) || !seenCallbackRows.Add(rowIndex))
+                        {
+                            log.Warning(
+                                "Rejected suspicious Currency Exchange row {VisibleRow}: item {ItemId}, cost {Cost}, callback row {CallbackRow}.",
+                                i, itemId, cost, rowIndex);
+                            continue;
+                        }
+
                         results.Add(new ExchangeShopListing(
                             (int)rowIndex, itemId, name, 0, cost, 99, true));
                     }
@@ -166,8 +183,13 @@ internal sealed class InclusionShopReader
                 }
             }
 
-            var confirm = gameGui.GetAddonByName<AtkUnitBase>(ConfirmAddonName, 1);
-            IsPurchaseConfirmationOpen = confirm != null && confirm->IsVisible && confirm->IsReady;
+            var itemConfirm = gameGui.GetAddonByName<AtkUnitBase>(ConfirmAddonName, 1);
+            var yesNoConfirm = gameGui.GetAddonByName<AddonSelectYesno>("SelectYesno", 1);
+            var currencyConfirm = gameGui.GetAddonByName<AtkUnitBase>("ShopExchangeCurrencyDialog", 1);
+            IsPurchaseConfirmationOpen =
+                itemConfirm != null && itemConfirm->IsVisible && itemConfirm->IsReady ||
+                yesNoConfirm != null && yesNoConfirm->AtkUnitBase.IsVisible && yesNoConfirm->AtkUnitBase.IsReady ||
+                currencyConfirm != null && currencyConfirm->IsVisible && currencyConfirm->IsReady;
         }
 
         return IsShopOpen;
@@ -435,12 +457,18 @@ internal sealed class InclusionShopReader
                         return false;
                     }
 
-                    // ShopExchangeCurrency uses callback (0, row index, quantity).
+                    // Match the observed native ShopExchangeCurrency callback:
+                    // (Int 0, UInt row index, Int quantity), with close=true.
+                    // The amount is an Int; using UInt can produce an invalid zero-cost prompt.
                     var values = stackalloc AtkValue[3];
                     values[0] = new AtkValue { Type = AtkValueType.Int, Int = 0 };
                     values[1] = new AtkValue { Type = AtkValueType.UInt, UInt = (uint)listing.Index };
-                    values[2] = new AtkValue { Type = AtkValueType.UInt, UInt = (uint)quantity };
-                    addon->FireCallback(3, values);
+                    values[2] = new AtkValue { Type = AtkValueType.Int, Int = quantity };
+                    if (!addon->FireCallback(3, values, true))
+                    {
+                        message = "The game rejected the Currency Exchange purchase callback.";
+                        return false;
+                    }
                 }
                 else
                 {
@@ -496,45 +524,158 @@ internal sealed class InclusionShopReader
         return true;
     }
 
-    public bool TryConfirmPurchaseDialog(out string message)
+    public bool TryConfirmPurchaseDialog(
+        uint expectedItemId,
+        int expectedQuantity,
+        long expectedCurrencyCost,
+        string expectedCurrencyName,
+        out string message)
     {
         message = string.Empty;
+        if (expectedItemId == 0 || expectedQuantity <= 0 || expectedCurrencyCost <= 0 ||
+            string.IsNullOrWhiteSpace(expectedCurrencyName))
+        {
+            message = "Purchase confirmation was rejected because the expected item, quantity, or currency cost is invalid.";
+            return false;
+        }
+
         try
         {
             unsafe
             {
-                var addon = gameGui.GetAddonByName<AddonShopExchangeItemDialog>(ConfirmAddonName, 1);
-                if (addon == null || !addon->AtkUnitBase.IsVisible || !addon->AtkUnitBase.IsReady ||
-                    addon->AtkUnitBase.UldManager.LoadedState != AtkLoadState.Loaded)
+                // Poetics Currency Exchange uses an item-bearing SelectYesno prompt.
+                // Match the exact item and total cost before ever clicking the native Yes.
+                var yesNo = gameGui.GetAddonByName<AddonSelectYesno>("SelectYesno", 1);
+                if (yesNo != null && yesNo->AtkUnitBase.IsVisible && yesNo->AtkUnitBase.IsReady)
                 {
-                    message = "The native exchange confirmation dialog is not ready.";
-                    return false;
+                    var addon = (AtkUnitBase*)yesNo;
+                    if (addon->AtkValues == null || addon->AtkValuesCount != 22)
+                    {
+                        message = $"Rejected an unexpected SelectYesno layout ({addon->AtkValuesCount} values); no confirmation was sent.";
+                        return false;
+                    }
+
+                    var values = addon->AtkValues;
+                    if (values[12].Type != AtkValueType.Int || values[12].Int != 1 ||
+                        values[14].Type != AtkValueType.UInt || values[14].UInt != expectedItemId)
+                    {
+                        message = $"Rejected a different or unrecognized confirmation prompt. Expected item ID {expectedItemId}; the game prompt did not match.";
+                        return false;
+                    }
+
+                    var prompt = ReadAtkString(values, 0);
+                    var promptItemName = ReadAtkString(values, 15);
+                    var expectedItemName = catalog.FindItem(expectedItemId)?.Name;
+                    if (string.IsNullOrWhiteSpace(expectedItemName) ||
+                        !string.Equals(promptItemName, expectedItemName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        message = $"Rejected confirmation for an unexpected item name. Expected {expectedItemName ?? expectedItemId.ToString()}, received {promptItemName}.";
+                        return false;
+                    }
+
+                    if (!TryReadConfirmationCost(prompt, expectedCurrencyName, out var displayedCost))
+                    {
+                        message = $"Rejected the confirmation because its currency or price could not be verified. Prompt: {prompt}";
+                        log.Warning(
+                            "Rejected unverified exchange confirmation for item {ItemId}: prompt={Prompt}",
+                            expectedItemId, prompt);
+                        return false;
+                    }
+
+                    if (displayedCost != expectedCurrencyCost)
+                    {
+                        message = $"Rejected {expectedItemName}: the game prompt says {displayedCost:N0} {expectedCurrencyName}, but the live offer says {expectedCurrencyCost:N0}. No purchase was confirmed.";
+                        log.Warning(
+                            "Rejected exchange confirmation price mismatch for item {ItemId}: prompt cost {PromptCost}, live offer cost {ExpectedCost}, quantity {Quantity}.",
+                            expectedItemId, displayedCost, expectedCurrencyCost, expectedQuantity);
+                        return false;
+                    }
+
+                    var button = yesNo->YesButton;
+                    if (button == null || !button->IsEnabled || button->OwnerNode == null ||
+                        (button->OwnerNode->AtkResNode.NodeFlags & NodeFlags.Visible) == 0)
+                    {
+                        message = "The matching native Yes button is not visible or enabled yet.";
+                        return false;
+                    }
+
+                    button->ClickAddonButton(addon);
+                    message = $"Verified {expectedItemName} × {expectedQuantity} at {displayedCost:N0} {expectedCurrencyName}; clicked the native Yes button.";
+                    log.Information(
+                        "Confirmed Currency Exchange purchase for item {ItemId} ({ItemName}) x{Quantity} at {Cost} {Currency}.",
+                        expectedItemId, expectedItemName, expectedQuantity, displayedCost, expectedCurrencyName);
+                    return true;
                 }
 
-                var button = addon->ExchangeButton;
-                if (button == null || !button->IsEnabled || button->AtkComponentBase.OwnerNode == null)
+                // Keep support for the separate non-Gilshop item exchange dialog.
+                var itemDialog = gameGui.GetAddonByName<AddonShopExchangeItemDialog>(ConfirmAddonName, 1);
+                if (itemDialog != null && itemDialog->AtkUnitBase.IsVisible && itemDialog->AtkUnitBase.IsReady)
                 {
-                    message = "The native exchange confirmation button is not available or enabled.";
-                    return false;
+                    var button = itemDialog->ExchangeButton;
+                    if (button == null || !button->IsEnabled || button->OwnerNode == null)
+                    {
+                        message = "The native Item Exchange button is not available or enabled.";
+                        return false;
+                    }
+
+                    button->ClickAddonButton((AtkUnitBase*)itemDialog);
+                    message = "Clicked the native Item Exchange confirmation button.";
+                    log.Information("Clicked native ShopExchangeItemDialog Exchange button.");
+                    return true;
                 }
 
-                if (!TryDispatchRegisteredButtonClick(&button->AtkComponentBase.OwnerNode->AtkResNode))
+                if (gameGui.GetAddonByName<AtkUnitBase>("ShopExchangeCurrencyDialog", 1) is { } currencyDialog &&
+                    currencyDialog->IsVisible && currencyDialog->IsReady)
                 {
-                    message = "Could not dispatch the native Exchange button click.";
+                    message = "The game opened ShopExchangeCurrencyDialog, which requires a separately validated quantity layout. It was left untouched.";
                     return false;
                 }
             }
 
-            message = "Clicked the game's native Exchange button; waiting for inventory verification.";
-            log.Information("Clicked native Item Exchange confirmation button.");
-            return true;
+            message = "The native exchange confirmation dialog is not ready.";
+            return false;
         }
         catch (Exception ex)
         {
-            message = "Could not click the native Item Exchange confirmation button.";
-            log.Warning(ex, "Failed to click the native Item Exchange confirmation button.");
+            message = "Could not confirm the native exchange dialog.";
+            log.Warning(ex, "Failed to confirm the native Item Exchange purchase for item {ItemId}.", expectedItemId);
             return false;
         }
+    }
+
+    private static unsafe string ReadAtkString(AtkValue* values, int index)
+    {
+        if (values == null || index < 0)
+            return string.Empty;
+
+        var value = values[index];
+        if (value.Type is not (AtkValueType.String or AtkValueType.ManagedString or AtkValueType.ConstString) ||
+            value.String.Value == null)
+            return string.Empty;
+
+        var length = 0;
+        while (length < 2048 && value.String.Value[length] != 0)
+            length++;
+
+        return length == 2048
+            ? string.Empty
+            : SeString.Parse(new ReadOnlySpan<byte>(value.String.Value, length)).TextValue;
+    }
+
+    private static bool TryReadConfirmationCost(string prompt, string currencyName, out long cost)
+    {
+        cost = 0;
+        if (string.IsNullOrWhiteSpace(prompt) ||
+            !prompt.Contains(currencyName, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        var withoutCurrency = prompt.Replace(currencyName, string.Empty, StringComparison.OrdinalIgnoreCase);
+        var matches = Regex.Matches(withoutCurrency, @"[0-9]+(?:[,.' \u00A0\u202F][0-9]{3})*");
+        if (matches.Count != 1)
+            return false;
+
+        var digits = new string(matches[0].Value.Where(char.IsAsciiDigit).ToArray());
+        return long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out cost);
     }
 
 }
