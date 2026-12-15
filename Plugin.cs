@@ -168,6 +168,7 @@ public sealed class Plugin : IDalamudPlugin
         exchangeProfiles.RefreshExchangeShop();
         exchangeProfiles.TickVendorTravel();
         exchangeProfiles.TickVendorShopOpener();
+        exchangeProfiles.TickDeveloperPurchase();
         exchangeProfiles.TickAutomaticPurchase();
         stylist.Update();
         dependencies.TickVnav();
