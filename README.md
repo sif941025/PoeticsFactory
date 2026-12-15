@@ -81,7 +81,7 @@ Both SIF Shifts plugins use the same custom repository URL.
 ## Limitations and testing status
 
 - Both automatic purchasing and Developer Mode read only the currently selected Item Exchange page. Switch the category/subcategory in-game and run again for items on another page.
-- Test purchase requests open the native confirmation dialog; the user must review and confirm the transaction in-game. Automatic batch purchasing and automatic confirmation are not implemented yet.
+- Normal mode automatically confirms each native exchange dialog and verifies an inventory increase before proceeding. Developer Mode remains manual: its test buttons open the native confirmation dialog for the user to review and confirm.
 - Gear candidates are sourced from the game's live item/job/slot tables; the Poetics-series mapping should be validated on each game client/version.
 - Stylist does not purchase missing items.
 - CI build/package success is not the same as live-client validation. Duty registration, cutscene detection, VNAV-to-BossMod hand-off, TextAdvance control ownership and Stylist hand-off still require in-game testing.
@@ -142,8 +142,8 @@ Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學�
 
 ### 目前限制
 
-- Developer Mode 只掃描遊戲中目前選取的兌換分類／子分類；切換頁面後需要重新掃描。
-- 測試按鈕只會開啟原生確認視窗，最後交易仍由使用者在遊戲內檢查並確認；整批自動購買與自動按下確認尚未實作。
+- 自動購買與 Developer Mode 都只讀取目前開啟的兌換分類／子分類；若清單中有其他分類的商品，需切換分類後再次執行。
+- 正常模式會自動確認目前分類的商品，並在每次購買後驗證背包數量；Developer Mode 則保留單筆測試及人工確認。
 - 裝備候選使用遊戲內 Item／ClassJob／裝備欄位資料表，Poetics Item Series 的分類仍需要不同語言客戶端與版本實測。
 - Stylist 不會購買角色尚未持有的物品。
 - CI 編譯與封裝成功不代表遊戲內測試完成；副本登記、過場偵測、VNAV／BossMod 交接、TextAdvance 控制權及 Stylist 整合仍需實測。
