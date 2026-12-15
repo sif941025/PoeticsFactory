@@ -41,6 +41,14 @@ internal sealed class ExchangeProfileManager
         WaitingForInventory
     }
 
+    private enum GearWorkflowPhase
+    {
+        Idle,
+        Traveling,
+        Purchasing,
+        Advancing
+    }
+
     private DeveloperPurchasePhase developerPurchasePhase;
     private uint developerPurchaseItemId;
     private int developerPurchaseQuantity;
@@ -63,7 +71,17 @@ internal sealed class ExchangeProfileManager
     private DateTime automaticPurchasePageSwitchDeadlineUtc;
     private bool vendorShopReadyHandled;
 
+    private bool gearWorkflowRunning;
+    private bool gearWorkflowDeveloperMode;
+    private GearWorkflowPhase gearWorkflowPhase;
+    private List<string> gearWorkflowVendorIds = [];
+    private int gearWorkflowVendorCursor;
+    private string gearWorkflowStartError = string.Empty;
+    private int gearWorkflowCompletedVendorCount;
+
     public bool IsAutomaticPurchaseRunning => automaticPurchaseRunning;
+    public bool IsGearWorkflowRunning => gearWorkflowRunning;
+    public string GearWorkflowStatus { get; private set; } = "No gear exchange workflow has been started.";
     public string AutomaticPurchaseStatus { get; private set; } = "Automatic purchasing is idle.";
     public bool IsDeveloperPurchaseRunning => developerPurchasePhase != DeveloperPurchasePhase.Idle;
     public string DeveloperPurchaseStatus { get; private set; } = "Developer purchase test is idle.";
