@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.15] - 2026-12-15 (Testing)
+
+- Added normal-mode automatic purchasing for enabled exchange-list items on the currently visible Item Exchange page.
+- Automatically requests and confirms the native exchange dialog, then verifies an inventory increase before proceeding to the next purchase.
+- Added safeguards for login, selected vendor identity, territory, live shop availability, currency reserve, quantity limits, timeouts and manual stop.
+- Keeps Developer Mode separate: its individual test purchases still open the native confirmation without auto-confirming.
+- Corrected the InclusionShop callback argument layout and fixed configuration saves to retain schema version 6.
+
+
 ## [0.0.14] - 2026-12-15 (Testing)
 
 - Removed NPC approach waypoint capture, VNAV navigation and VNAV stop-range controls from exchange profiles. Users walk to the vendor and open its exchange window themselves.
