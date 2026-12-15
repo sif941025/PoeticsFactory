@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.36] - 2026-12-15 (Testing)
+
+- Moved the global checked-gear multi-vendor test into the Developer Tools window, directly below the Developer Mode checkbox, with a prominent "TEST ALL CHECKED GEAR — ALL VENDORS" action.
+- Displays the full gear-plan item/vendor counts, real-currency warning and live cross-vendor progress in the Developer Tools window; the action changes to a stop button while a workflow is running.
+- Retains the Gear-tab entry point as a second location. The existing single-item saved-profile test and current-page live-offer tests remain available below.
+- No purchase logic changed from v0.0.35. The multi-vendor workflow still uses real Poetics, respects the reserve, skips owned items and verifies inventory after purchase.
+- CI success verifies compilation and package integrity; live-client interaction still needs the user's in-game test.
+
 ## [0.0.35] - 2026-12-15 (Testing)
 
 - Implemented threshold-triggered gear exchange: after the current duty exits and no next duty is queued, the farming loop stops and the plugin builds a route from every enabled, missing item in the global Gear checklist.
