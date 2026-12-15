@@ -20,7 +20,7 @@ internal sealed class InclusionShopReader
     private const int EntryCountValueIndex = 298;
     private const int FirstEntryValueIndex = 300;
     private const int EntryStride = 18;
-    private const int CurrencyBalanceValueIndex = 297;
+    private const int InclusionCurrencyBalanceValueIndex = 297;
     private const int ItemIdOffset = 0;
     private const int OwnedOffset = 4;
     private const int CostOffset = 11;
@@ -127,7 +127,7 @@ internal sealed class InclusionShopReader
                 {
                     IsShopOpen = true;
                     shopKind = ExchangeShopKind.InclusionShop;
-                    CurrencyBalance = addon->AtkValues[CurrencyBalanceValueIndex].UInt;
+                    CurrencyBalance = addon->AtkValues[InclusionCurrencyBalanceValueIndex].UInt;
                     var entryCount = Math.Min((int)addon->AtkValues[EntryCountValueIndex].UInt, MaxVisibleEntries);
                     var results = new List<ExchangeShopListing>(entryCount);
 
