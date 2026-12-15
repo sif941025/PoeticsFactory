@@ -4,7 +4,7 @@
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-15 18:00 (Asia/Taipei)**
+> Last updated: **2026-12-15 18:08 (Asia/Taipei)**
 
 ---
 
@@ -53,10 +53,10 @@
 
 ### 最新測試版
 
-- Version：`0.0.38`
-- AssemblyVersion：`0.0.38.0`
-- Release：<https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.38>
-- ZIP：<https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.38/poetics-factory-latest.zip>
+- Version：`0.0.39`
+- AssemblyVersion：`0.0.39.0`
+- Release：待 v0.0.39 CI 成功後確認（tag 預期為 `poetics-v0.0.39`）
+- ZIP：待 v0.0.39 CI 成功後確認
 - v0.0.38 latest ZIP size：126,322 bytes（final successful push build on cd55d2b…）
 - v0.0.38 final verified successful build run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49512577328>
 - Run ID：`49512577328`（final SHA `cd55d2b...`; compilation, package verification, artifact upload, testing tag update and Release upload all succeeded）
@@ -69,7 +69,7 @@
 
 - Repository：<https://github.com/sif941025/GuildhestLooper>
 - Manifest：<https://github.com/sif941025/GuildhestLooper/blob/main/pluginmaster.json>
-- PoeticsFactory 已更新為 `0.0.38.0`。
+- PoeticsFactory manifest 目前為 `0.0.38.0`；v0.0.39 CI 成功後需更新。
 - Manifest update commit：`912b46b5bcd295ddcd0ec9442c75938e62e0a822`
 - Install / Update / Testing URLs 都指向 v0.0.38 ZIP。
 - GuildhestLooper 的其他插件項目必須保留；修改 manifest 時只更新 PoeticsFactory entry，不可覆蓋其他插件。
@@ -207,24 +207,42 @@
 
 | 項目 | 狀態 | 說明 |
 |---|---|---|
-| v0.0.38 source code | Implemented | Dual Currency Exchange layout parser + target Item ID matching |
-| .NET 10 / Dalamud API 15 build | Passed | Actions run 49512162933 on code HEAD 09d56f5… |
+| v0.0.39 source code | Implemented, CI pending | 16-value SelectYesno parsing, singular/plural currency matching, native Yes dispatch, tab event-kind agnostic |
+| .NET 10 / Dalamud API 15 build | In progress | Actions run 49515189145 on v0.0.39 documentation HEAD cd8a380… |
 | Latest workflow release-note commit build | Passed | Actions run 49512577328 on SHA cd55d2b… |
-| Plugin package / ZIP | Passed | Release v0.0.38, final asset 126,322 bytes |
-| GuildhestLooper pluginmaster | Updated | PoeticsFactory 0.0.38.0, manifest commit 912b46b… |
+| Plugin package / ZIP | Pending | v0.0.39 push build running |
+| GuildhestLooper pluginmaster | Pending update | Currently 0.0.38.0; update only after v0.0.39 release succeeds |
 | PR #3 | Open / Draft | Head should now be cd55d2b…; not merged |
 | Five vendor catalog | Implemented | Full in-game routes still need verification |
 | Weapons / Armor / Accessories switching | Implemented | Accessories selection confirmed in user's screenshot; purchase handoff failed |
 | Currency Exchange dual AtkValue layouts | Implemented in v0.0.38 | Reads standard 1066/456/1310 and shifted -2 1064/454/1308; expected Item ID selects layout |
 | Developer Tools live diagnostics | Implemented in v0.0.38 | Shows Vendor interaction, Purchase engine, Live shop reader |
-| Currency Exchange purchase callback + SelectYesno validation | Implemented in v0.0.37 | Must still be verified in-game |
-| Developer one-item purchase | Pending in-game test | Next priority after verifying v0.0.38 resolves target offer |
-| All-vendor cross-series purchase | Pending in-game test | Test after one item purchases |
+| Currency Exchange purchase callback + SelectYesno validation | Updated in v0.0.39 | 16-value structure and event dispatch corrected; needs live validation |
+| Developer one-item purchase | Pending in-game test | Retest Armor 345 prompt auto-confirm and inventory +1 |
+| All-vendor cross-series purchase | Pending in-game test | Retest Accessories after a single-item confirmation succeeds |
 | Threshold-triggered farm → exchange | Pending in-game test | Last |
 
 ---
 
 ## 8. Append-only Session Log
+
+
+### 2026-12-15 18:08 Asia/Taipei — v0.0.39 SelectYesno purchase stall and Accessories tab fix
+
+- User supplied a new in-game screenshot. Currency Exchange Armor page is selected, and the native prompt explicitly reads `Exchange 345 Allagan tomestones of poetics for the following item?` for **Augmented Ironworks Leg Guards of Aiming**. The user reports that they did not press anything and the plugin did not confirm/purchase it. They also report that when the checked item is on other pages such as Accessories, no confirmation dialog appears.
+- Root cause #1 confirmed from official FFXIVClientStructs source for `AddonSelectYesno`: generic yes/no uses 12 AtkValues; the item-bearing `CollectibleAtkValues` layout has 16 AtkValues, with marker at index 12, Item ID at 14 and ItemName at 15. v0.0.38 incorrectly required exactly 22 values, so it rejected the real prompt every tick and never pressed Yes. Source inspected: <https://github.com/aers/FFXIVClientStructs/blob/7032db42d8ba803df288fd34d070a035c44abe85/FFXIVClientStructs/FFXIV/Client/UI/AddonSelectYesno.cs>.
+- Root cause #2: Item sheet currency name may be singular `Allagan Tomestone of Poetics`, while the English confirmation prompt says plural `Allagan tomestones of poetics`. Previous exact text matching rejected the visible 345- / 280-Poetics prompt.
+- Root cause #3 (likely relevant to Accessories): the UI event helper required `AtkEventType.ButtonClick`; registered radio-tab controls may use another event kind (e.g. MouseClick). The helper now dispatches the event actually registered on the target node for the owning addon, without mutating a copied event. The Yes action has native `FireCallbackInt(0)` fallback, but only after all item, currency and price validation passes.
+- Implemented in `InclusionShopReader.cs`:
+  - Accepts item-bearing SelectYesno AtkValuesCount >= 16, requires the collectible marker at index 12, reads item ID index 14 and item name index 15.
+  - Accepts raw Item ID or the documented +500,000 encoding, only if normalized localized item name also matches.
+  - Reads prompt from the native PromptText node.
+  - Parses total cost after the English word `Exchange`, and allows English singular/plural Tomestone wording while still requiring expected currency identity and exact cost.
+  - Uses actual registered node event type for tabs/buttons; falls back to SelectYesno callback 0 only when the validated Yes button event cannot be dispatched.
+- Version bumped to v0.0.39 / AssemblyVersion 0.0.39.0. README, CHANGELOG and Release body updated. Source commit: `4f9e2ab7807a1df350921adfc55f6c9fadac4b6c`; later version/docs commits currently headed by `cd8a380e10a201650912b1e097dd5c24f0dab8da`.
+- Latest push CI run `49515189145` on SHA `cd8a380...` was in progress at the time of this log update. Some earlier concurrent push runs were cancelled by workflow concurrency; do not treat them as failures of the code itself. Wait for run 49515189145 and verify full build/package/release.
+- After CI success: verify Release v0.0.39 ZIP; update GuildhestLooper/main/pluginmaster.json to 0.0.39.0; update PR #3 body; update this log with exact run/asset size/manifest commit.
+- In-game test priority: first retest the Armor case where the 345-Poetics confirmation is visible; expected action is auto-click Yes then inventory +1. Next test a single Accessories item (Earrings) and confirm the Accessories tab selection produces a prompt and completes the same verification. Do not claim either is fixed until user verifies inventory +1.
 
 ### 2026-12-15 17:24 Asia/Taipei — 建立長期 AI 交接紀錄
 
