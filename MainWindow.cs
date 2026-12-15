@@ -19,6 +19,7 @@ internal sealed class MainWindow : Window
     private readonly StylistIntegration stylist;
     private readonly ExchangeProfileManager exchangeProfiles;
     private readonly Action saveConfiguration;
+    private readonly Action openDeveloperWindow;
 
     public MainWindow(
         PluginConfiguration configuration,
@@ -27,7 +28,8 @@ internal sealed class MainWindow : Window
         PoeticsBalanceReader poeticsBalance,
         StylistIntegration stylist,
         ExchangeProfileManager exchangeProfiles,
-        Action saveConfiguration)
+        Action saveConfiguration,
+        Action openDeveloperWindow)
         : base("Poetics Factory")
     {
         this.configuration = configuration;
@@ -37,6 +39,7 @@ internal sealed class MainWindow : Window
         this.stylist = stylist;
         this.exchangeProfiles = exchangeProfiles;
         this.saveConfiguration = saveConfiguration;
+        this.openDeveloperWindow = openDeveloperWindow;
         Size = new Vector2(760, 760);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
@@ -66,7 +69,7 @@ internal sealed class MainWindow : Window
     {
         ImGui.TextColored(AccentColor, "POETICS FACTORY");
         ImGui.SameLine();
-        ImGui.TextDisabled("v0.0.15  |  TESTING");
+        ImGui.TextDisabled("v0.0.16  |  TESTING");
         ImGui.Text("Tomestone farming and exchange manager");
         ImGui.Separator();
     }
@@ -459,7 +462,9 @@ internal sealed class MainWindow : Window
             exchangeProfiles.SetDeveloperModeEnabled(developerMode);
         if (developerMode)
         {
-            ImGui.TextColored(WarningColor, "Developer Mode is enabled. Test buttons open the game's native purchase confirmation; you must review and confirm it in-game.");
+            ImGui.TextColored(WarningColor, "Developer Mode is enabled. Test actions open the game's native purchase confirmation; you must review and confirm it in-game.");
+            if (ImGui.Button("Open Developer Tools window", new Vector2(240, 30)))
+                openDeveloperWindow();
         }
 
         if (ImGui.Button("Record current target NPC", new Vector2(220, 30)))
