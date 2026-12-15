@@ -1,0 +1,233 @@
+# AI_LOG — Poetics Factory 專案持續交接紀錄
+
+> **這份檔案是 Poetics Factory 的長期 AI 開發交接紀錄（Source of Truth for AI Handoff）。**
+> 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
+>
+> Canonical path: `main/AI_LOG.md`
+> Last updated: **2026-12-15 17:24 (Asia/Taipei)**
+
+---
+
+## 0. 給下一個 AI 對話的第一條指令
+
+先閱讀本檔，然後依序確認：
+
+1. Repository：`https://github.com/sif941025/PoeticsFactory`
+2. 主要開發分支：`test/v0.0.21-vnav-vendor-approach`
+3. 最新開發分支 HEAD、PR #3、最近一次 GitHub Actions、最新 Release。
+4. `GuildhestLooper/main/pluginmaster.json` 中 PoeticsFactory 的版本與下載連結。
+5. 確認本紀錄中的狀態是否已被新 Commit、Release、使用者遊戲內測試或新問題覆蓋。
+
+**重要：目前 repository 的預設 `main` 分支仍是舊版 v0.0.14，並不是目前的主開發程式碼。** 目前 v0.0.37 的實際程式碼位於 `test/v0.0.21-vnav-vendor-approach`。不要因為 GitHub 預設開啟 main，就在未檢查的情況下把舊版 main 當成最新程式碼。
+
+---
+
+## 1. 專案基本資料
+
+- 專案：Poetics Factory
+- Repository：`sif941025/PoeticsFactory`
+- 類型：FFXIV Dalamud Plugin
+- 開發環境：Dalamud API 15、.NET 10、`net10.0-windows`
+- 主要功能：The Porta Decumana 詩學農場流程、詩學餘額／門檻管理、裝備規劃、跨 NPC 詩學兌換。
+- 插件使用者的目標：在詩學達到設定門檻後停止繼續排本，改為前往需要的詩學 NPC，兌換 Gear 頁面勾選且尚未持有的裝備。
+- 使用者玩 FFXIV International Server。UI 名稱、遊戲資料與 Item ID 應以遊戲實際資料為準。
+
+## 2. Branch / PR / Release 現況（2026-12-15）
+
+### 主要開發分支
+
+- Branch：`test/v0.0.21-vnav-vendor-approach`
+- HEAD：`e4e42e41f0920db97f5600e3996f8b15c3d41a74`
+- Branch URL：<https://github.com/sif941025/PoeticsFactory/tree/test/v0.0.21-vnav-vendor-approach>
+- 這是 v0.0.37 的實際來源分支。程式修改應先確認使用者目前要繼續的分支，再在這個開發分支上工作；不要直接修改舊版 main 的程式碼。
+
+### Pull Request
+
+- PR #3：<https://github.com/sif941025/PoeticsFactory/pull/3>
+- Title：Complete Poetics exchange across all five vendor levels with automatic confirmation
+- Base：`feature/automatic-exchange-purchasing`
+- Head：`test/v0.0.21-vnav-vendor-approach`
+- 狀態：**Open / Draft / 尚未合併**
+- PR head SHA：`e4e42e41f0920db97f5600e3996f8b15c3d41a74`
+- 不要宣稱 PR 已合併。若後續 PR 狀態改變，請重新查 GitHub。
+
+### 最新測試版
+
+- Version：`0.0.37`
+- AssemblyVersion：`0.0.37.0`
+- Release：<https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.37>
+- ZIP：<https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.37/poetics-factory-latest.zip>
+- ZIP size：124,144 bytes
+- Latest verified successful build run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49506428078>
+- Run ID：`49506428078`
+- Result：**Build, package verification, ZIP upload, testing tag update, GitHub Release upload all succeeded.**
+- 同一 HEAD 另有成功 run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49506438470>
+- 最新成功 build 的 HEAD：`e4e42e41f0920db97f5600e3996f8b15c3d41a74`
+
+### Custom Plugin Repository
+
+- Repository：<https://github.com/sif941025/GuildhestLooper>
+- Manifest：<https://github.com/sif941025/GuildhestLooper/blob/main/pluginmaster.json>
+- PoeticsFactory 已更新為 `0.0.37.0`。
+- Manifest update commit：`7f441a1c568356c6f07bff9c6b60beee620cadcb`
+- Install / Update / Testing URLs 都指向 v0.0.37 ZIP。
+- GuildhestLooper 的其他插件項目必須保留；修改 manifest 時只更新 PoeticsFactory entry，不可覆蓋其他插件。
+
+### 預設 main 分支注意事項
+
+- Repository default branch：`main`
+- main HEAD（本紀錄建立時）：`a2fa2422b94482ffbcc7f73b3635a25ee7a8c941`
+- main 的 `PoeticsFactory.csproj` 仍為 v0.0.14。
+- main README / CHANGELOG 也仍描述 v0.0.14。
+- **main 是舊線，v0.0.37 開發不在 main。** 本檔放在 main 是為了長期保留交接紀錄；這不代表應把 v0.0.37 程式碼或功能描述誤認為已經合併至 main。
+
+---
+
+## 3. 目前已實作的功能概覽
+
+### 五組詩學裝備商人
+
+| Gear Level | 裝備系列 | NPC | 區域 | NPC Base ID |
+|---:|---|---|---|---:|
+| 50 | Ironworks | Auriana | Mor Dhona | 1008119 |
+| 60 | Shire | Hismena | Idyllshire | 1012228 |
+| 70 | Scaevan | Enna | Rhalgr's Reach | 1019450（alternate 1036847） |
+| 80 | Cryptlurker | Aymark | Eulmore | 1027564（alternate 1031408） |
+| 90 | Credendum | Cihanti | Radz-at-Han | 1037301 |
+
+### Gear planner / exchange workflow
+
+- Gear planner 依 Combat Job、Gear Level、Equipment Slot 篩選；使用穩定的 Item ID，顯示名稱讀取遊戲資料語言。
+- 已勾選裝備會指派至正確的內建 Poetics vendor profile。
+- 跨 NPC workflow 依需要兌換的系列安排商人，使用 Lifestream 前往區域與 VNAV 接近 NPC。
+- Currency Exchange 有 Weapons、Armor、Accessories 等不同頁面，程式有切頁邏輯。
+- InclusionShop 商品使用 AgentInclusionShop 資料選擇對應分類／子頁。
+- 自動兌換及 Developer Mode 測試都必須先檢查商品、背包持有量、可用詩學與保留量。
+- 購買後必須驗證背包數量增加，才可以回報成功。
+- Developer Tools 有全域勾選裝備測試入口：`TEST ALL CHECKED GEAR — ALL VENDORS`；Gear 頁也保留同一入口。
+- 全域測試會花費真實詩學，不是模擬器；使用者應先只選一件物品測試。
+- Farming 在門檻觸發後完成目前 duty 並停止繼續 re-queue，兌換完成後不會自動重啟 farming。
+
+---
+
+## 4. 目前最重要的 Bug：Currency Exchange 顯示 0 詩學而沒有購買
+
+### 使用者回報與證據
+
+- 使用者在 v0.0.36 遊戲內測試後，傳來原生 Currency Exchange 確認畫面。
+- 選中的商品是 **Augmented Ironworks Brais of Aiming**。
+- 遊戲彈窗顯示：`Exchange 0 Allagan tomestones of poetics for the following item?`
+- 使用者確認沒有成功購買。
+- 因此 v0.0.36 不能視為成功完成交易；畫面有跳出確認視窗不等於交易成功。
+
+### v0.0.37 已做的程式修正
+
+1. **Currency Exchange callback 參數**
+   - 原先程式將 quantity 送為 `AtkValueType.UInt`，而可比對的 Currency Exchange 實作使用 `Int 0`、`UInt callback row`、`Int quantity`。
+   - callback 改為 `addon->FireCallback(3, values, true)`，即傳入正確的數量型別與 close flag。
+2. **商品列防呆**
+   - 零成本商品列不加入可購買清單。
+   - 重複 Item ID 或重複 callback index 的可疑資料列會被拒絕。
+   - 發出購買請求前再次檢查價格，價格為 0 就不送出 callback。
+3. **真正的確認視窗辨識**
+   - Poetics Currency Exchange 使用帶商品資料的 `SelectYesno`，先前只監控 `ShopExchangeItemDialog` 不足以處理使用者截圖中的視窗。
+   - v0.0.37 改為辨識 `SelectYesno`。
+   - 確認前核對 22-value dialog layout、商品 Item ID、在地化商品名稱、詩學貨幣名稱及彈窗顯示總成本。
+   - 彈窗成本必須等於 live offer 成本 × 請求數量，否則不按 Yes。
+   - 0 成本、商品不符、貨幣不符、價格無法解析或 layout 不符時，不會自動確認。
+4. **UI event dispatch**
+   - ButtonClick event 必須屬於正確 addon 的 event listener，避免把另一個視窗的 event 派送到目前的按鈕上。
+5. **其他確認視窗**
+   - 獨立的 `ShopExchangeItemDialog` 保留自己的確認處理。
+   - `ShopExchangeCurrencyDialog` 若出現，因數量 layout 尚未獨立驗證，目前採取保留視窗、不自動確認的 fail-closed 行為。
+
+### v0.0.37 尚未完成的事
+
+- CI 成功只證明 C# 編譯與 package integrity，不證明遊戲內 callback 真的能完成交易。
+- **尚未取得使用者回報，證實 v0.0.37 已顯示正確的非零詩學成本並成功購買。**
+- 下一個 AI 不可說「購買已修好」或「五個商人都已實測成功」；應說「已修正程式並通過 CI，等待 v0.0.37 遊戲內驗證」。
+
+---
+
+## 5. 下一次遊戲內測試計畫（優先順序）
+
+1. 先透過自訂 repo 更新至 v0.0.37，確認插件標題顯示 `v0.0.37`。
+2. 暫時只勾選 **一件** 尚未持有的裝備，不要一次勾選整套。
+3. 優先使用 Developer Tools 的 live-offer 單件測試（`Test exchange ×1`），保持 NPC、商品頁面與商品都可見。
+4. 觀察原生確認視窗：
+   - 若顯示合理的非零詩學價格，讓插件依核對結果自動確認。
+   - 若仍顯示 `Exchange 0`，不要手動按 Yes；留下原生視窗與插件 Developer Purchase Status 截圖。
+   - 若狀態顯示商品／貨幣／價格不匹配，保留完整訊息。
+5. 確認該商品背包數量確實增加 1，並檢查詩學餘額變化。
+6. 單件成功後，再分別測試 Weapons、Armor、Accessories 頁面與其他 vendor。
+7. 單件流程穩定後，才測全域 `TEST ALL CHECKED GEAR — ALL VENDORS`；最後再驗證門檻觸發的完整 farm-to-exchange 流程。
+
+---
+
+## 6. AI 開發工作規範（每個新對話都必須遵守）
+
+### 開始工作前
+
+- 先讀本檔，不能只看聊天摘要。
+- 重新查 GitHub 的 active branch HEAD、PR 狀態、最新 Actions、Release、pluginmaster.json。
+- 修改前必須 fetch 該檔案最新內容與 SHA；不可使用過期檔案內容直接覆蓋。
+- 先確認目前工作分支。除非使用者明確要求，不要把舊版 main 當作 v0.0.37 的程式碼工作線。
+- 不可憑印象宣稱某功能已實測。分清楚「程式已實作」、「CI 已通過」、「使用者遊戲內已驗證」。
+
+### 工作過程中
+
+- 每完成一個重要程式修改、修 bug、CI 結果、release 或使用者遊戲測試，就應更新本檔。
+- 記錄精確日期時間（Asia/Taipei）、branch、commit SHA、改動檔案、CI run、release URL，以及哪些部分仍未驗證。
+- 發生 build failure 時，記錄錯誤摘要、修正 commit 與最後成功的 CI run；不要把失敗紀錄刪掉。
+- 使用者提供新截圖或測試結論時，將觀察結果與實際版本一起記錄。
+- 不可在未驗證 ZIP、Release 與 pluginmaster 更新前宣稱「已發布」。
+
+### 每個工作階段結束前
+
+- 更新本檔「目前狀態」及「下一步」。
+- 在下方「Append-only Session Log」追加一筆紀錄，不要刪除舊紀錄。
+- 將本檔 commit 至 GitHub。
+- 若有需要，在 active development branch 的 README 保留本檔連結，讓下一個對話容易找到。
+- 最後向使用者回報本次紀錄的 GitHub 連結與 commit SHA。
+
+### 不可做的事
+
+- 不可只把重要工作留在聊天記錄。
+- 不可覆寫或刪除既有 session log。
+- 不可把 build success 當成 in-game purchase success。
+- 不可在價格為 0 或交易內容未核實時自動按確認。
+- 不可未確認當前分支就直接改 main。
+- 不可為了讓 log 看起來完整而編造測試結果。
+
+---
+
+## 7. 目前狀態速查表
+
+| 項目 | 狀態 | 說明 |
+|---|---|---|
+| v0.0.37 source code | Implemented | 開發分支 HEAD 為 e4e42e4… |
+| .NET 10 / Dalamud API 15 build | Passed | Actions run 49506428078 |
+| Plugin package / ZIP | Passed | Release asset 已上傳 |
+| GuildhestLooper pluginmaster | Updated | PoeticsFactory 0.0.37.0 |
+| PR #3 | Open / Draft | 尚未合併 |
+| 五組 vendor catalog | Implemented | 實際全流程仍需分別驗證 |
+| Weapons / Armor / Accessories switching | Implemented | 等待遊戲內完整驗證 |
+| Currency Exchange zero-cost callback fix | Implemented | v0.0.37，等待遊戲內確認 |
+| SelectYesno item/price validation | Implemented | 價格不符時 fail closed |
+| Developer one-item purchase | Pending in-game test | 最優先 |
+| All-vendor cross-series purchase | Pending in-game test | 單件成功後測 |
+| Threshold-triggered farm → exchange | Pending in-game test | 最後測完整流程 |
+
+---
+
+## 8. Append-only Session Log
+
+### 2026-12-15 17:24 Asia/Taipei — 建立長期 AI 交接紀錄
+
+- 使用者明確要求：因為 ChatGPT 對話可能達到長度上限，必須在 GitHub 持續留下 AI LOG，讓新對話能延續開發。
+- 建立本檔作為 Poetics Factory 的 canonical handoff log，放在 repository 的預設 `main` 分支以便長期保留。
+- 已查證開發分支 `test/v0.0.21-vnav-vendor-approach` HEAD 為 `e4e42e41f0920db97f5600e3996f8b15c3d41a74`，v0.0.37 release 存在且 ZIP 已上傳。
+- 已查證 PR #3 為 Open / Draft，尚未合併；main source code 仍為 v0.0.14，因此 main 不是目前程式開發線。
+- 已查證 GuildhestLooper 自訂 repo 的 PoeticsFactory manifest 已指向 v0.0.37.0。
+- CI run 49506428078 成功；使用者尚未回報 v0.0.37 在遊戲內成功購買。
+- 下一步：先把本檔連結加入 main 與 active development branch 的 README，然後在下一個工作階段開始前重新讀取本檔。
