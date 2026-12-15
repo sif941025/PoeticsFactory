@@ -34,6 +34,20 @@ internal sealed class ExchangeProfileManager
         WaitingForInventory
     }
 
+    private enum DeveloperPurchasePhase
+    {
+        Idle,
+        WaitingForConfirmation,
+        WaitingForInventory
+    }
+
+    private DeveloperPurchasePhase developerPurchasePhase;
+    private uint developerPurchaseItemId;
+    private int developerPurchaseQuantity;
+    private int developerPurchaseBaselineCount;
+    private DateTime developerPurchaseDeadlineUtc;
+    private DateTime nextDeveloperPurchaseTickUtc;
+
     private bool automaticPurchaseRunning;
     private string automaticPurchaseProfileId = string.Empty;
     private List<uint> automaticPurchaseQueue = [];
@@ -51,6 +65,8 @@ internal sealed class ExchangeProfileManager
 
     public bool IsAutomaticPurchaseRunning => automaticPurchaseRunning;
     public string AutomaticPurchaseStatus { get; private set; } = "Automatic purchasing is idle.";
+    public bool IsDeveloperPurchaseRunning => developerPurchasePhase != DeveloperPurchasePhase.Idle;
+    public string DeveloperPurchaseStatus { get; private set; } = "Developer purchase test is idle.";
 
     public string Status { get; private set; } = "Built-in Poetics vendor locations are ready. No manual NPC recording is required for standard Poetics gear.";
     public string InventoryStatus { get; private set; } = "Inventory has not been scanned yet.";
@@ -526,7 +542,7 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
-        if (!shopReader.TryRequestPurchaseConfirmation(entry.ItemId, missing, out message))
+        if (!TryStartDeveloperPurchase(entry.ItemId, missing, out message))
             return false;
 
         Status = message;
@@ -554,10 +570,22 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
+        if (developerPurchasePhase != DeveloperPurchasePhase.Idle)
+        {
+            message = "A Developer Mode purchase test is still running.";
+            return false;
+        }
+
         if (!TryRecordTargetIsSelectedVendor(out message))
             return false;
 
         RefreshInventory(clientState.IsLoggedIn, force: true);
+        if (developerPurchasePhase != DeveloperPurchasePhase.Idle)
+        {
+            message = "A Developer Mode purchase test is still running.";
+            return false;
+        }
+
         if (inventoryReadFailed)
         {
             message = "Inventory could not be read safely; automatic purchasing was not started.";
@@ -1172,7 +1200,166 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
-        return shopReader.TryRequestPurchaseConfirmation(liveListing.ItemId, quantity, out message);
+        return TryStartDeveloperPurchase(liveListing.ItemId, quantity, out message);
+    }
+
+    private bool TryStartDeveloperPurchase(uint itemId, int quantity, out string message)
+    {
+        message = string.Empty;
+        if (developerPurchasePhase != DeveloperPurchasePhase.Idle)
+        {
+            message = "Another Developer Mode purchase test is already waiting for confirmation or inventory verification.";
+            return false;
+        }
+
+        if (automaticPurchaseRunning)
+        {
+            message = "Stop normal automatic purchasing before starting a Developer Mode test.";
+            return false;
+        }
+
+        RefreshInventory(clientState.IsLoggedIn, force: true);
+        if (inventoryReadFailed)
+        {
+            message = "Inventory could not be read safely; the test purchase was not requested.";
+            return false;
+        }
+
+        RefreshExchangeShop(force: true);
+        if (!shopReader.IsShopOpen || shopReader.IsPurchaseConfirmationOpen)
+        {
+            message = shopReader.IsPurchaseConfirmationOpen
+                ? "Close the existing exchange confirmation before starting another test."
+                : "Open the selected Poetics vendor's exchange window before testing.";
+            return false;
+        }
+
+        var listing = FindShopListing(itemId);
+        if (listing == null)
+        {
+            message = "The requested item is no longer present on the current exchange page. Scan the shop again.";
+            return false;
+        }
+
+        if (quantity <= 0 || (listing.MaxAmount > 0 && quantity > listing.MaxAmount))
+        {
+            message = $"Quantity must be between 1 and {Math.Max(1, listing.MaxAmount)}.";
+            return false;
+        }
+
+        var reserve = configuration.PoeticsReserve;
+        var spendable = Math.Max(0L, (long)shopReader.CurrencyBalance - reserve);
+        var required = listing.CostFor(quantity);
+        if (required > spendable)
+        {
+            message = $"Not enough Poetics after reserve. Needed {required:N0}; spendable {spendable:N0}.";
+            return false;
+        }
+
+        var baseline = GetOwnedCount(itemId);
+        if (!shopReader.TryRequestPurchaseConfirmation(itemId, quantity, out var requestMessage))
+        {
+            message = requestMessage;
+            return false;
+        }
+
+        developerPurchaseItemId = itemId;
+        developerPurchaseQuantity = quantity;
+        developerPurchaseBaselineCount = baseline;
+        developerPurchaseDeadlineUtc = DateTime.UtcNow.AddSeconds(10);
+        nextDeveloperPurchaseTickUtc = DateTime.UtcNow.AddMilliseconds(200);
+        developerPurchasePhase = DeveloperPurchasePhase.WaitingForConfirmation;
+        DeveloperPurchaseStatus = $"Requested {listing.Name} × {quantity}. Waiting for the native confirmation; Poetics Factory will press Exchange and verify inventory.";
+        message = DeveloperPurchaseStatus;
+        log.Information("Developer test purchase requested for item {ItemId} x{Quantity}; baseline inventory {Baseline}.",
+            itemId, quantity, baseline);
+        return true;
+    }
+
+    public void TickDeveloperPurchase()
+    {
+        if (developerPurchasePhase == DeveloperPurchasePhase.Idle ||
+            DateTime.UtcNow < nextDeveloperPurchaseTickUtc)
+            return;
+
+        var now = DateTime.UtcNow;
+        if (!clientState.IsLoggedIn)
+        {
+            StopDeveloperPurchase("Stopped because the character logged out.");
+            return;
+        }
+
+        RefreshInventory(clientState.IsLoggedIn, force: true);
+        if (inventoryReadFailed)
+        {
+            StopDeveloperPurchase("Stopped because inventory could not be read for test-purchase verification.");
+            return;
+        }
+
+        var currentCount = GetOwnedCount(developerPurchaseItemId);
+        var expectedCount = developerPurchaseBaselineCount + developerPurchaseQuantity;
+        if (currentCount >= expectedCount)
+        {
+            DeveloperPurchaseStatus = $"Verified test purchase: {catalog.FindItem(developerPurchaseItemId)?.Name ?? developerPurchaseItemId.ToString()} × {developerPurchaseQuantity}. Inventory {developerPurchaseBaselineCount} → {currentCount}.";
+            log.Information("Developer test purchase verified for item {ItemId}: {Baseline} -> {Current}.",
+                developerPurchaseItemId, developerPurchaseBaselineCount, currentCount);
+            developerPurchasePhase = DeveloperPurchasePhase.Idle;
+            return;
+        }
+
+        if (developerPurchasePhase == DeveloperPurchasePhase.WaitingForConfirmation)
+        {
+            shopReader.Refresh(force: true);
+            if (shopReader.IsPurchaseConfirmationOpen)
+            {
+                if (shopReader.TryConfirmPurchaseDialog(out var confirmMessage))
+                {
+                    developerPurchasePhase = DeveloperPurchasePhase.WaitingForInventory;
+                    developerPurchaseDeadlineUtc = now.AddSeconds(15);
+                    nextDeveloperPurchaseTickUtc = now.AddMilliseconds(500);
+                    DeveloperPurchaseStatus = $"Confirmed {catalog.FindItem(developerPurchaseItemId)?.Name ?? developerPurchaseItemId.ToString()}; waiting for the inventory count to increase.";
+                    log.Information("Auto-confirmed Developer Mode purchase of item {ItemId} x{Quantity}.",
+                        developerPurchaseItemId, developerPurchaseQuantity);
+                }
+                else if (now >= developerPurchaseDeadlineUtc)
+                {
+                    StopDeveloperPurchase($"Could not click the native Exchange button: {confirmMessage}");
+                }
+                else
+                {
+                    DeveloperPurchaseStatus = $"Waiting for native confirmation button: {confirmMessage}";
+                    nextDeveloperPurchaseTickUtc = now.AddMilliseconds(300);
+                }
+
+                return;
+            }
+
+            if (now >= developerPurchaseDeadlineUtc)
+            {
+                StopDeveloperPurchase("Stopped because the native purchase confirmation dialog did not appear.");
+                return;
+            }
+
+            DeveloperPurchaseStatus = "Waiting for the native exchange confirmation dialog...";
+            nextDeveloperPurchaseTickUtc = now.AddMilliseconds(200);
+            return;
+        }
+
+        if (now >= developerPurchaseDeadlineUtc)
+        {
+            StopDeveloperPurchase($"No inventory increase was detected for {catalog.FindItem(developerPurchaseItemId)?.Name ?? developerPurchaseItemId.ToString()}. Check the game message log and available inventory space.");
+            return;
+        }
+
+        DeveloperPurchaseStatus = $"Waiting for inventory verification: {currentCount}/{expectedCount}.";
+        nextDeveloperPurchaseTickUtc = now.AddMilliseconds(500);
+    }
+
+    private void StopDeveloperPurchase(string reason)
+    {
+        developerPurchasePhase = DeveloperPurchasePhase.Idle;
+        DeveloperPurchaseStatus = reason;
+        log.Information("Developer test purchase stopped: {Reason}", reason);
     }
 
     private int GetCurrencyExchangePageOrder(uint itemId)
