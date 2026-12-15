@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.28] - 2026-12-15 (Testing)
+
+- Fixed the v0.0.27 false-positive direct-interaction condition: being visible on screen no longer counts as being within NPC interaction range.
+- Direct NPC interaction is attempted only within 4.0 yalms. The shop opener independently enforces the same range and reports the current distance when too far away.
+- When farther away, VNAV now targets a short approach point 2.0 yalms from the NPC on the player's current side of the vendor counter, with a 0.4-yalm stop range, instead of routing to the NPC's actual position behind the counter.
+- The final approach can be refined up to three times if a VNAV path ends but the NPC is still outside interaction range; it stops with an explicit message rather than routing around the back of the stall.
+- The Developer Mode navigation diagnostic now uses the same front-side approach controller instead of pathing directly to the NPC's coordinates.
+- Once the player is within direct-interaction range, the plugin interacts with the live NPC, opens the Poetics exchange, selects the exact InclusionShop category/subcategory and continues the existing verified purchase flow.
+
 ## [0.0.27] - 2026-12-15 (Testing)
 
 - Vendor travel now attempts direct interaction immediately when the live NPC is on screen or within direct interaction range.
