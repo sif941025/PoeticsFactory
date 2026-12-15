@@ -6,7 +6,7 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.37` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.38` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
@@ -19,7 +19,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.37` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.38` |
 
 ## Features
 
@@ -122,7 +122,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941
 
 Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
 
-**目前測試版本：** `v0.0.37` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+**目前測試版本：** `v0.0.38` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
 
 ### 功能
 
@@ -163,7 +163,7 @@ Gear 頁籤是一份全局裝備清單，不需要手動記錄或選擇 NPC。�
 
 - 門檻觸發後的跨 NPC 兌換會依勾選物品自動切換 Currency Exchange 的 Weapons → Armor → Accessories 分頁，以及 InclusionShop 的分類／子分類。Developer Tools 的即時商品掃描與單筆可見商品測試，仍以目前畫面顯示的分頁為準。
 - 跨 NPC 兌換完成後，刷本會維持停止狀態；需要再次開始農場時，請手動啟動。
-- Currency Exchange 兌換會先比對遊戲原生 SelectYesno 的商品 ID、商品名稱、詩學貨幣名稱與總成本，全部相符才按 Yes；若確認視窗顯示 0 詩學、商品不符或價格不符，會保留視窗並停止該筆兌換，不會誤按或重複送出請求。成功確認後仍須驗證背包數量增加才回報成功。
+- Currency Exchange 同時讀取標準 AtkValue 版位與部分客戶端使用的前移兩格版位（1064/454/1308），依目標 Item ID 與有效商品資料選擇正確資料組。兌換前仍會比對原生 SelectYesno 的商品 ID、名稱、詩學貨幣及總成本；零成本或不符時不按 Yes。成功確認後仍須驗證背包數量增加才回報成功。
 - 裝備候選使用遊戲內 Item／ClassJob／裝備欄位資料表，Poetics Item Series 的分類仍需要不同語言客戶端與版本實測。
 - Stylist 不會購買角色尚未持有的物品。
 - CI 編譯與封裝成功不代表遊戲內測試完成；副本登記、過場偵測、VNAV／BossMod 交接、TextAdvance 控制權及 Stylist 整合仍需實測。
