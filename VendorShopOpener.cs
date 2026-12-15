@@ -12,9 +12,9 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 namespace PoeticsFactory;
 
 /// <summary>
-/// Opens the selected built-in Poetics vendor's native Item Exchange page.
-/// It interacts with the live NPC and selects the Poetics menu route for the
-/// first enabled item that is still missing from inventory.
+/// Opens the selected built-in Poetics vendor and selects the exact InclusionShop
+/// category/subcategory for a requested item. A visible NPC is interacted with
+/// immediately; VNAV is not required to reach a point behind the vendor counter.
 /// </summary>
 internal sealed unsafe class VendorShopOpener
 {
@@ -31,16 +31,19 @@ internal sealed unsafe class VendorShopOpener
     private OpenPhase phase;
     private string profileId = string.Empty;
     private uint territoryId;
+    private uint requestedItemId;
+    private string requestedItemName = "selected Poetics gear";
     private string vendorName = "Poetics vendor";
-    private string requestedCategory = "DoW";
     private DateTime deadlineUtc;
     private DateTime nextMenuActionUtc;
     private DateTime nextInteractionRetryUtc;
     private ulong vendorGameObjectId;
     private int interactionAttempts;
     private string lastSelectedMenu = string.Empty;
+    private string lastPageStatus = string.Empty;
 
     public bool IsRunning => phase != OpenPhase.Idle;
+    public bool ShopReady { get; private set; }
     public string Status { get; private set; } = "Vendor shop opener is idle.";
 
     public VendorShopOpener(
@@ -57,6 +60,19 @@ internal sealed unsafe class VendorShopOpener
         this.log = log;
         this.catalog = catalog;
         this.shopReader = shopReader;
+    }
+
+    public bool IsNpcVisible(IGameObject npc)
+    {
+        if (npc == null || !npc.IsValid())
+            return false;
+
+        var targetSystem = TargetSystem.Instance();
+        if (targetSystem == null)
+            return false;
+
+        var nativeNpc = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)npc.Address;
+        return targetSystem->IsObjectOnScreen(nativeNpc);
     }
 
     public bool TryStart(ExchangeProfile profile, uint itemId, out string message)
@@ -76,25 +92,9 @@ internal sealed unsafe class VendorShopOpener
             return false;
         }
 
-        if (shopReader.Refresh(force: true) && shopReader.IsShopOpen)
-        {
-            Status = shopReader.Listings.Count > 0
-                ? $"Item Exchange is already open with {shopReader.Listings.Count} live offers."
-                : "Item Exchange is open, but no live offers were read. Scan again and inspect the Dalamud log.";
-            message = Status;
-            return true;
-        }
-
         if (IsRunning)
         {
             message = "A vendor shop-opening sequence is already running.";
-            return false;
-        }
-
-        if (clientState.TerritoryType != profile.TerritoryId)
-        {
-            message = $"Travel to {profile.LocationName} first. Current territory: {clientState.TerritoryType}; vendor territory: {profile.TerritoryId}.";
-            Status = message;
             return false;
         }
 
@@ -106,38 +106,41 @@ internal sealed unsafe class VendorShopOpener
             return false;
         }
 
-        requestedCategory = ResolveExchangeCategory(item!);
-        var npc = objectTable
-            .Where(x => x != null && x.IsValid() && x.IsTargetable &&
-                        x.ObjectKind == ObjectKind.EventNpc && profile.MatchesNpc(x.BaseId))
-            .OrderBy(x => Vector3.Distance(x.Position, objectTable.LocalPlayer?.Position ?? x.Position))
-            .FirstOrDefault();
+        var shopAlreadyOpen = shopReader.Refresh(force: true) && shopReader.IsShopOpen;
+        IGameObject? npc = null;
+        var distance = 0f;
 
-        if (npc == null)
+        if (!shopAlreadyOpen)
         {
-            message = $"{profile.NpcName} was not found in the nearby object table. Use Travel to selected vendor first.";
-            Status = message;
-            return false;
-        }
+            if (clientState.TerritoryType != profile.TerritoryId)
+            {
+                message = $"Travel to {profile.LocationName} first. Current territory: {clientState.TerritoryType}; vendor territory: {profile.TerritoryId}.";
+                Status = message;
+                return false;
+            }
 
-        var player = objectTable.LocalPlayer;
-        if (player == null)
-        {
-            message = "The local player object is not available.";
-            Status = message;
-            return false;
-        }
+            npc = objectTable
+                .Where(x => x != null && x.IsValid() && x.IsTargetable &&
+                            x.ObjectKind == ObjectKind.EventNpc && profile.MatchesNpc(x.BaseId))
+                .OrderBy(x => Vector3.Distance(x.Position, objectTable.LocalPlayer?.Position ?? x.Position))
+                .FirstOrDefault();
 
-        var distance = Vector3.Distance(player.Position, npc.Position);
-        if (distance > MaxInteractDistance)
-        {
-            message = $"{profile.NpcName} is {distance:F1} yalms away. Walk closer or use vendor travel first.";
-            Status = message;
-            return false;
-        }
+            if (npc == null)
+            {
+                message = $"{profile.NpcName} was not found in the nearby object list. Use vendor travel first.";
+                Status = message;
+                return false;
+            }
 
-        try
-        {
+            var player = objectTable.LocalPlayer;
+            if (player == null)
+            {
+                message = "The local player object is not available.";
+                Status = message;
+                return false;
+            }
+
+            distance = Vector3.Distance(player.Position, npc.Position);
             var nativeNpc = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)npc.Address;
             var targetSystem = TargetSystem.Instance();
             if (targetSystem == null)
@@ -147,35 +150,53 @@ internal sealed unsafe class VendorShopOpener
                 return false;
             }
 
-            targetSystem->SetHardTarget(nativeNpc, false, false, 0);
-            // The return value is not a reliable indicator of whether the client opened
-            // the NPC conversation. Watch for the resulting menu/shop and retry without
-            // line-of-sight checking if the first interaction receives no response.
-            targetSystem->InteractWithObject(nativeNpc, true);
-        }
-        catch (Exception ex)
-        {
-            message = $"Could not interact with {profile.NpcName}.";
-            Status = message;
-            log.Warning(ex, "Could not interact with Poetics vendor {VendorName}.", profile.NpcName);
-            return false;
+            var visible = targetSystem->IsObjectOnScreen(nativeNpc);
+            if (distance > MaxInteractDistance && !visible)
+            {
+                message = $"{profile.NpcName} is {distance:F1} yalms away and not currently visible. Vendor travel will approach until the NPC can be interacted with directly.";
+                Status = message;
+                return false;
+            }
+
+            try
+            {
+                targetSystem->SetHardTarget(nativeNpc, false, false, 0);
+                // Try interaction immediately and bypass the line-of-sight check. This is
+                // intentional for NPCs behind counters/stalls where a navmesh route can
+                // incorrectly lead around the back of the vendor stand.
+                targetSystem->InteractWithObject(nativeNpc, false);
+            }
+            catch (Exception ex)
+            {
+                message = $"Could not interact with {profile.NpcName}.";
+                Status = message;
+                log.Warning(ex, "Could not interact with Poetics vendor {VendorName}.", profile.NpcName);
+                return false;
+            }
         }
 
         profileId = profile.Id;
         territoryId = profile.TerritoryId;
+        requestedItemId = itemId;
+        requestedItemName = item!.Name;
         vendorName = profile.NpcName;
-        deadlineUtc = DateTime.UtcNow.AddSeconds(18);
+        ShopReady = false;
+        deadlineUtc = DateTime.UtcNow.AddSeconds(25);
         nextMenuActionUtc = DateTime.MinValue;
         nextInteractionRetryUtc = DateTime.UtcNow.AddSeconds(2.5);
-        vendorGameObjectId = npc.GameObjectId;
-        interactionAttempts = 1;
+        vendorGameObjectId = npc?.GameObjectId ?? 0;
+        interactionAttempts = shopAlreadyOpen ? 0 : 1;
         lastSelectedMenu = string.Empty;
+        lastPageStatus = string.Empty;
         phase = OpenPhase.WaitingForMenuOrShop;
-        Status = $"Interacted with {vendorName}. Waiting for its Poetics exchange menu ({requestedCategory})...";
+
+        Status = shopAlreadyOpen
+            ? $"Item Exchange is already open. Finding the live page for {requestedItemName}..."
+            : $"Interacted directly with {vendorName} ({distance:F1} yalms). Waiting for its Poetics exchange menu...";
         message = Status;
         log.Information(
-            "Requested interaction with Poetics vendor {VendorName} (BaseId {BaseId}) at distance {Distance:F1}; requested category {Category}.",
-            vendorName, npc.BaseId, distance, requestedCategory);
+            "Started direct Poetics vendor interaction for {VendorName}, item {ItemId} ({ItemName}), distance {Distance:F1}, visible {Visible}.",
+            vendorName, itemId, requestedItemName, distance, npc != null && IsNpcVisible(npc));
         return true;
     }
 
@@ -200,25 +221,47 @@ internal sealed unsafe class VendorShopOpener
         shopReader.Refresh();
         if (shopReader.IsShopOpen)
         {
-            if (shopReader.Listings.Count > 0)
+            if (shopReader.TrySelectItemPage(requestedItemId, out var selectionChanged, out var selectionMessage))
             {
-                phase = OpenPhase.Idle;
-                Status = $"Opened {vendorName}'s Item Exchange — {shopReader.Listings.Count} live offers detected. You can scan and test an exchange.";
-                log.Information("Opened Poetics Item Exchange for {VendorName}; detected {OfferCount} live offers.",
-                    vendorName, shopReader.Listings.Count);
+                if (!string.Equals(selectionMessage, lastPageStatus, StringComparison.Ordinal))
+                {
+                    lastPageStatus = selectionMessage;
+                    Status = selectionMessage;
+                }
+
+                if (selectionChanged)
+                {
+                    nextMenuActionUtc = DateTime.UtcNow.AddMilliseconds(350);
+                    return;
+                }
+
+                shopReader.Refresh(force: true);
+                if (shopReader.Listings.Any(x => x.ItemId == requestedItemId))
+                {
+                    phase = OpenPhase.Idle;
+                    ShopReady = true;
+                    Status = $"Opened {vendorName}'s Item Exchange and selected the page containing {requestedItemName}. {shopReader.Listings.Count} live offers detected.";
+                    log.Information(
+                        "Opened Poetics Item Exchange for {VendorName}; item {ItemId} is visible in {OfferCount} live offers.",
+                        vendorName, requestedItemId, shopReader.Listings.Count);
+                    return;
+                }
+
+                Status = $"Selected the InclusionShop page for {requestedItemName}; waiting for its live listing to refresh...";
             }
             else
             {
-                Status = "Item Exchange window is open, but no offers have been parsed yet. Press Scan shop and inventory.";
+                Status = $"Item Exchange is open; resolving the category/subcategory for {requestedItemName}: {selectionMessage}";
             }
+
+            if (DateTime.UtcNow >= deadlineUtc)
+                Stop($"Timed out selecting the InclusionShop page for {requestedItemName}. {Status}");
             return;
         }
 
-        var menuVisible = false;
         if (DateTime.UtcNow >= nextMenuActionUtc &&
             TryReadMenu(out var addon, out var entries))
         {
-            menuVisible = true;
             var poeticsOptions = entries
                 .Select((entry, index) => (entry, index))
                 .Where(x => IsPoeticsMenuOption(x.entry))
@@ -226,36 +269,32 @@ internal sealed unsafe class VendorShopOpener
 
             if (poeticsOptions.Length == 0)
             {
-                Status = $"Vendor menu detected, but no Poetics exchange option matched. Menu: {string.Join(" | ", entries.Take(8))}";
-                return;
+                Status = $"Vendor menu detected, but no Poetics exchange option matched. Visible options: {string.Join(" | ", entries.Take(8))}";
             }
-
-            var categoryOption = poeticsOptions.FirstOrDefault(x => MatchesCategory(x.entry, requestedCategory));
-            if (categoryOption == default && poeticsOptions.Length != 1)
+            else
             {
-                Status = $"Found Poetics options, but could not safely identify {requestedCategory}. Menu: {string.Join(" | ", poeticsOptions.Select(x => x.entry))}";
-                return;
-            }
+                var selected = poeticsOptions.FirstOrDefault(x =>
+                    x.entry.Contains(requestedItemName, StringComparison.OrdinalIgnoreCase));
+                if (selected == default)
+                    selected = poeticsOptions[0];
 
-            var selected = categoryOption == default ? poeticsOptions[0] : categoryOption;
-            if (!string.Equals(selected.entry, lastSelectedMenu, StringComparison.Ordinal))
-            {
-                FireMenu(addon, selected.index);
-                lastSelectedMenu = selected.entry;
-                nextMenuActionUtc = DateTime.UtcNow.AddMilliseconds(800);
-                Status = $"Selected vendor menu: {selected.entry}. Waiting for Item Exchange...";
-                log.Information("Selected Poetics vendor menu option {MenuOption} for {VendorName}.",
-                    selected.entry, vendorName);
-                return;
+                if (!string.Equals(selected.entry, lastSelectedMenu, StringComparison.Ordinal))
+                {
+                    FireMenu(addon, selected.index);
+                    lastSelectedMenu = selected.entry;
+                    nextMenuActionUtc = DateTime.UtcNow.AddMilliseconds(800);
+                    Status = $"Selected vendor menu: {selected.entry}. Waiting for Item Exchange...";
+                    log.Information("Selected Poetics vendor menu option {MenuOption} for {VendorName}.",
+                        selected.entry, vendorName);
+                    return;
+                }
             }
         }
 
-        if (!menuVisible && string.IsNullOrEmpty(lastSelectedMenu) &&
-            interactionAttempts == 1 && DateTime.UtcNow >= nextInteractionRetryUtc)
+        if (interactionAttempts == 1 && DateTime.UtcNow >= nextInteractionRetryUtc)
         {
             var npc = objectTable.SearchById(vendorGameObjectId);
-            if (npc != null && npc.IsValid() && npc.ObjectKind == ObjectKind.EventNpc &&
-                Vector3.Distance(objectTable.LocalPlayer?.Position ?? npc.Position, npc.Position) <= MaxInteractDistance)
+            if (npc != null && npc.IsValid() && npc.ObjectKind == ObjectKind.EventNpc)
             {
                 var nativeNpc = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)npc.Address;
                 var targetSystem = TargetSystem.Instance();
@@ -263,13 +302,9 @@ internal sealed unsafe class VendorShopOpener
                 {
                     targetSystem->SetHardTarget(nativeNpc, false, false, 0);
                     targetSystem->InteractWithObject(nativeNpc, false);
+                    Status = $"No menu response from {vendorName}; retried direct interaction without a line-of-sight check.";
+                    log.Information("Retried direct interaction with Poetics vendor {VendorName}.", vendorName);
                 }
-                Status = $"No menu response from {vendorName}; retrying interaction without the line-of-sight check...";
-                log.Information("Retried interaction with Poetics vendor {VendorName} without line-of-sight checking.", vendorName);
-            }
-            else
-            {
-                Status = $"Waiting for {vendorName}'s menu; the NPC is no longer within interaction range.";
             }
 
             interactionAttempts = 2;
@@ -279,12 +314,12 @@ internal sealed unsafe class VendorShopOpener
 
         if (DateTime.UtcNow >= deadlineUtc)
         {
-            Stop($"Timed out opening {vendorName}'s Item Exchange. Open its Poetics service manually, then press Scan shop and inventory.");
+            Stop($"Timed out opening {vendorName}'s Item Exchange. Last menu: {lastSelectedMenu}. Check the vendor's available Poetics options.");
             return;
         }
 
         if (string.IsNullOrEmpty(lastSelectedMenu))
-            Status = $"Waiting for {vendorName}'s dialogue/menu. Requested Poetics category: {requestedCategory}.";
+            Status = $"Waiting for {vendorName}'s dialogue/menu; direct interaction was attempted.";
         else
             Status = $"Selected {lastSelectedMenu}; waiting for the Item Exchange window...";
     }
@@ -292,28 +327,9 @@ internal sealed unsafe class VendorShopOpener
     public void Stop(string reason = "Vendor shop opening stopped.")
     {
         phase = OpenPhase.Idle;
+        ShopReady = false;
         Status = reason;
         log.Information("Vendor shop opener stopped: {Reason}", reason);
-    }
-
-    private string ResolveExchangeCategory(GameItemRecord item)
-    {
-        if (item.Slots.Any(x => x is "Ears" or "Neck" or "Wrists" or "FingerL" or "FingerR"))
-            return "Other";
-
-        if (item.Slots.Contains("MainHand") || item.Slots.Contains("OffHand"))
-            return "Special Arms";
-
-        var magicJobs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
-        {
-            "WHM", "SCH", "AST", "SGE", "BLM", "SMN", "RDM", "PCT"
-        };
-        if (item.Name.Contains(" of Healing", StringComparison.OrdinalIgnoreCase) ||
-            item.Name.Contains(" of Casting", StringComparison.OrdinalIgnoreCase) ||
-            item.JobAbbreviations.Any(magicJobs.Contains))
-            return "DoM";
-
-        return "DoW";
     }
 
     private bool IsPoeticsMenuOption(string value)
@@ -324,9 +340,6 @@ internal sealed unsafe class VendorShopOpener
                value.Contains(currencyName, StringComparison.OrdinalIgnoreCase) ||
                value.Contains(pluralName, StringComparison.OrdinalIgnoreCase);
     }
-
-    private static bool MatchesCategory(string value, string category) =>
-        value.Contains(category, StringComparison.OrdinalIgnoreCase);
 
     private bool TryReadMenu(out nint addon, out List<string> entries)
     {
@@ -349,13 +362,9 @@ internal sealed unsafe class VendorShopOpener
             for (var i = 0; i < count; i++)
             {
                 var entryPointer = popup->EntryNames[i].Value;
-                if (entryPointer == null)
-                {
-                    entries.Add(string.Empty);
-                    continue;
-                }
-
-                entries.Add(MemoryHelper.ReadSeStringNullTerminated((nint)entryPointer).TextValue.Trim());
+                entries.Add(entryPointer == null
+                    ? string.Empty
+                    : MemoryHelper.ReadSeStringNullTerminated((nint)entryPointer).TextValue.Trim());
             }
 
             addon = (nint)unit;
