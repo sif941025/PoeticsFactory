@@ -486,27 +486,23 @@ internal sealed class InclusionShopReader
             return true;
         }
 
-        // Radio tabs are grouped components. Dispatching their node event alone can
-        // return without changing the active group on some client builds. Follow the
-        // same native pattern used by other Dalamud plugins: click if possible, set the
-        // radio state, then call SetActive() so the group selection is committed.
-        var eventDispatched = TryDispatchRegisteredButtonClick(addon, node);
-        radio->IsSelected = true;
-        var activeResult = radio->SetActive();
-        if (!radio->IsSelected)
+        // Dispatch only the registered ButtonClick for this addon's radio component.
+        // Setting IsSelected / calling SetActive alone does not reliably fire the
+        // Currency Exchange page-change callback.
+        if (!TryDispatchRegisteredButtonClick(addon, (AtkComponentButton*)radio, ComponentType.RadioButton))
         {
-            message = $"Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab activation did not stick (event dispatched={eventDispatched}, SetActive returned={activeResult}).";
+            message = $"Could not dispatch the native ButtonClick event for the Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab.";
             log.Warning(
-                "Currency Exchange tab activation failed for item {ItemId}; node {NodeId}, event dispatched={EventDispatched}, SetActive={SetActive}, IsSelected={IsSelected}.",
-                itemId, tabNodeId, eventDispatched, activeResult, radio->IsSelected);
+                "Currency Exchange tab ButtonClick dispatch failed for item {ItemId}; node {NodeId}, selected={Selected}, enabled={Enabled}.",
+                itemId, tabNodeId, radio->IsSelected, radio->AtkComponentButton.IsEnabled);
             return false;
         }
 
         selectionChanged = true;
-        message = $"Activated Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab for {item.Name} (event dispatched={eventDispatched}, SetActive={activeResult}).";
+        message = $"Clicked the Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab for {item.Name}; waiting for the live offer list to refresh.";
         log.Information(
-            "Activated Currency Exchange tab node {NodeId} for item {ItemId} ({ItemName}); event dispatched={EventDispatched}, SetActive={SetActive}.",
-            tabNodeId, itemId, item.Name, eventDispatched, activeResult);
+            "Dispatched Currency Exchange tab ButtonClick for item {ItemId} ({ItemName}); node {NodeId}, selected before refresh={Selected}.",
+            itemId, item.Name, tabNodeId, radio->IsSelected);
         return true;
     }
 
@@ -604,36 +600,51 @@ internal sealed class InclusionShopReader
         }
     }
 
-    private static unsafe bool TryDispatchRegisteredButtonClick(AtkUnitBase* addon, AtkResNode* node)
+    private static unsafe bool TryDispatchRegisteredButtonClick(
+        AtkUnitBase* addon,
+        AtkComponentButton* button,
+        ComponentType expectedType = ComponentType.Button)
     {
-        if (addon == null || node == null || !addon->IsVisible || !addon->IsReady ||
+        if (addon == null || button == null || !addon->IsVisible || !addon->IsReady ||
+            button->OwnerNode == null || !button->IsEnabled ||
+            button->GetComponentType() != expectedType ||
             addon->AtkEventListener.VirtualTable == null ||
-            addon->AtkEventListener.VirtualTable->ReceiveEvent == null ||
-            (node->NodeFlags & NodeFlags.Visible) == 0)
+            addon->AtkEventListener.VirtualTable->ReceiveEvent == null)
             return false;
 
-        // Different FFXIV controls register different event kinds (for example,
-        // radio tabs may use MouseClick while ordinary buttons use ButtonClick).
-        // Dispatch the event registered on this exact node for this addon instead
-        // of hard-coding ButtonClick or mutating a copied AtkEvent.
+        var node = &button->OwnerNode->AtkResNode;
+        if ((node->NodeFlags & NodeFlags.Visible) == 0)
+            return false;
+
+        // Find the registered ButtonClick event for this addon and exact node.
+        // Do not dispatch the first arbitrary event (MouseOver/MouseClick/etc.).
         var expectedListener = (AtkEventListener*)addon;
         var registeredEvent = node->AtkEventManager.Event;
         var attempts = 0;
-        while (registeredEvent != null && attempts++ < 64 &&
-               registeredEvent->Listener != expectedListener)
+        while (registeredEvent != null && attempts++ < 64)
+        {
+            if (registeredEvent->State.EventType == AtkEventType.ButtonClick &&
+                registeredEvent->Listener == expectedListener &&
+                registeredEvent->Param <= int.MaxValue &&
+                !registeredEvent->State.StateFlags.HasFlag(AtkEventStateFlags.IsGlobalEvent))
+            {
+                var click = *registeredEvent;
+                click.NextEvent = null;
+                click.State.ReturnFlags = 0;
+                click.State.StateFlags = 0;
+                AtkEventData eventData = default;
+                registeredEvent->Listener->ReceiveEvent(
+                    AtkEventType.ButtonClick,
+                    unchecked((int)registeredEvent->Param),
+                    &click,
+                    &eventData);
+                return true;
+            }
+
             registeredEvent = registeredEvent->NextEvent;
+        }
 
-        if (registeredEvent == null || registeredEvent->Param > int.MaxValue ||
-            registeredEvent->State.StateFlags.HasFlag(AtkEventStateFlags.IsGlobalEvent))
-            return false;
-
-        AtkEventData eventData = default;
-        addon->ReceiveEvent(
-            registeredEvent->State.EventType,
-            (int)registeredEvent->Param,
-            registeredEvent,
-            &eventData);
-        return true;
+        return false;
     }
 
 
@@ -671,15 +682,15 @@ internal sealed class InclusionShopReader
                     }
 
                     var values = addon->AtkValues;
-                    if (values[12].Type != AtkValueType.Int || values[12].Int <= 0 ||
-                        values[14].Type != AtkValueType.UInt)
+                    if (!TryReadNonNegativeUInt(values[12], out var itemBearingMarker) || itemBearingMarker == 0 ||
+                        !TryReadNonNegativeUInt(values[14], out var dialogItemId))
                     {
-                        message = $"Rejected an unrecognized item-bearing SelectYesno layout. Types/values: [12]={values[12].Type}:{values[12].Int}, [14]={values[14].Type}:{values[14].UInt}.";
+                        message = $"Rejected an unrecognized item-bearing SelectYesno layout. Values: [12]={values[12].Type}, [14]={values[14].Type}.";
                         return false;
                     }
 
                     var prompt = yesNo->PromptText != null
-                        ? yesNo->PromptText->NodeText.ToString()
+                        ? SeString.Parse(yesNo->PromptText->NodeText.AsSpan()).TextValue
                         : ReadAtkString(values, 0);
                     var promptItemName = ReadAtkString(values, 15);
                     var expectedItemName = catalog.FindItem(expectedItemId)?.Name;
@@ -700,7 +711,6 @@ internal sealed class InclusionShopReader
                     // ClientStructs documents collectible item IDs as item ID + 500,000.
                     // Accept either representation, but only after the exact localized
                     // item name also matched the expected item.
-                    var dialogItemId = values[14].UInt;
                     var encodedCollectibleItemId = expectedItemId + 500_000u;
                     if (dialogItemId != expectedItemId && dialogItemId != encodedCollectibleItemId)
                     {
@@ -737,24 +747,34 @@ internal sealed class InclusionShopReader
                         return false;
                     }
 
-                    // SelectYesno's native callback 0 is the actual Yes action. Do not
-                    // treat a generic ReceiveEvent dispatch as proof that the callback ran:
-                    // the event can be accepted by the addon without closing this prompt.
-                    // All purchase identity/currency/price checks above must pass first.
-                    if (!addon->FireCallbackInt(0))
+                    // Use the actual Yes-button ButtonClick event, matching the
+                    // established ClickAddonButton pattern. Native callback 0 is only
+                    // a fallback when this button has no registered click event.
+                    var yesClicked = TryDispatchRegisteredButtonClick(
+                        addon,
+                        (AtkComponentButton*)button,
+                        ComponentType.Button);
+                    var clickMethod = "YesButton ButtonClick";
+                    if (!yesClicked)
                     {
-                        message = "The item and price matched, but native SelectYesno callback 0 returned false; Yes was not accepted.";
-                        log.Warning(
-                            "SelectYesno Yes callback returned false for item {ItemId} ({ItemName}) x{Quantity}, cost {Cost} {Currency}; raw dialog Item ID {DialogItemId}.",
-                            expectedItemId, expectedItemName, expectedQuantity, displayedCost, expectedCurrencyName, dialogItemId);
-                        return false;
+                        if (!addon->FireCallbackInt(0))
+                        {
+                            message = "The item and price matched, but neither the native Yes-button ButtonClick nor SelectYesno callback 0 was accepted.";
+                            log.Warning(
+                                "SelectYesno Yes action failed for item {ItemId} ({ItemName}) x{Quantity}, cost {Cost} {Currency}; raw dialog Item ID {DialogItemId}.",
+                                expectedItemId, expectedItemName, expectedQuantity, displayedCost, expectedCurrencyName, dialogItemId);
+                            return false;
+                        }
+
+                        clickMethod = "SelectYesno callback 0 fallback";
                     }
 
-                    message = $"Verified {expectedItemName} × {expectedQuantity} at {displayedCost:N0} {expectedCurrencyName}; native SelectYesno Yes callback returned true.";
+                    message = $"Verified {expectedItemName} × {expectedQuantity} at {displayedCost:N0} {expectedCurrencyName}; invoked {clickMethod}.";
                     log.Information(
-                        "Invoked native SelectYesno Yes callback for item {ItemId} ({ItemName}) x{Quantity} at {Cost} {Currency}; callback returned true; raw dialog Item ID {DialogItemId}.",
-                        expectedItemId, expectedItemName, expectedQuantity, displayedCost, expectedCurrencyName, dialogItemId);
+                        "Invoked SelectYesno Yes for item {ItemId} ({ItemName}) x{Quantity} at {Cost} {Currency} using {ClickMethod}; raw dialog Item ID {DialogItemId}.",
+                        expectedItemId, expectedItemName, expectedQuantity, displayedCost, expectedCurrencyName, clickMethod, dialogItemId);
                     return true;
+
                 }
 
                 // Keep support for the separate non-Gilshop item exchange dialog.
@@ -770,7 +790,8 @@ internal sealed class InclusionShopReader
 
                     if (!TryDispatchRegisteredButtonClick(
                             (AtkUnitBase*)itemDialog,
-                            &button->AtkComponentBase.OwnerNode->AtkResNode))
+                            (AtkComponentButton*)button,
+                            ComponentType.Button))
                     {
                         message = "Could not dispatch the native Item Exchange button event.";
                         return false;
@@ -797,6 +818,22 @@ internal sealed class InclusionShopReader
             message = "Could not confirm the native exchange dialog.";
             log.Warning(ex, "Failed to confirm the native Item Exchange purchase for item {ItemId}.", expectedItemId);
             return false;
+        }
+    }
+
+    private static bool TryReadNonNegativeUInt(AtkValue value, out uint result)
+    {
+        result = 0;
+        switch (value.Type)
+        {
+            case AtkValueType.UInt:
+                result = value.UInt;
+                return true;
+            case AtkValueType.Int when value.Int >= 0:
+                result = (uint)value.Int;
+                return true;
+            default:
+                return false;
         }
     }
 
