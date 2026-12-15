@@ -31,6 +31,7 @@ internal sealed unsafe class DutyAutomationController
     private readonly AutoCommendation commendation;
     private readonly StylistIntegration stylist;
     private readonly IPartyList partyList;
+    private readonly PoeticsBalanceReader poeticsBalance;
 
     private bool enabled;
     private FarmingMode activeMode;
@@ -43,6 +44,7 @@ internal sealed unsafe class DutyAutomationController
     private DateTime nextNpcSupportAttemptUtc = DateTime.MinValue;
     private bool wasInDuty;
     private bool dutyCompleted;
+    private bool stopAfterCurrentDuty;
     private bool commenceClicked;
     private DateTime lastQueueRequestUtc = DateTime.MinValue;
     private DateTime requeueAtUtc = DateTime.MinValue;
@@ -138,6 +140,7 @@ internal sealed unsafe class DutyAutomationController
         AutoCommendation commendation,
         StylistIntegration stylist,
         IPartyList partyList,
+        PoeticsBalanceReader poeticsBalance,
         Action saveConfiguration)
     {
         this.dependencies = dependencies;
@@ -151,6 +154,7 @@ internal sealed unsafe class DutyAutomationController
         this.commendation = commendation;
         this.stylist = stylist;
         this.partyList = partyList;
+        this.poeticsBalance = poeticsBalance;
         this.saveConfiguration = saveConfiguration;
     }
 
@@ -221,6 +225,7 @@ internal sealed unsafe class DutyAutomationController
         enabled = true;
         wasInDuty = false;
         dutyCompleted = false;
+        stopAfterCurrentDuty = false;
         commenceClicked = false;
         waitingForStylist = false;
         npcRegisterSubmitted = false;
@@ -357,6 +362,22 @@ internal sealed unsafe class DutyAutomationController
         }
 
         var inDuty = condition[ConditionFlag.BoundByDuty] || queueState == ContentsFinderQueueState.InContent;
+
+        // Finish only the duty already queued/in progress after reaching the configured Poetics trigger.
+        if (!stopAfterCurrentDuty && configuration.PoeticsPurchaseThreshold > 0 &&
+            poeticsBalance.Current.HasValue &&
+            poeticsBalance.Current.Value >= configuration.PoeticsPurchaseThreshold)
+        {
+            stopAfterCurrentDuty = true;
+            log.Information("Poetics purchase threshold reached: {Current}/{Threshold}. No further duty will be queued.",
+                poeticsBalance.Current.Value, configuration.PoeticsPurchaseThreshold);
+        }
+
+        if (stopAfterCurrentDuty && !inDuty && !wasInDuty && queueState == ContentsFinderQueueState.None)
+        {
+            Stop("Poetics threshold reached. Farming stopped before another duty.");
+            return;
+        }
         if (inDuty)
         {
             if (!wasInDuty)
@@ -403,6 +424,11 @@ internal sealed unsafe class DutyAutomationController
             commenceClicked = false;
             npcRegisterSubmitted = false;
             StopBossApproachAndHoldForNextDuty();
+            if (stopAfterCurrentDuty)
+            {
+                Stop("Poetics threshold reached. Current duty finished; farming will not re-queue.");
+                return;
+            }
             npcFlowStartedUtc = now;
             lastNpcMenuRequestUtc = DateTime.MinValue;
             lastNpcRegisterAttemptUtc = DateTime.MinValue;
