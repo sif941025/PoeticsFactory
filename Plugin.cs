@@ -28,6 +28,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ExchangeProfileManager exchangeProfiles;
     private readonly DutyAutomationController automation;
     private readonly MainWindow mainWindow;
+    private readonly DeveloperWindow developerWindow;
     private DateTime nextDependencyRefreshUtc = DateTime.MinValue;
 
     public string Name => "Poetics Factory";
@@ -114,8 +115,11 @@ public sealed class Plugin : IDalamudPlugin
             partyList,
             SaveConfiguration);
 
-        mainWindow = new MainWindow(configuration, dependencies, automation, poeticsBalance, stylist, exchangeProfiles, SaveConfiguration);
+        developerWindow = new DeveloperWindow(exchangeProfiles);
+        mainWindow = new MainWindow(configuration, dependencies, automation, poeticsBalance, stylist, exchangeProfiles, SaveConfiguration,
+            () => developerWindow.IsOpen = true);
         windowSystem.AddWindow(mainWindow);
+        windowSystem.AddWindow(developerWindow);
 
         commandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
@@ -126,7 +130,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.15 loaded. NPC Duty Support, Party Duty Finder, Stylist integration, and live Poetics balance are available.");
+        log.Information("Poetics Factory v0.0.16 loaded. NPC Duty Support, Party Duty Finder, Stylist integration, and live Poetics balance are available.");
     }
 
     private void DrawUI()
