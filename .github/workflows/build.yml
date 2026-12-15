@@ -81,7 +81,7 @@ jobs:
           git push origin --force refs/tags/poetics-v0.0.22
 
       - name: Create GitHub Release and upload plugin package
-        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/automatic-exchange-purchasing'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: poetics-v0.0.22
