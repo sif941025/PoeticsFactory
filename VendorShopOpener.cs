@@ -75,6 +75,38 @@ internal sealed unsafe class VendorShopOpener
         return targetSystem->IsObjectOnScreen(nativeNpc);
     }
 
+    public bool TryStartForProfile(ExchangeProfile profile, out string message)
+    {
+        var entry = profile.Items
+            .Where(x => x.Enabled && x.ItemId > 0 && PoeticsVendorCatalog.IsSupportedPoeticsGear(catalog.FindItem(x.ItemId)))
+            .OrderBy(x => GetCurrencyExchangePageOrder(x.ItemId))
+            .ThenBy(x => x.ItemId)
+            .FirstOrDefault();
+
+        if (entry == null)
+        {
+            message = $"No supported Poetics equipment is enabled for {profile.NpcName}.";
+            Status = message;
+            return false;
+        }
+
+        return TryStart(profile, entry.ItemId, out message);
+    }
+
+    private int GetCurrencyExchangePageOrder(uint itemId)
+    {
+        var item = catalog.FindItem(itemId);
+        if (item == null)
+            return 3;
+        if (item.Slots.Any(x => x is "MainHand" or "OffHand"))
+            return 0;
+        if (item.Slots.Any(x => x is "Head" or "Body" or "Gloves" or "Legs" or "Feet"))
+            return 1;
+        if (item.Slots.Any(x => x is "Ears" or "Neck" or "Wrists" or "FingerL" or "FingerR"))
+            return 2;
+        return 3;
+    }
+
     public bool TryStart(ExchangeProfile profile, uint itemId, out string message)
     {
         message = string.Empty;
