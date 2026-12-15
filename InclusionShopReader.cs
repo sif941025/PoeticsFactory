@@ -486,16 +486,27 @@ internal sealed class InclusionShopReader
             return true;
         }
 
-        if (!TryDispatchRegisteredButtonClick(addon, node))
+        // Radio tabs are grouped components. Dispatching their node event alone can
+        // return without changing the active group on some client builds. Follow the
+        // same native pattern used by other Dalamud plugins: click if possible, set the
+        // radio state, then call SetActive() so the group selection is committed.
+        var eventDispatched = TryDispatchRegisteredButtonClick(addon, node);
+        radio->IsSelected = true;
+        var activeResult = radio->SetActive();
+        if (!radio->IsSelected)
         {
-            message = $"Could not activate the Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab.";
+            message = $"Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab activation did not stick (event dispatched={eventDispatched}, SetActive returned={activeResult}).";
+            log.Warning(
+                "Currency Exchange tab activation failed for item {ItemId}; node {NodeId}, event dispatched={EventDispatched}, SetActive={SetActive}, IsSelected={IsSelected}.",
+                itemId, tabNodeId, eventDispatched, activeResult, radio->IsSelected);
             return false;
         }
 
         selectionChanged = true;
-        message = $"Selected Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab for {item.Name}.";
-        log.Information("Selected Currency Exchange tab node {NodeId} for item {ItemId} ({ItemName}).",
-            tabNodeId, itemId, item.Name);
+        message = $"Activated Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab for {item.Name} (event dispatched={eventDispatched}, SetActive={activeResult}).";
+        log.Information(
+            "Activated Currency Exchange tab node {NodeId} for item {ItemId} ({ItemName}); event dispatched={EventDispatched}, SetActive={SetActive}.",
+            tabNodeId, itemId, item.Name, eventDispatched, activeResult);
         return true;
     }
 
