@@ -22,6 +22,7 @@ internal sealed class MainWindow : Window
     private readonly Action openDeveloperWindow;
     private string gearCandidateCacheKey = string.Empty;
     private IReadOnlyList<GameItemRecord> gearCandidateCache = Array.Empty<GameItemRecord>();
+    private string gearSelectionFeedback = string.Empty;
 
     public MainWindow(
         PluginConfiguration configuration,
@@ -399,32 +400,37 @@ internal sealed class MainWindow : Window
                     ImGui.TextDisabled("No items match this job, level, slot and search text. Try another slot or a shorter name.");
                 }
 
-                var selectionFeedback = string.Empty;
+                var activeProfile = exchangeProfiles.SelectedProfile;
+                if (activeProfile == null)
+                {
+                    ImGui.TextColored(WarningColor, "Record a vendor in the Exchange tab before selecting gear. Gear selections are saved to that vendor profile.");
+                }
+
                 foreach (var item in candidates)
                 {
                     var existing = exchangeProfiles.FindProfileItem(item.ItemId);
                     var checkedState = existing?.Enabled == true;
                     ImGui.PushID((int)item.ItemId);
 
-                    // Use a fixed hidden label for a stable checkbox ID; render the name separately.
-                    if (ImGui.Checkbox("##GearCandidateEnabled", ref checkedState))
+                    // The item name is part of the checkbox label, so the full label is clickable.
+                    ImGui.BeginDisabled(activeProfile == null);
+                    if (ImGui.Checkbox(item.Name, ref checkedState))
                     {
                         if (checkedState)
                         {
                             if (exchangeProfiles.AddOrSelectItem(item.ItemId, out var message))
-                                selectionFeedback = message;
+                                gearSelectionFeedback = message;
                             else
-                                selectionFeedback = message;
+                                gearSelectionFeedback = message;
                         }
                         else
                         {
                             exchangeProfiles.SetProfileItemEnabled(item.ItemId, false);
-                            selectionFeedback = $"Disabled {item.Name} in the selected gear plan.";
+                            gearSelectionFeedback = $"Disabled {item.Name} in the selected gear plan.";
                         }
                     }
+                    ImGui.EndDisabled();
 
-                    ImGui.SameLine();
-                    ImGui.Text(item.Name);
                     ImGui.SameLine();
                     ImGui.TextDisabled($"iLvl {item.ItemLevel} · Req. Lv.{item.EquipLevel} · {string.Join("/", item.Slots)}");
                     if (!string.IsNullOrWhiteSpace(item.ItemSeries))
@@ -435,8 +441,8 @@ internal sealed class MainWindow : Window
                     ImGui.PopID();
                 }
 
-                if (!string.IsNullOrWhiteSpace(selectionFeedback))
-                    ImGui.TextColored(WarningColor, selectionFeedback);
+                if (!string.IsNullOrWhiteSpace(gearSelectionFeedback))
+                    ImGui.TextColored(GoodColor, gearSelectionFeedback);
                 ImGui.EndChild();
             }
         }
