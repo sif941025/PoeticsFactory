@@ -121,7 +121,10 @@ internal sealed class DeveloperWindow : Window
         ImGui.TextDisabled(exchangeProfiles.InventoryStatus);
         ImGui.TextDisabled($"Shop open: {(exchangeProfiles.IsShopOpen ? "YES" : "NO")}  ·  Confirmation open: {(exchangeProfiles.IsPurchaseConfirmationOpen ? "YES" : "NO")}  ·  Currency balance: {exchangeProfiles.ShopCurrencyBalance:N0}");
         ImGui.TextWrapped(lastActionMessage);
-        ImGui.TextWrapped(exchangeProfiles.DeveloperPurchaseStatus);
+        if (exchangeProfiles.IsGearWorkflowRunning || exchangeProfiles.IsAutomaticPurchaseRunning)
+            ImGui.TextDisabled("Single-item Developer Purchase state is separate; the global checked-gear test uses the shared Automatic Purchase engine shown above.");
+        else
+            ImGui.TextWrapped(exchangeProfiles.DeveloperPurchaseStatus);
 
         ImGui.Spacing();
         ImGui.Separator();
