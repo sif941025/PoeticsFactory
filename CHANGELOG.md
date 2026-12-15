@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.30] - 2026-12-15 (Testing)
+
+- Added support for the separate `ShopExchangeCurrency` addon used by Poetics vendors such as Auriana. The previous reader only watched `InclusionShop`, so the visible Currency Exchange window was incorrectly reported as closed.
+- Reads live Currency Exchange offers, item IDs, costs, row indexes and current currency balance using the Currency Exchange AtkValues layout.
+- Manual Developer Tools tests now submit the Currency Exchange callback shape `(0, rowIndex, quantity)`; InclusionShop continues using its own `(14, rowIndex, quantity)` callback.
+- Vendor shop opener now recognizes Currency Exchange and reports when the requested item is on another category tab. Select Weapons, Armor or Accessories in-game, then scan the current offers.
+- Retains v0.0.29 always-accessible Developer Tools and broader manual testing for live Poetics equipment offers. Normal automatic purchasing remains restricted to the curated supported gear series; automatic Currency Exchange tab switching is not yet implemented.
+
 ## [0.0.29] - 2026-12-15 (Testing)
 
 - The Developer Tools window can now be opened at all times from the Exchange tab; it is no longer hidden until Developer Mode has been enabled.
