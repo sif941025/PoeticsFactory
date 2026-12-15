@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.32] - 2026-12-15 (Testing)
+
+- Vendor dialogue selection now matches the requested equipment's exact ItemLevel as well as its shop role.
+- Hismena's legacy iLvl 240 options can no longer be mistaken for augmented Shire iLvl 270; Enna's iLvl 370 cannot be mistaken for Scaevan iLvl 400; Aymark's iLvl 500 cannot be mistaken for Cryptlurker iLvl 530; Cihanti's iLvl 630 cannot be mistaken for Credendum iLvl 660.
+- Weapon items at levels 60/70/80/90 select the separate level-specific Weapons Poetics shop route; armor/accessories select the exact DoW or DoM route and then use the appropriate Currency Exchange page.
+- Auriana's level 50 route retains the single DoW/DoM menu behavior.
+- Retains v0.0.31 automatic Currency Exchange tab selection, Weapons -> Armor -> Accessories queue ordering, native Exchange button click, and inventory verification for Developer Tools tests and normal automatic purchases.
+
 ## [0.0.31] - 2026-12-15 (Testing)
 
 - Developer Tools one-item tests now run a confirmation/verification state machine: capture the inventory baseline, request the native exchange dialog, click the actual native Exchange button through its registered UI event, and wait for the requested inventory increase.
