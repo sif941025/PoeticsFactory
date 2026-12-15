@@ -21,6 +21,7 @@ internal sealed class ExchangeProfileManager
     private readonly PoeticsBalanceReader poeticsBalance;
     private readonly LifestreamTravelService travelService;
     private readonly DependencyMonitor dependencies;
+    private readonly VendorNavigationController vendorNavigation;
     private readonly Dictionary<uint, int> inventoryCounts = [];
     private DateTime nextInventoryRefreshUtc = DateTime.MinValue;
     private bool inventoryReadFailed;
@@ -50,6 +51,8 @@ internal sealed class ExchangeProfileManager
     public string Status { get; private set; } = "Built-in Poetics vendor locations are ready. No manual NPC recording is required for standard Poetics gear.";
     public string InventoryStatus { get; private set; } = "Inventory has not been scanned yet.";
     public string VendorNavigationStatus { get; private set; } = "Vendor navigation test has not been run.";
+    public bool IsVendorNavigationRunning => vendorNavigation.IsRunning;
+    public string VendorTravelStatus => vendorNavigation.Status;
     public string LanguageCode => catalog.LanguageCode;
     public bool IsLoggedIn => clientState.IsLoggedIn;
     public IReadOnlyList<ExchangeShopListing> ShopListings => shopReader.Listings;
@@ -98,7 +101,8 @@ internal sealed class ExchangeProfileManager
         InclusionShopReader shopReader,
         PoeticsBalanceReader poeticsBalance,
         LifestreamTravelService travelService,
-        DependencyMonitor dependencies)
+        DependencyMonitor dependencies,
+        VendorNavigationController vendorNavigation)
     {
         this.configuration = configuration;
         this.clientState = clientState;
@@ -110,6 +114,7 @@ internal sealed class ExchangeProfileManager
         this.poeticsBalance = poeticsBalance;
         this.travelService = travelService;
         this.dependencies = dependencies;
+        this.vendorNavigation = vendorNavigation;
         NormalizeProfiles();
     }
 
@@ -830,6 +835,22 @@ internal sealed class ExchangeProfileManager
         return travelService.TryFindNearestAetheryte(
             profile.TerritoryId, profile.NpcPosition, out _, out name, out distance, out message);
     }
+
+    public bool TryStartVendorTravel(out string message)
+    {
+        var profile = SelectedProfile;
+        if (profile == null)
+        {
+            message = "Select a vendor profile first.";
+            return false;
+        }
+
+        return vendorNavigation.TryStart(profile, out message);
+    }
+
+    public void StopVendorTravel() => vendorNavigation.Stop();
+
+    public void TickVendorTravel() => vendorNavigation.Tick(SelectedProfile);
 
     public bool TryStartVendorNavigationTest(out string message)
     {
