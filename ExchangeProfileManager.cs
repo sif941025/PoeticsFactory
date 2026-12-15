@@ -737,9 +737,14 @@ internal sealed class ExchangeProfileManager
         }
 
         RefreshExchangeShop(force: true);
-        if (!shopReader.IsShopOpen)
+
+        // The Currency Exchange callback can close or replace the shop addon while
+        // the native SelectYesno prompt is open. Confirmation and inventory phases
+        // must keep running even when the parent shop window is no longer visible.
+        // Require an open shop only while idle and preparing the next purchase.
+        if (!shopReader.IsShopOpen && automaticPurchasePhase == AutomaticPurchasePhase.Idle)
         {
-            StopAutomaticPurchase("Stopped because the Item Exchange window was closed.");
+            StopAutomaticPurchase("Stopped because the Item Exchange window was closed before the next purchase.");
             return;
         }
 
@@ -785,6 +790,8 @@ internal sealed class ExchangeProfileManager
 
         if (automaticPurchasePhase == AutomaticPurchasePhase.WaitingForInventory)
         {
+            RefreshExchangeShop(force: true);
+            var confirmationStillOpen = shopReader.IsPurchaseConfirmationOpen;
             RefreshInventory(clientState.IsLoggedIn, force: true);
             if (inventoryReadFailed)
             {
@@ -805,11 +812,24 @@ internal sealed class ExchangeProfileManager
 
             if (now >= automaticPurchaseDeadlineUtc)
             {
-                StopAutomaticPurchase($"Stopped: no inventory increase was detected for {catalog.FindItem(automaticPurchaseItemId)?.Name ?? automaticPurchaseItemId.ToString()}. Check the game message log and available inventory space.");
+                var itemName = catalog.FindItem(automaticPurchaseItemId)?.Name ?? automaticPurchaseItemId.ToString();
+                var reason = confirmationStillOpen
+                    ? $"Stopped: the native Yes callback was invoked, but the SelectYesno prompt remained open and no inventory increase was detected for {itemName}. The game did not acknowledge the purchase."
+                    : $"Stopped: the native confirmation closed, but no inventory increase was detected for {itemName}. Check the game message log and available inventory space.";
+                StopAutomaticPurchase(reason);
                 return;
             }
 
+            AutomaticPurchaseStatus = confirmationStillOpen
+                ? $"Native Yes callback was invoked, but the SelectYesno prompt is still open for {catalog.FindItem(automaticPurchaseItemId)?.Name ?? automaticPurchaseItemId.ToString()}; waiting for the game response."
+                : $"Waiting for inventory verification: {currentCount}/{automaticPurchaseBaselineCount + automaticPurchaseQuantity}.";
             nextAutomaticPurchaseTickUtc = now.AddMilliseconds(500);
+            return;
+        }
+
+        if (!shopReader.IsShopOpen)
+        {
+            StopAutomaticPurchase("Stopped because the exchange shop is closed before the next purchase request.");
             return;
         }
 
@@ -1724,13 +1744,21 @@ internal sealed class ExchangeProfileManager
             return;
         }
 
+        shopReader.Refresh(force: true);
+        var developerConfirmationStillOpen = shopReader.IsPurchaseConfirmationOpen;
         if (now >= developerPurchaseDeadlineUtc)
         {
-            StopDeveloperPurchase($"No inventory increase was detected for {catalog.FindItem(developerPurchaseItemId)?.Name ?? developerPurchaseItemId.ToString()}. Check the game message log and available inventory space.");
+            var itemName = catalog.FindItem(developerPurchaseItemId)?.Name ?? developerPurchaseItemId.ToString();
+            var reason = developerConfirmationStillOpen
+                ? $"The native Yes callback was invoked, but the SelectYesno prompt remained open and no inventory increase was detected for {itemName}."
+                : $"The native confirmation closed, but no inventory increase was detected for {itemName}. Check the game message log and available inventory space.";
+            StopDeveloperPurchase(reason);
             return;
         }
 
-        DeveloperPurchaseStatus = $"Waiting for inventory verification: {currentCount}/{expectedCount}.";
+        DeveloperPurchaseStatus = developerConfirmationStillOpen
+            ? $"Native Yes callback was invoked, but the SelectYesno prompt is still open for {catalog.FindItem(developerPurchaseItemId)?.Name ?? developerPurchaseItemId.ToString()}; waiting for the game response."
+            : $"Waiting for inventory verification: {currentCount}/{expectedCount}.";
         nextDeveloperPurchaseTickUtc = now.AddMilliseconds(500);
     }
 
