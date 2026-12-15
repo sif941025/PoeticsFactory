@@ -27,8 +27,48 @@ internal sealed class DeveloperWindow : Window
         ImGui.Separator();
 
         var developerMode = exchangeProfiles.IsDeveloperModeEnabled;
+        ImGui.BeginDisabled(exchangeProfiles.IsGearWorkflowRunning);
         if (ImGui.Checkbox("Enable Developer Mode — unlock test purchases", ref developerMode))
             exchangeProfiles.SetDeveloperModeEnabled(developerMode);
+        ImGui.EndDisabled();
+
+        ImGui.Spacing();
+        ImGui.Separator();
+        ImGui.TextColored(AccentColor, "GLOBAL CHECKED-GEAR TEST");
+        ImGui.TextWrapped(
+            $"Run every enabled item in the Gear checklist across all required Poetics vendors. " +
+            $"Saved plan: {exchangeProfiles.PlannedItemCount} item(s) across {exchangeProfiles.PlannedVendorCount} vendor location(s). " +
+            "Items already owned are skipped.");
+
+        if (exchangeProfiles.IsGearWorkflowRunning)
+        {
+            if (ImGui.Button("STOP ALL-VENDOR GEAR TEST", new Vector2(300, 34)))
+                exchangeProfiles.StopGearExchangeWorkflow();
+        }
+        else
+        {
+            ImGui.BeginDisabled(
+                !developerMode ||
+                !exchangeProfiles.IsLoggedIn ||
+                exchangeProfiles.IsAutomaticPurchaseRunning ||
+                exchangeProfiles.IsDeveloperPurchaseRunning ||
+                exchangeProfiles.IsVendorNavigationRunning ||
+                exchangeProfiles.IsVendorShopOpening);
+            if (ImGui.Button("TEST ALL CHECKED GEAR — ALL VENDORS", new Vector2(390, 36)))
+            {
+                if (!exchangeProfiles.StartGearExchangeWorkflow(developerMode: true, out var result))
+                    lastActionMessage = result;
+                else
+                    lastActionMessage = result;
+            }
+            ImGui.EndDisabled();
+        }
+
+        ImGui.TextWrapped(exchangeProfiles.GearWorkflowStatus);
+        ImGui.TextColored(WarningColor, "This test spends real Allagan Tomestones of Poetics. It respects your reserve, skips owned items, and stops on a failed purchase or route.");
+
+        ImGui.Spacing();
+        ImGui.Separator();
 
         if (!developerMode)
         {
