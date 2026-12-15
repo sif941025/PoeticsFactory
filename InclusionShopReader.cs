@@ -148,11 +148,24 @@ internal sealed class InclusionShopReader
                     return false;
                 }
 
-                var values = stackalloc AtkValue[3];
-                values[0] = new AtkValue { Type = AtkValueType.Int, Int = 14 };
-                values[1] = new AtkValue { Type = AtkValueType.UInt, UInt = (uint)listing.Index };
-                values[2] = new AtkValue { Type = AtkValueType.UInt, UInt = (uint)quantity };
-                addon->FireCallback(3, values);
+                // InclusionShop uses callback event 0 with the row index and quantity.
+                // Keep the fourth value initialized because the native callback expects four arguments.
+                var values = stackalloc AtkValue[4];
+                values[0] = default;
+                values[1] = default;
+                values[2] = default;
+                values[3] = default;
+                values[0].Type = AtkValueType.Int;
+                values[0].Int = 0;
+                values[1].Type = AtkValueType.UInt;
+                values[1].UInt = (uint)listing.Index;
+                values[2].Type = AtkValueType.Int;
+                values[2].Int = quantity;
+                if (!addon->FireCallback(4, values, true))
+                {
+                    message = "The game rejected the Item Exchange purchase request.";
+                    return false;
+                }
             }
 
             message = $"Requested the in-game confirmation for {listing.Name} × {quantity}. Review the native dialog before confirming.";
@@ -165,6 +178,44 @@ internal sealed class InclusionShopReader
             message = "Could not open the native Item Exchange confirmation.";
             Status = message;
             log.Warning(ex, "Failed to request an Item Exchange purchase confirmation for item {ItemId}.", itemId);
+            return false;
+        }
+    }
+
+    public bool TryConfirmPurchaseDialog(out string message)
+    {
+        message = string.Empty;
+        try
+        {
+            unsafe
+            {
+                var addon = gameGui.GetAddonByName<AtkUnitBase>(ConfirmAddonName, 1);
+                if (addon == null || !addon->IsVisible || !addon->IsReady ||
+                    addon->UldManager.LoadedState != AtkLoadState.Loaded)
+                {
+                    message = "The native exchange confirmation dialog is not ready.";
+                    return false;
+                }
+
+                var values = stackalloc AtkValue[1];
+                values[0] = default;
+                values[0].Type = AtkValueType.Int;
+                values[0].Int = 0;
+                if (!addon->FireCallback(1, values, true))
+                {
+                    message = "The game rejected the exchange confirmation callback.";
+                    return false;
+                }
+            }
+
+            message = "Automatically confirmed the native exchange dialog.";
+            log.Information("Automatically confirmed the native Item Exchange dialog.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            message = "Could not confirm the native Item Exchange dialog.";
+            log.Warning(ex, "Failed to confirm the native Item Exchange dialog.");
             return false;
         }
     }
