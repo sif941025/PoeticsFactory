@@ -1133,10 +1133,19 @@ internal sealed class ExchangeProfileManager
         var currentProfile = SelectedProfile;
         var liveItem = catalog.FindItem(liveListing.ItemId);
         if (currentProfile == null || !currentProfile.IsBuiltInPreset ||
-            currentProfile.CurrencyItemId != PoeticsVendorCatalog.CurrencyItemId ||
-            !PoeticsVendorCatalog.IsSupportedPoeticsGear(liveItem))
+            currentProfile.CurrencyItemId != PoeticsVendorCatalog.CurrencyItemId)
         {
-            message = "Only gear sold directly for Allagan Tomestones of Poetics is supported.";
+            message = "Live-offer tests are restricted to the built-in Allagan Tomestones of Poetics vendors.";
+            return false;
+        }
+
+        // Developer live-offer testing is intentionally broader than the normal gear
+        // planner: any equipment currently listed in the selected Poetics exchange page
+        // can be tested, including accessories not yet present in the planner's curated
+        // five-series Item ID catalog. Normal saved/automatic purchases remain whitelisted.
+        if (liveItem is not { IsEquipment: true })
+        {
+            message = "Developer live-offer tests are limited to equipment. Select an armor piece, weapon or accessory from the current Poetics exchange page.";
             return false;
         }
 
