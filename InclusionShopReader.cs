@@ -446,6 +446,20 @@ internal sealed class InclusionShopReader
         var isArmor = item.Slots.Any(x => x is "Head" or "Body" or "Gloves" or "Legs" or "Feet");
         var tabNodeId = isAccessory ? 10u : isArmor ? 9u : 0u;
 
+        // The freshly parsed live offer list is authoritative: if the exact planned
+        // Item ID is already present, the correct page is open even when the native
+        // radio component's IsSelected flag has not caught up with the visible UI.
+        // This prevents repeatedly dispatching the tab click and never marking the
+        // vendor shop ready after the target offer has already appeared.
+        if (tabNodeId != 0 && Listings.Any(x => x.ItemId == itemId))
+        {
+            message = $"The current Currency Exchange {(isAccessory ? "Accessories" : "Armor")} page already contains {item.Name}.";
+            log.Information(
+                "Currency Exchange page is ready for item {ItemId} ({ItemName}); the exact live offer is present, so no additional radio click is needed.",
+                itemId, item.Name);
+            return true;
+        }
+
         if (tabNodeId == 0)
         {
             if (Listings.Any(x => x.ItemId == itemId))

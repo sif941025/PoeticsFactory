@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.0.43] - 2026-12-15 (Testing)
+
+- Fixed Currency Exchange page readiness detection for checked-gear workflows. After refreshing the live offer list, the exact target Item ID now takes precedence over the radio component's `IsSelected` flag; if the target row is present, the page is treated as ready and the purchase engine can start without another synthetic tab click.
+- This addresses the v0.0.42 video trace where the Accessories page displayed eight offers and matched target Item ID 8930, but the vendor opener remained in its "waiting for the live offer list to refresh" state while the automatic purchase engine stayed idle.
+- The native Yes-button event dispatch from v0.0.42 is retained unchanged. This release still requires in-game validation of the complete purchase and inventory increase.
+
 ## [0.0.42] - 2026-12-15 (Testing)
 
 - Fixed the synthetic native click payload: v0.0.41 copied the registered `AtkEvent` but incorrectly cleared `NextEvent`, `StateFlags` and `ReturnFlags` before calling the addon's `ReceiveEvent`. These are native event fields and must remain intact for the addon's own click handler.
