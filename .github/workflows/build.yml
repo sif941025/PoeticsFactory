@@ -105,7 +105,9 @@ jobs:
             - Cross-vendor workflow switches Weapons / Armor / Accessories and InclusionShop categories, confirms purchases and verifies inventory before advancing.
             - Currency Exchange reads both standard and two-AtkValue-shifted item/cost/callback arrays, prioritizing the expected Item ID so the selected page can resolve the correct live offer on client variants.
             - Currency Exchange validates the real 16-value item-bearing SelectYesno layout (item ID + name), accepts the documented +500,000 item-ID encoding only with a matching item name, and handles singular/plural English Poetics currency wording.
-            - Yes-button dispatch uses the registered event on the actual button node, with native SelectYesno callback 0 as a validated fallback. Currency Exchange radio tabs no longer assume ButtonClick-only events.
+            - After all validation passes, the plugin invokes native SelectYesno callback 0 directly; it does not treat a registered UI event dispatch as proof that Yes ran.
+            - Waiting-for-confirmation and inventory-verification states continue even when the Currency Exchange shop addon closes after opening the confirmation prompt. A still-visible prompt after callback is reported separately.
+            - Currency Exchange Armor / Accessories radio tabs commit selection through native AtkComponentRadioButton.SetActive() and log the resulting selected state.
             - Vendor page timeouts log the expected Item ID and all parsed live offers; unresolved Currency Exchange targets stop safely instead of being silently skipped.
             - Zero-cost, mismatched or unreadable confirmation prompts are left untouched; suspicious zero-price offer rows are rejected.
             - Developer Tools shows live vendor opener, purchase engine and shop-reader states during the global checked-gear workflow.
