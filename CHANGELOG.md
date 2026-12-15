@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.47] - 2026-12-15 (Testing)
+
+- Fixed the Currency Exchange purchase-request gate seen in the user's in-game capture: the game opened the exact item-bearing purchase confirmation while `FireCallback()` returned `false`, but v0.0.46 treated that boolean as a definitive rejection and exited before the automatic confirmation state could run.
+- Currency Exchange now records the `FireCallback()` return value for diagnostics but does not use it as the transaction result. The request advances to the existing live-confirmation state, which independently validates the expected item ID, localized item name, Poetics currency text and exact total cost before sending the registered native Yes-button event.
+- The callback is still issued only once per purchase request. No automatic repeat of the purchase request was added. Existing bounded Yes-click retries remain gated on the same prompt staying open with no currency or inventory delta.
+- Purchase success still requires both the exact Poetics deduction and the target inventory increase. The v0.0.46 native ButtonClick listener validation, full AtkEvent payload and non-null AtkEventData dispatch are retained.
+- CI build/package success is not live-client proof. In-game validation is still required to confirm the prompt closes, Poetics decreases and the item enters inventory.
+
 ## [0.0.46] - 2026-12-15 (Testing)
 
 - Restored the validated native button-event dispatcher from v0.0.42 after v0.0.44's simplified dispatcher caused a reproducible native crash in `AddonShopExchangeCurrency.ReceiveEvent`.
