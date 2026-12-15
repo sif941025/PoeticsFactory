@@ -487,14 +487,15 @@ internal sealed class MainWindow : Window
         var developerMode = exchangeProfiles.IsDeveloperModeEnabled;
         if (ImGui.Checkbox("Developer Mode — enable direct exchange tests", ref developerMode))
             exchangeProfiles.SetDeveloperModeEnabled(developerMode);
-        if (developerMode)
-        {
-            ImGui.TextColored(WarningColor, "Developer Mode is enabled. Test actions open the game's native purchase confirmation; you must review and confirm it in-game.");
-            if (ImGui.Button("Open Developer Tools window", new Vector2(240, 30)))
-                openDeveloperWindow();
-        }
-
         ImGui.SameLine();
+        if (ImGui.Button("Open Developer Tools", new Vector2(210, 27)))
+            openDeveloperWindow();
+
+        if (developerMode)
+            ImGui.TextColored(WarningColor, "Developer Mode is enabled. Manual test actions open the game's native purchase confirmation; review and confirm it in-game.");
+        else
+            ImGui.TextDisabled("Developer Tools are always available; enable Developer Mode inside the window to unlock test actions.");
+
         ImGui.TextDisabled("Standard Poetics vendors are already included.");
         ImGui.TextWrapped(exchangeProfiles.Status);
 
