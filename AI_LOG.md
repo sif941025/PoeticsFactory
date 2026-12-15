@@ -460,3 +460,13 @@
 - Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.47>; ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.47/poetics-factory-latest.zip>.
 - Updated GuildhestLooper `pluginmaster.json` to `0.0.47.0` and the v0.0.47 download URL in commit `43a069f43c96bdd372a342fdc76c75baca19e27a`.
 - Live in-game transaction validation remains pending; do not claim the purchase is fixed until the native prompt closes, Poetics decreases by the expected cost, and the item enters inventory.
+
+
+### 2026-12-15 21:14 Asia/Taipei — User confirmed v0.0.47 completed an actual in-game Poetics purchase
+
+- User explicitly reported: 「幹 終於成功購買了」 after installing/testing v0.0.47.
+- Treat this as the first confirmed successful live in-game purchase for the v0.0.47 Currency Exchange callback handoff fix. This supersedes the earlier "live in-game transaction validation pending" status for the basic single-purchase path.
+- Confirmed by user: the plugin successfully completed the purchase. The v0.0.47 fix to treat Currency Exchange `FireCallback()`'s boolean return as diagnostic-only allowed the state machine to continue through the live confirmation flow.
+- The build/package CI had already passed in run `49547556500`; testing release is `poetics-v0.0.47`.
+- Scope of validation: one successful in-game purchase is confirmed. Do not yet claim multi-item queues, Accessories/Armor page switching, all five vendor tiers, multi-vendor routing, or threshold-triggered farming-to-exchange have all been validated unless the user separately confirms those scenarios.
+- Next recommended validation: repeat with one Accessories item (e.g. Augmented Ironworks Earrings of Healing), then one Armor item, and only after those pass test a multi-item / multi-vendor queue.
