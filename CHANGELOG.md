@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.35] - 2026-12-15 (Testing)
+
+- Implemented threshold-triggered gear exchange: after the current duty exits and no next duty is queued, the farming loop stops and the plugin builds a route from every enabled, missing item in the global Gear checklist.
+- Added a cross-vendor workflow for Lv.50/60/70/80/90. It changes the selected built-in vendor, uses Lifestream and VNAV to reach the NPC, opens the correct Poetics shop, purchases the selected missing items, switches Weapons / Armor / Accessories or InclusionShop categories as required, and verifies each inventory increase.
+- Added a Gear-tab Developer Mode action to run the same checked-gear exchange workflow immediately, without waiting for the Poetics threshold. The test still spends real Poetics, respects the configured reserve, and skips items already owned.
+- Added workflow progress, per-vendor results, and a stop control. Conflicting single-item tests and farming starts are blocked while a cross-vendor exchange is active.
+- The farming loop remains stopped after the exchange workflow finishes; the user must manually restart farming.
+- CI success verifies compilation and package integrity only. The full multi-vendor workflow and Developer Mode selected-gear test still require live in-game validation on the user's client.
+
 ## [0.0.34] - 2026-12-15 (Testing)
 
 - Fixed the vendor-opening path when a built-in vendor profile has no enabled purchase item: the plugin now resolves a representative augmented Poetics item for that vendor level solely to choose the shop route and open the NPC shop. The representative item is not added to the plan and is never purchased.
