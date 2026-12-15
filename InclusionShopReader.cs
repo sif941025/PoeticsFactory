@@ -401,7 +401,7 @@ internal sealed class InclusionShopReader
             return true;
         }
 
-        if (!TryDispatchRegisteredButtonClick(node))
+        if (!TryDispatchRegisteredButtonClick(addon, node))
         {
             message = $"Could not activate the Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab.";
             return false;
@@ -440,6 +440,12 @@ internal sealed class InclusionShopReader
         if (quantity > listing.MaxAmount && listing.MaxAmount > 0)
         {
             message = $"The game currently limits this offer to {listing.MaxAmount} per exchange.";
+            return false;
+        }
+
+        if (listing.CostPerItem == 0)
+        {
+            message = $"The live offer for {listing.Name} has a zero price. No purchase request was sent.";
             return false;
         }
 
@@ -502,25 +508,33 @@ internal sealed class InclusionShopReader
         }
     }
 
-    private static unsafe bool TryDispatchRegisteredButtonClick(AtkResNode* node)
+    private static unsafe bool TryDispatchRegisteredButtonClick(AtkUnitBase* addon, AtkResNode* node)
     {
-        if (node == null)
+        if (addon == null || node == null || !addon->IsVisible || !addon->IsReady ||
+            addon->AtkEventListener.VirtualTable == null ||
+            addon->AtkEventListener.VirtualTable->ReceiveEvent == null ||
+            (node->NodeFlags & NodeFlags.Visible) == 0 ||
+            (node->NodeFlags & NodeFlags.Enabled) == 0)
             return false;
 
+        var expectedListener = (AtkEventListener*)addon;
         var registeredEvent = node->AtkEventManager.Event;
-        while (registeredEvent != null && registeredEvent->State.EventType != AtkEventType.ButtonClick)
+        var attempts = 0;
+        while (registeredEvent != null && attempts++ < 64 &&
+               (registeredEvent->State.EventType != AtkEventType.ButtonClick ||
+                registeredEvent->Listener != expectedListener))
             registeredEvent = registeredEvent->NextEvent;
 
-        if (registeredEvent == null || registeredEvent->Listener == null ||
-            registeredEvent->Listener->VirtualTable == null ||
-            registeredEvent->Listener->VirtualTable->ReceiveEvent == null ||
-            registeredEvent->Param > int.MaxValue ||
+        if (registeredEvent == null || registeredEvent->Param > int.MaxValue ||
             registeredEvent->State.StateFlags.HasFlag(AtkEventStateFlags.IsGlobalEvent))
             return false;
 
         var click = *registeredEvent;
-        var eventData = new AtkEventData();
-        click.Listener->ReceiveEvent(click.State.EventType, (int)click.Param, &click, &eventData);
+        click.NextEvent = null;
+        click.State.ReturnFlags = 0;
+        click.State.StateFlags = 0;
+        AtkEventData eventData = default;
+        addon->ReceiveEvent(click.State.EventType, (int)click.Param, &click, &eventData);
         return true;
     }
 
@@ -599,7 +613,11 @@ internal sealed class InclusionShopReader
                         return false;
                     }
 
-                    button->ClickAddonButton(addon);
+                    if (!TryDispatchRegisteredButtonClick(addon, &button->AtkComponentBase.OwnerNode->AtkResNode))
+                    {
+                        message = "Could not dispatch the verified native Yes button event.";
+                        return false;
+                    }
                     message = $"Verified {expectedItemName} × {expectedQuantity} at {displayedCost:N0} {expectedCurrencyName}; clicked the native Yes button.";
                     log.Information(
                         "Confirmed Currency Exchange purchase for item {ItemId} ({ItemName}) x{Quantity} at {Cost} {Currency}.",
@@ -618,7 +636,11 @@ internal sealed class InclusionShopReader
                         return false;
                     }
 
-                    button->ClickAddonButton((AtkUnitBase*)itemDialog);
+                    if (!TryDispatchRegisteredButtonClick((AtkUnitBase*)itemDialog, &button->AtkComponentBase.OwnerNode->AtkResNode))
+                    {
+                        message = "Could not dispatch the native Item Exchange button event.";
+                        return false;
+                    }
                     message = "Clicked the native Item Exchange confirmation button.";
                     log.Information("Clicked native ShopExchangeItemDialog Exchange button.");
                     return true;
