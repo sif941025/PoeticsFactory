@@ -236,6 +236,17 @@
 - CI run 49506428078 成功；使用者尚未回報 v0.0.37 在遊戲內成功購買。
 
 
+### 2026-12-15 17:27 Asia/Taipei — 導入 README 交接入口與文件更新排除
+
+- 將 canonical `AI_LOG.md` 連結加入 `main/README.md` 與 active development branch 的 `README.md`。
+- main README commit：`3751b8fd936ae49bf3d2689efc2d1dd6d0fd1f43`。
+- active branch README commit / current HEAD：`7e0f9cf9a9525b45bfb6db59610a6f7874c62cf7`。
+- README-only branch build runs 49507894181 與 49507884247 均成功；v0.0.37 Release ZIP 被重新封裝，最新資產大小 124,111 bytes。
+- 修改 main 的 `.github/workflows/poetics-factory-testing.yml`，對 AI_LOG / README / CHANGELOG 文件更新設定 `paths-ignore`，避免後續只追加 AI log 時觸發舊版 main 的測試封裝。
+- main workflow run 49508100201 是 workflow 檔本身變更所觸發，執行舊版 main 的 v0.0.14 build/release；它不代表 v0.0.37 來源更新，也不會改 GuildhestLooper 的 v0.0.37 pluginmaster URL。純 AI_LOG / README / CHANGELOG 更新已被 paths-ignore 排除。
+- 最新 v0.0.37 Release URL 與 GuildhestLooper pluginmaster 仍指向相同版本。
+- v0.0.37 遊戲內購買驗證仍等待使用者回報。
+
 ### 2026-12-15 17:56 Asia/Taipei — v0.0.38 no-purchase after Accessories tab selection
 
 - User provided a new in-game screenshot. Global plan contains 1 checked item across 1 vendor: **Augmented Ironworks Earrings of Healing** (Auriana / Ironworks, Lv.50).
@@ -253,14 +264,3 @@
 - GuildhestLooper custom repo manifest updated to 0.0.38.0 in commit `912b46b5bcd295ddcd0ec9442c75938e62e0a822`; all Install / Update / Testing links point to v0.0.38 ZIP.
 - PR #3 remains Open / Draft / not merged. Latest head expected `cd55d2b...`.
 - In-game outcome remains **unverified**. User must retest the same one-item Gear plan. Expected successful diagnostic: selected layout should show `target [itemId] matched`, Vendor opener should reach ShopReady, Purchase engine should show `Requested ...`, then non-zero SelectYesno price verification and inventory +1. If it still stops, ask for full Developer Tools screenshot showing the three new status fields and Dalamud log entries `Currency Exchange layout scan` / `Currency Exchange page did not resolve expected item`.
-
-### 2026-12-15 17:27 Asia/Taipei — 導入 README 交接入口與文件更新排除
-
-- 將 canonical `AI_LOG.md` 連結加入 `main/README.md` 與 active development branch 的 `README.md`。
-- main README commit：`3751b8fd936ae49bf3d2689efc2d1dd6d0fd1f43`。
-- active branch README commit / current HEAD：`7e0f9cf9a9525b45bfb6db59610a6f7874c62cf7`。
-- README-only branch build runs 49507894181 與 49507884247 均成功；v0.0.37 Release ZIP 被重新封裝，最新資產大小 124,111 bytes。
-- 修改 main 的 `.github/workflows/poetics-factory-testing.yml`，對 AI_LOG / README / CHANGELOG 文件更新設定 `paths-ignore`，避免後續只追加 AI log 時觸發舊版 main 的測試封裝。
-- main workflow run 49508100201 是 workflow 檔本身變更所觸發，執行舊版 main 的 v0.0.14 build/release；它不代表 v0.0.37 來源更新，也不會改 GuildhestLooper 的 v0.0.37 pluginmaster URL。純 AI_LOG / README / CHANGELOG 更新已被 paths-ignore 排除。
-- 最新 v0.0.37 Release URL 與 GuildhestLooper pluginmaster 仍指向相同版本。
-- v0.0.37 遊戲內購買驗證仍等待使用者回報。
