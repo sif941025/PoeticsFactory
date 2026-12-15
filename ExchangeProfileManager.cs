@@ -18,12 +18,15 @@ internal sealed class ExchangeProfileManager
     private readonly GameDataCatalog catalog;
     private readonly InclusionShopReader shopReader;
     private readonly PoeticsBalanceReader poeticsBalance;
+    private readonly DependencyMonitor dependencies;
     private readonly Dictionary<uint, int> inventoryCounts = [];
     private DateTime nextInventoryRefreshUtc = DateTime.MinValue;
     private bool inventoryReadFailed;
 
     public string Status { get; private set; } = "Record an Event NPC vendor to create an exchange profile.";
     public string InventoryStatus { get; private set; } = "Inventory has not been scanned yet.";
+    public string NavigationStatus { get; private set; } = "Navigation test has not been run.";
+    public string VnavStatus => dependencies.VnavStatus;
     public string LanguageCode => catalog.LanguageCode;
     public bool IsLoggedIn => clientState.IsLoggedIn;
     public IReadOnlyList<ExchangeShopListing> ShopListings => shopReader.Listings;
@@ -47,7 +50,8 @@ internal sealed class ExchangeProfileManager
         Action saveConfiguration,
         GameDataCatalog catalog,
         InclusionShopReader shopReader,
-        PoeticsBalanceReader poeticsBalance)
+        PoeticsBalanceReader poeticsBalance,
+        DependencyMonitor dependencies)
     {
         this.configuration = configuration;
         this.clientState = clientState;
@@ -57,6 +61,7 @@ internal sealed class ExchangeProfileManager
         this.catalog = catalog;
         this.shopReader = shopReader;
         this.poeticsBalance = poeticsBalance;
+        this.dependencies = dependencies;
         NormalizeProfiles();
     }
 
@@ -410,6 +415,64 @@ internal sealed class ExchangeProfileManager
 
         Status = message;
         return true;
+    }
+
+    public bool TryNavigateToSelectedVendor(out string message)
+    {
+        message = string.Empty;
+        NavigationStatus = "Checking the selected vendor and VNAV state...";
+
+        if (!configuration.DeveloperModeEnabled)
+        {
+            message = "Enable Developer Mode before running the navigation test.";
+            NavigationStatus = message;
+            return false;
+        }
+
+        if (!clientState.IsLoggedIn)
+        {
+            message = "Log in before testing vendor navigation.";
+            NavigationStatus = message;
+            return false;
+        }
+
+        if (!TryRecordTargetIsSelectedVendor(out message))
+        {
+            NavigationStatus = message;
+            return false;
+        }
+
+        var target = targetManager.Target;
+        if (target == null || !target.IsValid())
+        {
+            message = "The saved vendor is no longer a valid target.";
+            NavigationStatus = message;
+            return false;
+        }
+
+        var destination = target.Position;
+        log.Information(
+            "Exchange navigation test: requesting VNAV approach to {NpcName} (BaseId {BaseId}) in territory {TerritoryId} at {X:F2}, {Y:F2}, {Z:F2}.",
+            target.Name.TextValue, target.BaseId, clientState.TerritoryType,
+            destination.X, destination.Y, destination.Z);
+
+        if (!dependencies.TryVnavMoveCloseTo(destination, 2.5f, out message))
+        {
+            NavigationStatus = message;
+            log.Warning("Exchange navigation test was not started: {Reason}", message);
+            return false;
+        }
+
+        NavigationStatus = message;
+        log.Information("Exchange navigation test accepted: {Message}", message);
+        return true;
+    }
+
+    public void StopVendorNavigationTest()
+    {
+        dependencies.RequestStopVnav();
+        NavigationStatus = "Stop requested for the VNAV movement owned by Poetics Factory.";
+        log.Information("Exchange vendor navigation test stop requested.");
     }
 
     public bool TryRecordTargetIsSelectedVendor(out string message)
