@@ -448,6 +448,36 @@ internal sealed class MainWindow : Window
         ImGui.TextWrapped("Equipment targets are always one per item. Each selection is automatically assigned to the built-in NPC profile that sells that gear series. Item IDs remain internal.");
 
         ImGui.Spacing();
+        DrawSection("Selected gear exchange", "When the Poetics trigger is reached, farming stops after the current duty and the plugin travels to every vendor needed for the checked items. It switches Weapons, Armor and Accessories pages automatically, purchases missing gear and verifies inventory.");
+        ImGui.TextWrapped(exchangeProfiles.GearWorkflowStatus);
+
+        var gearDeveloperMode = exchangeProfiles.IsDeveloperModeEnabled;
+        ImGui.BeginDisabled(exchangeProfiles.IsGearWorkflowRunning);
+        if (ImGui.Checkbox("Developer Mode — unlock direct checked-gear test", ref gearDeveloperMode))
+            exchangeProfiles.SetDeveloperModeEnabled(gearDeveloperMode);
+        ImGui.EndDisabled();
+
+        if (exchangeProfiles.IsGearWorkflowRunning)
+        {
+            if (ImGui.Button("Stop selected gear exchange", new Vector2(260, 30)))
+                exchangeProfiles.StopGearExchangeWorkflow();
+        }
+        else
+        {
+            ImGui.BeginDisabled(automation.IsRunning || !gearDeveloperMode || !exchangeProfiles.IsLoggedIn);
+            if (ImGui.Button("Developer test: exchange all checked gear", new Vector2(330, 32)))
+            {
+                if (!exchangeProfiles.StartGearExchangeWorkflow(developerMode: true, out var result))
+                    gearSelectionFeedback = result;
+            }
+            ImGui.EndDisabled();
+            if (!gearDeveloperMode)
+                ImGui.TextDisabled("Enable Developer Mode to run a checked-gear test immediately without waiting for the Poetics trigger.");
+            else
+                ImGui.TextColored(WarningColor, "The test uses real Poetics and purchases every checked item you do not already own. It can visit multiple vendor locations.");
+        }
+
+        ImGui.Spacing();
         DrawSection("Purchase strategy", "The selected strategy is saved independently from the currency threshold.");
         if (ImGui.RadioButton("Leveling upgrade — buy only gear that improves the current job", configuration.GearStrategy == GearPurchaseStrategy.LevelingUpgrade))
         {
@@ -485,8 +515,10 @@ internal sealed class MainWindow : Window
         DrawSection("Poetics-only equipment exchange", "Only the five supported augmented Poetics gear series (Ironworks, Shire, Scaevan, Cryptlurker and Credendum) can be selected or purchased. Gear requiring scrips, seals or other currencies is excluded.");
 
         var developerMode = exchangeProfiles.IsDeveloperModeEnabled;
+        ImGui.BeginDisabled(exchangeProfiles.IsGearWorkflowRunning);
         if (ImGui.Checkbox("Developer Mode — enable direct exchange tests", ref developerMode))
             exchangeProfiles.SetDeveloperModeEnabled(developerMode);
+        ImGui.EndDisabled();
         ImGui.SameLine();
         if (ImGui.Button("Open Developer Tools", new Vector2(210, 27)))
             openDeveloperWindow();
