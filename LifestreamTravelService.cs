@@ -160,14 +160,18 @@ internal sealed class LifestreamTravelService
         }
 
         // Reverse the same Map sheet transform used by Dalamud's MapLinkPayload.
-        // Public vendor coordinates are shown to one decimal place, so add the
-        // standard +0.05 correction before converting back to game world coordinates.
+        // Public preset coordinates rounded to one decimal need the standard +0.05
+        // correction. Precise anchors (such as Auriana's world position supplied by
+        // the user) retain their fractional coordinate and must not receive that offset.
         var scale = Convert.ToSingle(map.SizeFactor) / 100f;
-        var x = MapCoordinateToWorld(mapX + 0.05f, scale, Convert.ToSingle(map.OffsetX));
-        var z = MapCoordinateToWorld(mapY + 0.05f, scale, Convert.ToSingle(map.OffsetY));
+        var x = MapCoordinateToWorld(mapX + DisplayRoundingCorrection(mapX), scale, Convert.ToSingle(map.OffsetX));
+        var z = MapCoordinateToWorld(mapY + DisplayRoundingCorrection(mapY), scale, Convert.ToSingle(map.OffsetY));
         position = new Vector3(x, 0, z);
         return true;
     }
+
+    private static float DisplayRoundingCorrection(float coordinate) =>
+        MathF.Abs((coordinate * 10f) - MathF.Round(coordinate * 10f)) < 0.0001f ? 0.05f : 0f;
 
     private static float MapCoordinateToWorld(float coordinate, float scale, float offset)
     {
