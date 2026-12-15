@@ -623,9 +623,10 @@ internal sealed class InclusionShopReader
         addon->IsFullyLoaded();
 
     /// <summary>
-    /// Replays the event already registered on the actual native button node.
-    /// Follows the ECommons ClickAddonButton / Ocean Trip AtkButtonClicker pattern:
-    /// pass the original event pointer directly to the owning Addon's ReceiveEvent.
+    /// Replays the unique ButtonClick registered on the native button.
+    /// Uses the original v0.0.42 dispatch contract: validate the owning listener,
+    /// preserve the complete AtkEvent payload, and pass a non-null AtkEventData
+    /// structure to the listener's ReceiveEvent implementation.
     /// </summary>
     private unsafe bool TryClickNativeButton(
         AtkUnitBase* addon,
@@ -633,27 +634,72 @@ internal sealed class InclusionShopReader
         ComponentType expectedType = ComponentType.Button)
     {
         if (!IsAddonFullyLoaded(addon) || button == null || !button->IsEnabled ||
-            button->GetComponentType() != expectedType || button->OwnerNode == null)
+            button->GetComponentType() != expectedType || button->OwnerNode == null ||
+            addon->AtkEventListener.VirtualTable == null ||
+            addon->AtkEventListener.VirtualTable->ReceiveEvent == null)
             return false;
 
         var node = &button->OwnerNode->AtkResNode;
         if ((node->NodeFlags & NodeFlags.Visible) == 0)
             return false;
 
-        var clickEvent = node->AtkEventManager.Event;
-        if (clickEvent == null)
+        AtkEvent* selectedEvent = null;
+        var registeredEvent = node->AtkEventManager.Event;
+        var attempts = 0;
+        var eventDiagnostics = new List<string>();
+
+        // The button node can contain a linked list of events. Only replay the
+        // ButtonClick owned by this addon, never an unrelated/global event.
+        while (registeredEvent != null && attempts++ < 64)
+        {
+            var listenerMatches = registeredEvent->Listener == (AtkEventListener*)addon;
+            var isGlobal = registeredEvent->State.StateFlags.HasFlag(AtkEventStateFlags.IsGlobalEvent);
+            eventDiagnostics.Add(
+                $"{registeredEvent->State.EventType}/listener={listenerMatches}/global={isGlobal}/param={registeredEvent->Param}");
+
+            if (registeredEvent->State.EventType == AtkEventType.ButtonClick &&
+                listenerMatches &&
+                registeredEvent->Param <= int.MaxValue &&
+                !isGlobal)
+            {
+                if (selectedEvent != null)
+                {
+                    log.Warning(
+                        "Native ButtonClick is ambiguous for addon {AddonId}, node {NodeId}, component {ComponentType}. Events: {Events}",
+                        addon->Id, node->NodeId, expectedType, string.Join(" | ", eventDiagnostics));
+                    return false;
+                }
+
+                selectedEvent = registeredEvent;
+            }
+
+            registeredEvent = registeredEvent->NextEvent;
+        }
+
+        if (selectedEvent == null)
         {
             log.Warning(
-                "Native button has no registered event: addon {AddonId}, node {NodeId}, component {ComponentType}.",
-                addon->Id, node->NodeId, expectedType);
+                "No usable native ButtonClick was registered for addon {AddonId}, node {NodeId}, component {ComponentType}. Events: {Events}",
+                addon->Id, node->NodeId, expectedType, string.Join(" | ", eventDiagnostics));
             return false;
         }
 
-        log.Information(
-            "Replaying native button event: addon {AddonId}, node {NodeId}, component {ComponentType}, event {EventType}, param {Param}.",
-            addon->Id, node->NodeId, expectedType, clickEvent->State.EventType, clickEvent->Param);
+        // Preserve NextEvent, StateFlags and ReturnFlags exactly as registered.
+        // IMPORTANT: ReceiveEvent's fifth native argument is AtkEventData*.
+        // It must point to a valid structure; omitting it passes null and can crash
+        // AddonShopExchangeCurrency.ReceiveEvent while handling this radio click.
+        var click = *selectedEvent;
+        AtkEventData eventData = default;
 
-        addon->ReceiveEvent(clickEvent->State.EventType, checked((int)clickEvent->Param), clickEvent);
+        log.Information(
+            "Dispatching native ButtonClick for addon {AddonId}, node {NodeId}, component {ComponentType}, param {Param}, state flags {StateFlags}, return flags {ReturnFlags}; event data is initialized.",
+            addon->Id, node->NodeId, expectedType, click.Param, click.State.StateFlags, click.State.ReturnFlags);
+
+        selectedEvent->Listener->ReceiveEvent(
+            AtkEventType.ButtonClick,
+            checked((int)click.Param),
+            &click,
+            &eventData);
         return true;
     }
 
