@@ -1202,7 +1202,8 @@ internal sealed class ExchangeProfileManager
                 "Enforced Poetics-only gear planning: retained {ItemCount} supported equipment item(s), removed {RemovedCount} unsupported or non-Poetics item(s), migrated {MigratedCount} item(s) to built-in vendors.",
                 configuration.ExchangeProfiles.Sum(x => x.Items.Count), removedCount, migratedCount);
         }
-    }}
+    }
+}
 
 internal sealed class ExchangeProfile
 {
