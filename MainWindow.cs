@@ -72,7 +72,7 @@ internal sealed class MainWindow : Window
     {
         ImGui.TextColored(AccentColor, "POETICS FACTORY");
         ImGui.SameLine();
-        ImGui.TextDisabled("v0.0.27  |  TESTING");
+        ImGui.TextDisabled("v0.0.28  |  TESTING");
         ImGui.Text("Tomestone farming and exchange manager");
         ImGui.Separator();
     }
@@ -531,7 +531,7 @@ internal sealed class MainWindow : Window
         }
 
         ImGui.Spacing();
-        DrawSection("Vendor profile", "The location is built into the plugin. Walk into interaction range and open the vendor's Item Exchange window; no coordinate capture is needed.");
+        DrawSection("Vendor profile", "The location is built into the plugin. Travel approaches a short interaction point on the player's side of the vendor counter, then interacts only when the NPC is actually within range.");
 
         ImGui.TextDisabled($"Built-in Poetics vendor: Level {selectedProfile.GearLevel} · {selectedProfile.LocationName}");
 
@@ -563,7 +563,7 @@ internal sealed class MainWindow : Window
         ImGui.TextWrapped(exchangeProfiles.VendorShopOpeningStatus);
 
         ImGui.Spacing();
-        DrawSection("Travel to selected vendor", "Lifestream handles the aetheryte transfer. As soon as the live NPC is visible, Poetics Factory stops VNAV, interacts directly, and opens the Poetics shop. VNAV is only used until the NPC becomes visible.");
+        DrawSection("Travel to selected vendor", "Lifestream handles the aetheryte transfer. VNAV approaches a point on the player's side of the vendor, not the NPC's position behind the counter. The plugin interacts only inside actual NPC interaction range; screen visibility alone does not stop movement.");
         ImGui.BeginDisabled(automation.IsRunning || exchangeProfiles.IsVendorNavigationRunning);
         if (ImGui.Button("Travel to selected vendor", new Vector2(260, 32)))
         {
@@ -581,7 +581,7 @@ internal sealed class MainWindow : Window
         if (developerMode)
         {
             ImGui.Spacing();
-            DrawSection("VNAV navigation diagnostic", "Test the final walk from your current position to the targeted saved vendor. Lifestream teleport is intentionally not triggered by this test.");
+            DrawSection("VNAV navigation diagnostic", "Test the same safe approach used by vendor travel: VNAV targets the player-side interaction point and stops before the vendor counter. Lifestream teleport is intentionally not triggered by this test.");
             ImGui.BeginDisabled(automation.IsRunning);
             if (ImGui.Button("Test walk to targeted vendor (VNAV)", new Vector2(300, 30)))
             {
