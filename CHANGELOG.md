@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.0.44] - 2026-12-15 (Testing)
+
+- Removed the separate Developer Tools window, Developer Mode gates, one-item test purchases, live-offer test buttons, VNAV diagnostic button, manual scan/refresh test controls and the unfinished Commands tab/configuration. Kept the production gear planner, vendor routing, automatic exchange and one manual selected-gear workflow action.
+- Simplified purchases to one production state machine. The plugin now invokes the event already registered on the actual native button by passing that event pointer directly to the owning Addon's `ReceiveEvent`, matching the ECommons `ClickAddonButton` / Ocean Trip `AtkButtonClicker` call pattern. It no longer filters for `ButtonClick` only or uses a second callback fallback for SelectYesno.
+- Added native-addon readiness gates (`LoadedState == Loaded` and `IsFullyLoaded()`) before dispatching Currency Exchange tab, SelectYesno Yes and Item Exchange confirmation events.
+- Added bounded native Yes retries: at most three event dispatches, only while the same confirmation remains open and neither inventory nor Poetics has changed. Once either transaction signal moves, the plugin never sends another Yes click.
+- Purchase success now requires both the target inventory count to increase by the requested quantity and the live Poetics balance to decrease by the exact expected total cost. A closed dialog or a function returning success alone is never counted as a purchase.
+- The manual Gear action and the Poetics threshold now call the same production multi-vendor workflow. No test-only purchase state machine remains.
+- CI success verifies compilation and package integrity only. Live in-game validation is still required to prove that FFXIV accepts the native Yes click and that both currency and inventory deltas match.
+
 ## [0.0.43] - 2026-12-15 (Testing)
 
 - Fixed Currency Exchange page readiness detection for checked-gear workflows. After refreshing the live offer list, the exact target Item ID now takes precedence over the radio component's `IsSelected` flag; if the target row is present, the page is treated as ready and the purchase engine can start without another synthetic tab click.

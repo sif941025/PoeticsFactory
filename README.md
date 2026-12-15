@@ -6,7 +6,7 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.43` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.44` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
@@ -19,21 +19,21 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.43` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.44` |
 
 ## Features
 
 - Runs The Porta Decumana through Party Duty Finder or NPC Duty Support.
 - Displays the live Allagan Tomestone of Poetics balance.
-- Provides farming thresholds, reserve settings and gear-strategy options.
+- Provides farming thresholds and reserve settings.
 - Includes the five primary Poetics gear vendors and map positions: Auriana (Ironworks), Hismena (Shire), Enna (Scaevan), Aymark (Cryptlurker) and Cihanti (Credendum). Standard gear planning requires no manual NPC recording.
 - Searches item names from the active game data language (Japanese, English, German or French) and keeps Item IDs internal.
 - Plans Poetics equipment globally by combat job (excluding limited jobs such as Blue Mage), equipment level (50/60/70/80/90), item level and slot; each checked item is automatically assigned to the correct built-in vendor.
 - Fixes equipment target quantity to one; non-equipment items can use custom target quantities.
 - Scans the currently open Item Exchange page, matches live offers to selected items, and calculates inventory gaps and currency costs.
 - Starts a multi-vendor gear exchange automatically when the configured Poetics trigger is reached: it finishes the current duty, stops re-queueing, visits each built-in vendor needed by the checked gear list, switches Weapons / Armor / Accessories tabs, purchases missing items and verifies inventory.
-- Developer Tools now puts **TEST ALL CHECKED GEAR — ALL VENDORS** at the top, immediately below the Developer Mode checkbox. It immediately runs every checked, missing item across all required vendor locations without waiting for the Poetics trigger. It uses real Poetics and skips items already owned. The same entry point is also available from the Gear tab.
-- Provides a separate Developer Tools window for live offer scans and single-visible-offer tests. These actions dispatch the exact native ButtonClick registered on the Exchange / Yes button, verify the acquired item in inventory, and expose the real Automatic Purchase state used by the global checked-gear test.
+- Provides one production entry point for an immediate selected-gear exchange across all required vendors, as well as the configured Poetics threshold trigger.
+- Removes the separate Developer Tools window and single-item/live-offer test controls. Purchase actions replay the native event registered on the actual button, require the UI addon to be fully loaded, and verify both the Poetics deduction and delivered inventory item before reporting success.
 - Uses cutscene-aware VNAV approach and hands movement back to BossMod.
 - Supports role-based commendation in Party mode.
 - Supports optional NightmareXIV Stylist gearset refresh.
@@ -77,7 +77,7 @@ Both SIF Shifts plugins use the same custom repository URL.
 
 The Gear tab is a global checklist. It assigns each augmented item to the correct preconfigured primary vendor automatically. The Exchange tab lists those five vendor profiles; when the player targets one of the known NPCs and opens its Item Exchange window, the matching profile is selected automatically. Custom vendor recording remains optional for non-standard exchanges.
 
-When the configured Poetics trigger is reached, the farming controller completes the current duty and stops re-queueing. The exchange controller then visits each required vendor (Lv.50–90), purchases the checked items that are still missing, switches the relevant shop pages and verifies each inventory increase. Developer Mode exposes a manual cross-vendor test button in the Gear tab. The farming loop remains stopped after exchange completion.
+When the configured Poetics trigger is reached, the farming controller completes the current duty and stops re-queueing. The exchange controller then visits each required vendor (Lv.50–90), purchases the checked items that are still missing, switches the relevant shop pages and verifies both the Poetics deduction and inventory delivery. The Gear tab also provides a production action to start the same selected-gear exchange immediately. The farming loop remains stopped after exchange completion.
 
 The vendor map positions also support nearest-aetheryte lookup through Lifestream. When the Poetics trigger is reached, the plugin finishes the current duty, stops the farming loop, then automatically travels to the required vendors and exchanges the checked items. Farming remains stopped after the exchange completes; restarting the farming loop is a manual action.
 
@@ -91,8 +91,8 @@ The vendor map positions also support nearest-aetheryte lookup through Lifestrea
 
 ## Limitations and testing status
 
-- The threshold-triggered workflow spans all required built-in vendor locations and switches the required Currency Exchange tab and InclusionShop category/subcategory for every checked item. Developer Tools live-offer scans and single visible-listing tests still operate on the currently displayed page.
-- Currency Exchange purchases use the native item-bearing SelectYesno data (item ID and item name fields). Before confirming, the plugin verifies the requested item ID (including the client's +500,000 encoded form), localized item name, Poetics currency wording (including English singular/plural) and exact total cost, then dispatches the original ButtonClick event registered on the native Yes button without modifying its event chain or state flags (with callback 0 as fallback). The automatic state machine no longer depends on the NPC remaining targeted after a request. If the game closes the parent shop after a confirmed purchase, the plugin reopens that vendor's exchange before processing the next queued item. A zero-cost or mismatched prompt is left untouched, and purchase requests are never resent automatically.
+- The multi-vendor workflow spans all required built-in vendor locations and switches the required Currency Exchange tab and InclusionShop category/subcategory for every checked item. The separate Developer Tools and live-offer test pathways have been removed.
+- Currency Exchange purchases use the native item-bearing SelectYesno data (item ID and item name fields). Before confirming, the plugin verifies the requested item ID (including the client's +500,000 encoded form), localized item name, Poetics currency wording (including English singular/plural) and exact total cost, then replays the native event registered on the actual Yes button through the owning Addon's ReceiveEvent. The prompt must be fully loaded before this is attempted. The automatic state machine no longer depends on the NPC remaining targeted after a request. If the game closes the parent shop after a confirmed purchase, the plugin reopens that vendor's exchange before processing the next queued item. A zero-cost or mismatched prompt is left untouched, and purchase requests are never resent automatically.
 - The planner identifies augmented Poetics gear through stable game Item IDs and uses the current client language only for display. Unaugmented legacy pieces are not offered as direct Poetics shop purchases.
 - Stylist does not purchase missing items.
 - CI build/package success is not the same as live-client validation. Duty registration, cutscene detection, VNAV-to-BossMod hand-off, TextAdvance control ownership and Stylist hand-off still require in-game testing.
@@ -122,7 +122,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941
 
 Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
 
-**目前測試版本：** `v0.0.43` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+**目前測試版本：** `v0.0.44` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
 
 ### 功能
 

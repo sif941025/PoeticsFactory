@@ -3,7 +3,6 @@ using Dalamud.Configuration;
 namespace PoeticsFactory;
 
 internal enum FarmingMode { NpcSupport = 0, PartyFinder = 1 }
-internal enum GearPurchaseStrategy { LevelingUpgrade = 0, Collection = 1 }
 
 internal sealed class PluginConfiguration : IPluginConfiguration
 {
@@ -21,17 +20,12 @@ internal sealed class PluginConfiguration : IPluginConfiguration
     public int ExitDelaySeconds { get; set; } = 15;
     public int PoeticsPurchaseThreshold { get; set; } = 1900;
     public int PoeticsReserve { get; set; } = 0;
-    public GearPurchaseStrategy GearStrategy { get; set; } = GearPurchaseStrategy.LevelingUpgrade;
     public List<ExchangeProfile> ExchangeProfiles { get; set; } = [];
     public string SelectedExchangeProfileId { get; set; } = string.Empty;
-    public bool DeveloperModeEnabled { get; set; } = false;
     public uint SelectedGearJobId { get; set; } = 19;
     public int SelectedGearLevel { get; set; } = 90;
     public string SelectedGearSlot { get; set; } = "All";
     public string GearSearchQuery { get; set; } = string.Empty;
     public string ExchangeItemSearchQuery { get; set; } = string.Empty;
-    public int CommandDelaySeconds { get; set; } = 3;
-    public string AfterGearUpgradeCommands { get; set; } = string.Empty;
-    public string AfterWorkflowCompleteCommands { get; set; } = string.Empty;
     public bool RiskAcknowledged { get; set; }
 }

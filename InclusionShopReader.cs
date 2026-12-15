@@ -473,10 +473,9 @@ internal sealed class InclusionShopReader
         }
 
         var addon = gameGui.GetAddonByName<AtkUnitBase>(CurrencyShopAddonName, 1);
-        if (addon == null || !addon->IsVisible || !addon->IsReady ||
-            addon->UldManager.LoadedState != AtkLoadState.Loaded)
+        if (!IsAddonFullyLoaded(addon))
         {
-            message = "The Currency Exchange addon is no longer available.";
+            message = "The Currency Exchange addon is not fully loaded yet.";
             return false;
         }
 
@@ -503,7 +502,7 @@ internal sealed class InclusionShopReader
         // Dispatch only the registered ButtonClick for this addon's radio component.
         // Setting IsSelected / calling SetActive alone does not reliably fire the
         // Currency Exchange page-change callback.
-        if (!TryDispatchRegisteredButtonClick(addon, (AtkComponentButton*)radio, ComponentType.RadioButton))
+        if (!TryClickNativeButton(addon, (AtkComponentButton*)radio, ComponentType.RadioButton))
         {
             message = $"Could not dispatch the native ButtonClick event for the Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab.";
             log.Warning(
@@ -614,82 +613,49 @@ internal sealed class InclusionShopReader
         }
     }
 
-    private unsafe bool TryDispatchRegisteredButtonClick(
+
+
+    private static unsafe bool IsAddonFullyLoaded(AtkUnitBase* addon) =>
+        addon != null &&
+        addon->IsVisible &&
+        addon->IsReady &&
+        addon->UldManager.LoadedState == AtkLoadState.Loaded &&
+        addon->IsFullyLoaded();
+
+    /// <summary>
+    /// Replays the event already registered on the actual native button node.
+    /// Follows the ECommons ClickAddonButton / Ocean Trip AtkButtonClicker pattern:
+    /// pass the original event pointer directly to the owning Addon's ReceiveEvent.
+    /// </summary>
+    private unsafe bool TryClickNativeButton(
         AtkUnitBase* addon,
         AtkComponentButton* button,
         ComponentType expectedType = ComponentType.Button)
     {
-        if (addon == null || button == null || !addon->IsVisible || !addon->IsReady ||
-            button->OwnerNode == null || !button->IsEnabled ||
-            button->GetComponentType() != expectedType ||
-            addon->AtkEventListener.VirtualTable == null ||
-            addon->AtkEventListener.VirtualTable->ReceiveEvent == null)
+        if (!IsAddonFullyLoaded(addon) || button == null || !button->IsEnabled ||
+            button->GetComponentType() != expectedType || button->OwnerNode == null)
             return false;
 
         var node = &button->OwnerNode->AtkResNode;
         if ((node->NodeFlags & NodeFlags.Visible) == 0)
             return false;
 
-        // Pass the event to the native addon exactly as registered on this button.
-        // Do not clear StateFlags / ReturnFlags or sever NextEvent: the native
-        // ReceiveEvent handler owns that event payload, and altering it can prevent
-        // a synthetic click from behaving like the same mouse click.
-        AtkEvent* selectedEvent = null;
-        var registeredEvent = node->AtkEventManager.Event;
-        var attempts = 0;
-        var eventDiagnostics = new List<string>();
-        while (registeredEvent != null && attempts++ < 64)
-        {
-            var listenerMatches = registeredEvent->Listener == (AtkEventListener*)addon;
-            var isGlobal = registeredEvent->State.StateFlags.HasFlag(AtkEventStateFlags.IsGlobalEvent);
-            eventDiagnostics.Add(
-                $"{registeredEvent->State.EventType}/listener={listenerMatches}/global={isGlobal}/param={registeredEvent->Param}");
-
-            if (registeredEvent->State.EventType == AtkEventType.ButtonClick &&
-                listenerMatches &&
-                registeredEvent->Param <= int.MaxValue &&
-                !isGlobal)
-            {
-                // Ambiguous click registrations should fail closed rather than fire
-                // an arbitrary handler.
-                if (selectedEvent != null)
-                {
-                    log.Warning(
-                        "Native ButtonClick is ambiguous for addon {AddonId}, node {NodeId}, component {ComponentType}. Events: {Events}",
-                        addon->Id, node->NodeId, expectedType, string.Join(" | ", eventDiagnostics));
-                    return false;
-                }
-
-                selectedEvent = registeredEvent;
-            }
-
-            registeredEvent = registeredEvent->NextEvent;
-        }
-
-        if (selectedEvent == null)
+        var clickEvent = node->AtkEventManager.Event;
+        if (clickEvent == null)
         {
             log.Warning(
-                "No usable native ButtonClick was registered for addon {AddonId}, node {NodeId}, component {ComponentType}. Events: {Events}",
-                addon->Id, node->NodeId, expectedType, string.Join(" | ", eventDiagnostics));
+                "Native button has no registered event: addon {AddonId}, node {NodeId}, component {ComponentType}.",
+                addon->Id, node->NodeId, expectedType);
             return false;
         }
 
-        // Keep the copied event byte-for-byte intact. In particular, preserve
-        // NextEvent and the native state/return flags because the addon handler may
-        // inspect them while processing the click.
-        var click = *selectedEvent;
-        AtkEventData eventData = default;
         log.Information(
-            "Dispatching native ButtonClick for addon {AddonId}, node {NodeId}, component {ComponentType}, param {Param}, state flags {StateFlags}, return flags {ReturnFlags}.",
-            addon->Id, node->NodeId, expectedType, click.Param, click.State.StateFlags, click.State.ReturnFlags);
-        selectedEvent->Listener->ReceiveEvent(
-            AtkEventType.ButtonClick,
-            checked((int)click.Param),
-            &click,
-            &eventData);
+            "Replaying native button event: addon {AddonId}, node {NodeId}, component {ComponentType}, event {EventType}, param {Param}.",
+            addon->Id, node->NodeId, expectedType, clickEvent->State.EventType, clickEvent->Param);
+
+        addon->ReceiveEvent(clickEvent->State.EventType, checked((int)clickEvent->Param), clickEvent);
         return true;
     }
-
 
     public bool TryConfirmPurchaseDialog(
         uint expectedItemId,
@@ -715,7 +681,7 @@ internal sealed class InclusionShopReader
                 // it is not valid to require 22 values here.
                 var yesNo = gameGui.GetAddonByName<AddonSelectYesno>("SelectYesno", 1);
                 var yesNoBase = (AtkUnitBase*)yesNo;
-                if (yesNoBase != null && yesNoBase->IsVisible && yesNoBase->IsReady)
+                if (yesNoBase != null && IsAddonFullyLoaded(yesNoBase))
                 {
                     var addon = yesNoBase;
                     if (addon->AtkValues == null || addon->AtkValuesCount <= 15)
@@ -790,27 +756,17 @@ internal sealed class InclusionShopReader
                         return false;
                     }
 
-                    // Use the actual Yes-button ButtonClick event, matching the
-                    // established ClickAddonButton pattern. Native callback 0 is only
-                    // a fallback when this button has no registered click event.
-                    var yesClicked = TryDispatchRegisteredButtonClick(
-                        addon,
-                        (AtkComponentButton*)button,
-                        ComponentType.Button);
-                    var clickMethod = "YesButton ButtonClick";
-                    if (!yesClicked)
+                    // Use only the event registered on YesButton. There is no secondary
+                    // callback path: the purchase action has one native click mechanism.
+                    if (!TryClickNativeButton(addon, (AtkComponentButton*)button, ComponentType.Button))
                     {
-                        if (!addon->FireCallbackInt(0))
-                        {
-                            message = "The item and price matched, but neither the native Yes-button ButtonClick nor SelectYesno callback 0 was accepted.";
-                            log.Warning(
-                                "SelectYesno Yes action failed for item {ItemId} ({ItemName}) x{Quantity}, cost {Cost} {Currency}; raw dialog Item ID {DialogItemId}.",
-                                expectedItemId, expectedItemName, expectedQuantity, displayedCost, expectedCurrencyName, dialogItemId);
-                            return false;
-                        }
-
-                        clickMethod = "SelectYesno callback 0 fallback";
+                        message = "The matching Yes button is not fully ready or has no registered native click event.";
+                        log.Warning(
+                            "SelectYesno Yes click could not be dispatched for item {ItemId} ({ItemName}); dialog Item ID {DialogItemId}.",
+                            expectedItemId, expectedItemName, dialogItemId);
+                        return false;
                     }
+                    const string clickMethod = "native YesButton event";
 
                     message = $"Verified {expectedItemName} × {expectedQuantity} at {displayedCost:N0} {expectedCurrencyName}; invoked {clickMethod}.";
                     log.Information(
@@ -822,7 +778,8 @@ internal sealed class InclusionShopReader
 
                 // Keep support for the separate non-Gilshop item exchange dialog.
                 var itemDialog = gameGui.GetAddonByName<AddonShopExchangeItemDialog>(ConfirmAddonName, 1);
-                if (itemDialog != null && itemDialog->AtkUnitBase.IsVisible && itemDialog->AtkUnitBase.IsReady)
+                var itemDialogBase = (AtkUnitBase*)itemDialog;
+                if (itemDialog != null && IsAddonFullyLoaded(itemDialogBase))
                 {
                     var button = itemDialog->ExchangeButton;
                     if (button == null || !button->IsEnabled || button->OwnerNode == null)
@@ -831,7 +788,7 @@ internal sealed class InclusionShopReader
                         return false;
                     }
 
-                    if (!TryDispatchRegisteredButtonClick(
+                    if (!TryClickNativeButton(
                             (AtkUnitBase*)itemDialog,
                             (AtkComponentButton*)button,
                             ComponentType.Button))

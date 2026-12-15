@@ -19,7 +19,6 @@ internal sealed class MainWindow : Window
     private readonly StylistIntegration stylist;
     private readonly ExchangeProfileManager exchangeProfiles;
     private readonly Action saveConfiguration;
-    private readonly Action openDeveloperWindow;
     private string gearCandidateCacheKey = string.Empty;
     private IReadOnlyList<GameItemRecord> gearCandidateCache = Array.Empty<GameItemRecord>();
     private string gearSelectionFeedback = string.Empty;
@@ -31,8 +30,7 @@ internal sealed class MainWindow : Window
         PoeticsBalanceReader poeticsBalance,
         StylistIntegration stylist,
         ExchangeProfileManager exchangeProfiles,
-        Action saveConfiguration,
-        Action openDeveloperWindow)
+        Action saveConfiguration)
         : base("Poetics Factory")
     {
         this.configuration = configuration;
@@ -42,7 +40,6 @@ internal sealed class MainWindow : Window
         this.stylist = stylist;
         this.exchangeProfiles = exchangeProfiles;
         this.saveConfiguration = saveConfiguration;
-        this.openDeveloperWindow = openDeveloperWindow;
         Size = new Vector2(760, 760);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
@@ -60,7 +57,6 @@ internal sealed class MainWindow : Window
             if (ImGui.BeginTabItem("Farming")) { DrawFarmingTab(); ImGui.EndTabItem(); }
             if (ImGui.BeginTabItem("Gear")) { DrawGearTab(); ImGui.EndTabItem(); }
             if (ImGui.BeginTabItem("Exchange")) { DrawExchangeTab(); ImGui.EndTabItem(); }
-            if (ImGui.BeginTabItem("Commands")) { DrawCommandsTab(); ImGui.EndTabItem(); }
             ImGui.EndTabBar();
         }
 
@@ -72,7 +68,7 @@ internal sealed class MainWindow : Window
     {
         ImGui.TextColored(AccentColor, "POETICS FACTORY");
         ImGui.SameLine();
-        ImGui.TextDisabled("v0.0.43  |  TESTING");
+        ImGui.TextDisabled("v0.0.44  |  TESTING");
         ImGui.Text("Tomestone farming and exchange manager");
         ImGui.Separator();
     }
@@ -154,7 +150,6 @@ internal sealed class MainWindow : Window
         DrawInfoRow("Farming mode", configuration.SelectedFarmingMode == FarmingMode.NpcSupport ? "NPC Duty Support" : "Party Duty Finder");
         DrawInfoRow("Purchase trigger", configuration.PoeticsPurchaseThreshold.ToString("N0", CultureInfo.InvariantCulture) + " / 2,000");
         DrawInfoRow("Poetics reserve", configuration.PoeticsReserve.ToString("N0", CultureInfo.InvariantCulture));
-        DrawInfoRow("Gear strategy", configuration.GearStrategy == GearPurchaseStrategy.LevelingUpgrade ? "Leveling upgrade" : "Collection");
 
         ImGui.Spacing();
         DrawSection("Automation risk notice", "Third-party automation can carry account and service-rule risks.");
@@ -451,12 +446,6 @@ internal sealed class MainWindow : Window
         DrawSection("Selected gear exchange", "When the Poetics trigger is reached, farming stops after the current duty and the plugin travels to every vendor needed for the checked items. It switches Weapons, Armor and Accessories pages automatically, purchases missing gear and verifies inventory.");
         ImGui.TextWrapped(exchangeProfiles.GearWorkflowStatus);
 
-        var gearDeveloperMode = exchangeProfiles.IsDeveloperModeEnabled;
-        ImGui.BeginDisabled(exchangeProfiles.IsGearWorkflowRunning);
-        if (ImGui.Checkbox("Developer Mode — unlock direct checked-gear test", ref gearDeveloperMode))
-            exchangeProfiles.SetDeveloperModeEnabled(gearDeveloperMode);
-        ImGui.EndDisabled();
-
         if (exchangeProfiles.IsGearWorkflowRunning)
         {
             if (ImGui.Button("Stop selected gear exchange", new Vector2(260, 30)))
@@ -464,30 +453,16 @@ internal sealed class MainWindow : Window
         }
         else
         {
-            ImGui.BeginDisabled(automation.IsRunning || !gearDeveloperMode || !exchangeProfiles.IsLoggedIn);
-            if (ImGui.Button("Developer test: exchange all checked gear", new Vector2(330, 32)))
+            ImGui.BeginDisabled(automation.IsRunning || !exchangeProfiles.IsLoggedIn);
+            if (ImGui.Button("Start selected-gear exchange", new Vector2(300, 34)))
             {
-                if (!exchangeProfiles.StartGearExchangeWorkflow(developerMode: true, out var result))
+                if (!exchangeProfiles.StartGearExchangeWorkflow(out var result))
+                    gearSelectionFeedback = result;
+                else
                     gearSelectionFeedback = result;
             }
             ImGui.EndDisabled();
-            if (!gearDeveloperMode)
-                ImGui.TextDisabled("Enable Developer Mode to run a checked-gear test immediately without waiting for the Poetics trigger.");
-            else
-                ImGui.TextColored(WarningColor, "The test uses real Poetics and purchases every checked item you do not already own. It can visit multiple vendor locations.");
-        }
-
-        ImGui.Spacing();
-        DrawSection("Purchase strategy", "The selected strategy is saved independently from the currency threshold.");
-        if (ImGui.RadioButton("Leveling upgrade — buy only gear that improves the current job", configuration.GearStrategy == GearPurchaseStrategy.LevelingUpgrade))
-        {
-            configuration.GearStrategy = GearPurchaseStrategy.LevelingUpgrade;
-            saveConfiguration();
-        }
-        if (ImGui.RadioButton("Collection — follow the manually checked item list", configuration.GearStrategy == GearPurchaseStrategy.Collection))
-        {
-            configuration.GearStrategy = GearPurchaseStrategy.Collection;
-            saveConfiguration();
+            ImGui.TextColored(WarningColor, "This starts real purchases for every missing checked item across the required Poetics vendors. It spends Poetics; the reserve and transaction checks remain active.");
         }
 
         ImGui.Spacing();
@@ -514,20 +489,6 @@ internal sealed class MainWindow : Window
         ImGui.Spacing();
         DrawSection("Poetics-only equipment exchange", "Only the five supported augmented Poetics gear series (Ironworks, Shire, Scaevan, Cryptlurker and Credendum) can be selected or purchased. Gear requiring scrips, seals or other currencies is excluded.");
 
-        var developerMode = exchangeProfiles.IsDeveloperModeEnabled;
-        ImGui.BeginDisabled(exchangeProfiles.IsGearWorkflowRunning);
-        if (ImGui.Checkbox("Developer Mode — enable direct exchange tests", ref developerMode))
-            exchangeProfiles.SetDeveloperModeEnabled(developerMode);
-        ImGui.EndDisabled();
-        ImGui.SameLine();
-        if (ImGui.Button("Open Developer Tools", new Vector2(210, 27)))
-            openDeveloperWindow();
-
-        if (developerMode)
-            ImGui.TextColored(WarningColor, "Developer Mode is enabled. Each one-item test clicks the game's native Exchange button once, then verifies the inventory increase.");
-        else
-            ImGui.TextDisabled("Developer Tools are always available; enable Developer Mode inside the window to unlock test actions.");
-
         ImGui.TextDisabled("Standard Poetics vendors are already included.");
         ImGui.TextWrapped(exchangeProfiles.Status);
 
@@ -536,7 +497,7 @@ internal sealed class MainWindow : Window
         {
             ImGui.Spacing();
             ImGui.TextDisabled("Built-in vendor data could not be loaded. Check the Dalamud log.");
-            DrawExchangeDeveloperPanel(developerMode);
+            DrawExchangeStatus();
             return;
         }
 
@@ -559,7 +520,7 @@ internal sealed class MainWindow : Window
         var selectedProfile = exchangeProfiles.SelectedProfile;
         if (selectedProfile == null)
         {
-            DrawExchangeDeveloperPanel(developerMode);
+            DrawExchangeStatus();
             return;
         }
 
@@ -611,24 +572,6 @@ internal sealed class MainWindow : Window
         ImGui.EndDisabled();
         ImGui.TextWrapped(exchangeProfiles.VendorTravelStatus);
 
-        if (developerMode)
-        {
-            ImGui.Spacing();
-            DrawSection("VNAV navigation diagnostic", "Test the same safe approach used by vendor travel: VNAV targets the player-side interaction point and stops before the vendor counter. Lifestream teleport is intentionally not triggered by this test.");
-            ImGui.BeginDisabled(automation.IsRunning);
-            if (ImGui.Button("Test walk to targeted vendor (VNAV)", new Vector2(300, 30)))
-            {
-                if (!exchangeProfiles.TryStartVendorNavigationTest(out var result))
-                    ImGui.SetTooltip(result);
-            }
-            ImGui.SameLine();
-            if (ImGui.Button("Stop test movement", new Vector2(170, 30)))
-                exchangeProfiles.StopVendorNavigationTest();
-            ImGui.EndDisabled();
-            ImGui.TextWrapped(exchangeProfiles.VendorNavigationStatus);
-            ImGui.TextDisabled($"VNAV: {dependencies.VnavStatus}");
-        }
-
         ImGui.TextDisabled("Vendor profiles are fixed to the built-in Poetics exchange NPCs; other vendor currencies are not supported.");
 
         ImGui.Spacing();
@@ -668,23 +611,6 @@ internal sealed class MainWindow : Window
         DrawSection("Purchase list", "Choose the quantity you want to own. Equipment is restricted to one copy. Costs update from the currently open Item Exchange page.");
 
         ImGui.Spacing();
-        DrawSection("Automatic Poetics purchasing", "Automatically switches InclusionShop categories for supported Poetics gear, requests the native exchange confirmation, and verifies each inventory increase. Currency Exchange Weapons, Armor and Accessories tabs are selected automatically in purchase order.");
-        ImGui.BeginDisabled(developerMode || exchangeProfiles.IsAutomaticPurchaseRunning || !exchangeProfiles.IsShopOpen);
-        if (ImGui.Button("Start automatic purchasing", new Vector2(240, 30)))
-        {
-            if (!exchangeProfiles.StartAutomaticPurchase(out var result))
-                ImGui.SetTooltip(result);
-        }
-        ImGui.EndDisabled();
-        ImGui.SameLine();
-        ImGui.BeginDisabled(!exchangeProfiles.IsAutomaticPurchaseRunning);
-        if (ImGui.Button("Stop purchasing", new Vector2(160, 30)))
-            exchangeProfiles.StopAutomaticPurchase("Stopped by user.");
-        ImGui.EndDisabled();
-        ImGui.TextWrapped(exchangeProfiles.AutomaticPurchaseStatus);
-        ImGui.TextDisabled("The plugin reads live offers from Currency Exchange and InclusionShop. Automatic purchasing selects Currency Exchange tabs in Weapons → Armor → Accessories order and selects InclusionShop categories/subcategories by item.");
-
-        ImGui.TextDisabled(exchangeProfiles.InventoryStatus);
         var totalPoetics = exchangeProfiles.GetTotalRequiredCurrency(selectedProfile, 28);
         ImGui.TextColored(AccentColor, $"Estimated Poetics needed: {totalPoetics:N0}");
         ImGui.TextDisabled($"Current Poetics: {exchangeProfiles.GetOwnedCount(28):N0}  ·  Reserve: {configuration.PoeticsReserve:N0}");
@@ -700,9 +626,6 @@ internal sealed class MainWindow : Window
                 exchangeProfiles.SetItemEnabled(entry, enabled);
             ImGui.SameLine();
             ImGui.Text(exchangeProfiles.GetCurrentItemName(entry));
-
-            if (developerMode)
-                ImGui.TextDisabled($"Internal Item ID: {entry.ItemId}");
 
             var item = exchangeProfiles.FindItem(entry.ItemId);
             if (item?.IsEquipment == true)
@@ -730,14 +653,6 @@ internal sealed class MainWindow : Window
                 ImGui.TextDisabled($"Owned: {owned:N0}  ·  Missing: {missing:N0}  ·  Not on the currently visible exchange page");
             }
 
-            ImGui.BeginDisabled(!developerMode || !enabled || missing <= 0 || listing == null);
-            if (ImGui.Button("Test purchase ×1 (auto-confirm)", new Vector2(260, 27)))
-            {
-                if (!exchangeProfiles.TryRequestDeveloperPurchase(entry, out var result))
-                    ImGui.SetTooltip(result);
-            }
-            ImGui.EndDisabled();
-
             if (ImGui.Button("Remove item"))
             {
                 exchangeProfiles.RemoveItem(entry);
@@ -748,85 +663,21 @@ internal sealed class MainWindow : Window
             ImGui.PopID();
         }
 
-        DrawExchangeDeveloperPanel(developerMode);
+        DrawExchangeStatus();
     }
 
-    private void DrawExchangeDeveloperPanel(bool developerMode)
+
+
+    private void DrawExchangeStatus()
     {
         ImGui.Spacing();
-        DrawSection("Developer tools", "Scan the game's currently open Item Exchange offers. This never guesses a category or subcategory; change the page in-game, then scan again.");
-
-        ImGui.BeginDisabled(!developerMode);
-        if (ImGui.Button("Scan current Item Exchange window", new Vector2(260, 30)))
-        {
-            exchangeProfiles.RefreshExchangeShop(force: true);
-            exchangeProfiles.RefreshInventory(exchangeProfiles.IsLoggedIn, force: true);
-        }
-        ImGui.EndDisabled();
-
+        DrawSection("Live exchange status", "Current native shop and inventory data used by the production purchase engine.");
         ImGui.TextWrapped(exchangeProfiles.ShopStatus);
-        ImGui.TextDisabled($"Purchase confirmation open: {(exchangeProfiles.IsPurchaseConfirmationOpen ? "YES" : "NO")}");
-
-        if (exchangeProfiles.ShopListings.Count > 0)
-        {
-            ImGui.TextColored(AccentColor, $"Current page offers: {exchangeProfiles.ShopListings.Count} · Currency balance: {exchangeProfiles.ShopCurrencyBalance:N0}");
-            if (developerMode)
-            {
-                var maxRows = Math.Min(exchangeProfiles.ShopListings.Count, 24);
-                for (var i = 0; i < maxRows; i++)
-                {
-                    var listing = exchangeProfiles.ShopListings[i];
-                    ImGui.PushID($"shop-test-{listing.ItemId}");
-                    ImGui.Text($"{listing.Name}  ·  {listing.CostPerItem:N0} each  ·  owned {listing.Owned:N0}");
-                    ImGui.SameLine();
-                    if (ImGui.SmallButton("Test ×1"))
-                    {
-                        if (!exchangeProfiles.TryRequestDeveloperListingPurchase(listing, 1, out var result))
-                            ImGui.SetTooltip(result);
-                    }
-                    ImGui.PopID();
-                }
-            }
-        }
-
-        if (exchangeProfiles.IsPurchaseConfirmationOpen)
-        {
-            ImGui.TextColored(WarningColor, "The native purchase confirmation is open. Poetics Factory will click Exchange once, then verify the resulting inventory increase.");
-        }
-
-        ImGui.TextDisabled("Poetics Factory clicks the native Exchange button once and verifies the inventory automatically; no second manual click is required.");
+        ImGui.TextDisabled(exchangeProfiles.InventoryStatus);
+        ImGui.TextDisabled($"Shop open: {(exchangeProfiles.IsShopOpen ? "YES" : "NO")}  ·  Confirmation open: {(exchangeProfiles.IsPurchaseConfirmationOpen ? "YES" : "NO")}  ·  Poetics in shop: {exchangeProfiles.ShopCurrencyBalance:N0}");
+        ImGui.TextWrapped(exchangeProfiles.AutomaticPurchaseStatus);
+        if (exchangeProfiles.IsAutomaticPurchaseRunning && ImGui.Button("Stop purchasing", new Vector2(160, 30)))
+            exchangeProfiles.StopAutomaticPurchase("Stopped by user.");
     }
 
-        private void DrawCommandsTab()
-    {
-        ImGui.Spacing();
-        DrawSection("Custom command hooks", "Commands are user-defined; Poetics Factory does not include AutoDuty-specific integrations.");
-        ImGui.Text("After gear upgrade");
-        var gearCommands = configuration.AfterGearUpgradeCommands;
-        ImGui.SetNextItemWidth(-1);
-        if (ImGui.InputTextMultiline("##AfterGearCommands", ref gearCommands, 4096, new Vector2(-1, 90)))
-        {
-            configuration.AfterGearUpgradeCommands = gearCommands;
-            saveConfiguration();
-        }
-        ImGui.TextDisabled("Enter one command per line. Commands will be dispatched in order in a later workflow build.");
-
-        ImGui.Spacing();
-        ImGui.Text("After the entire workflow completes");
-        var completionCommands = configuration.AfterWorkflowCompleteCommands;
-        ImGui.SetNextItemWidth(-1);
-        if (ImGui.InputTextMultiline("##AfterWorkflowCommands", ref completionCommands, 4096, new Vector2(-1, 90)))
-        {
-            configuration.AfterWorkflowCompleteCommands = completionCommands;
-            saveConfiguration();
-        }
-        var delay = configuration.CommandDelaySeconds;
-        ImGui.SetNextItemWidth(180);
-        if (ImGui.InputInt("Delay before running commands (seconds)", ref delay))
-        {
-            configuration.CommandDelaySeconds = Math.Clamp(delay, 0, 120);
-            saveConfiguration();
-        }
-        ImGui.TextDisabled("Command execution will be enabled when the workflow hand-off module is implemented.");
-    }
 }
