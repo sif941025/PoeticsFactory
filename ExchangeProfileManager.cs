@@ -586,8 +586,13 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
+        // Currency Exchange opens on Weapons by default. Keep the purchase queue in
+        // Weapons -> Armor -> Accessories order so the shared native shop only needs
+        // to switch forward through node 9 and node 10 during a complete gear plan.
         automaticPurchaseQueue = profile.Items
             .Where(x => x.Enabled && IsSupportedPoeticsEntry(x) && GetMissingCount(x) > 0)
+            .OrderBy(x => GetCurrencyExchangePageOrder(x.ItemId))
+            .ThenBy(x => x.ItemId)
             .Select(x => x.ItemId)
             .Distinct()
             .ToList();
@@ -914,8 +919,15 @@ internal sealed class ExchangeProfileManager
         }
 
         var entry = profile.Items
-            .FirstOrDefault(x => x.Enabled && IsSupportedPoeticsEntry(x) && GetMissingCount(x) > 0)
-            ?? profile.Items.FirstOrDefault(x => x.Enabled && IsSupportedPoeticsEntry(x));
+            .Where(x => x.Enabled && IsSupportedPoeticsEntry(x) && GetMissingCount(x) > 0)
+            .OrderBy(x => GetCurrencyExchangePageOrder(x.ItemId))
+            .ThenBy(x => x.ItemId)
+            .FirstOrDefault()
+            ?? profile.Items
+                .Where(x => x.Enabled && IsSupportedPoeticsEntry(x))
+                .OrderBy(x => GetCurrencyExchangePageOrder(x.ItemId))
+                .ThenBy(x => x.ItemId)
+                .FirstOrDefault();
 
         if (entry == null)
         {
@@ -1161,6 +1173,21 @@ internal sealed class ExchangeProfileManager
         }
 
         return shopReader.TryRequestPurchaseConfirmation(liveListing.ItemId, quantity, out message);
+    }
+
+    private int GetCurrencyExchangePageOrder(uint itemId)
+    {
+        var item = catalog.FindItem(itemId);
+        if (item == null)
+            return 3;
+
+        if (item.Slots.Any(x => x is "MainHand" or "OffHand"))
+            return 0;
+        if (item.Slots.Any(x => x is "Head" or "Body" or "Gloves" or "Legs" or "Feet"))
+            return 1;
+        if (item.Slots.Any(x => x is "Ears" or "Neck" or "Wrists" or "FingerL" or "FingerR"))
+            return 2;
+        return 3;
     }
 
     private bool IsSupportedPoeticsEntry(ExchangeItemEntry entry)
