@@ -111,10 +111,11 @@ public sealed class Plugin : IDalamudPlugin
         stylist = new StylistIntegration(pluginInterface, commandManager, log);
         poeticsBalance = new PoeticsBalanceReader(log);
         var travelService = new LifestreamTravelService(pluginInterface, dataManager, log);
-        var vendorNavigation = new VendorNavigationController(clientState, objectTable, travelService, dependencies, log);
         gameDataCatalog = new GameDataCatalog(dataManager, log);
         inclusionShopReader = new InclusionShopReader(gameGui, log, gameDataCatalog);
         var vendorShopOpener = new VendorShopOpener(clientState, objectTable, gameGui, log, gameDataCatalog, inclusionShopReader);
+        var vendorNavigation = new VendorNavigationController(
+            clientState, objectTable, travelService, dependencies, vendorShopOpener, log);
         exchangeProfiles = new ExchangeProfileManager(
             configuration, clientState, targetManager, log, SaveConfiguration,
             gameDataCatalog, inclusionShopReader, poeticsBalance, travelService, dependencies, vendorNavigation, vendorShopOpener);
