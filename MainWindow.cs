@@ -564,6 +564,24 @@ internal sealed class MainWindow : Window
         else
             ImGui.TextDisabled($"Nearest aetheryte: unavailable — {travelMessage}");
 
+        if (developerMode)
+        {
+            ImGui.Spacing();
+            DrawSection("VNAV navigation diagnostic", "Test the final walk from your current position to the targeted saved vendor. Lifestream teleport is intentionally not triggered by this test.");
+            ImGui.BeginDisabled(automation.IsRunning);
+            if (ImGui.Button("Test walk to targeted vendor (VNAV)", new Vector2(300, 30)))
+            {
+                if (!exchangeProfiles.TryStartVendorNavigationTest(out var result))
+                    ImGui.SetTooltip(result);
+            }
+            ImGui.SameLine();
+            if (ImGui.Button("Stop test movement", new Vector2(170, 30)))
+                exchangeProfiles.StopVendorNavigationTest();
+            ImGui.EndDisabled();
+            ImGui.TextWrapped(exchangeProfiles.VendorNavigationStatus);
+            ImGui.TextDisabled($"VNAV: {dependencies.VnavStatus}");
+        }
+
         ImGui.BeginDisabled(selectedProfile.IsBuiltInPreset);
         if (ImGui.Button("Remove selected custom profile"))
         {
