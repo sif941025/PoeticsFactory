@@ -996,36 +996,30 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
-        var target = targetManager.Target;
-        if (target == null || !target.IsValid())
+        var profile = SelectedProfile;
+        if (profile == null || profile.TerritoryId != clientState.TerritoryType)
         {
-            message = "The targeted vendor is no longer valid.";
+            message = "The selected vendor profile is not in the current territory.";
             VendorNavigationStatus = message;
             return false;
         }
 
-        var destination = target.Position;
-        log.Information(
-            "Poetics Factory vendor navigation test: NPC {NpcName}, BaseId {BaseId}, Territory {TerritoryId}, position ({X:F2}, {Y:F2}, {Z:F2}).",
-            target.Name.TextValue, target.BaseId, clientState.TerritoryType,
-            destination.X, destination.Y, destination.Z);
-
-        if (!dependencies.TryVnavMoveCloseTo(destination, 2.5f, out message))
+        if (!vendorNavigation.TryStart(profile, out message))
         {
             VendorNavigationStatus = message;
-            log.Warning("Vendor navigation test was rejected: {Reason}", message);
+            log.Warning("Vendor navigation diagnostic was rejected: {Reason}", message);
             return false;
         }
 
-        VendorNavigationStatus = message;
-        log.Information("Vendor navigation test started: {Message}", message);
+        VendorNavigationStatus = vendorNavigation.Status;
+        log.Information("Started safe front-side vendor navigation diagnostic: {Message}", message);
         return true;
     }
 
     public void StopVendorNavigationTest()
     {
-        dependencies.RequestStopVnav();
-        VendorNavigationStatus = "Stop requested for the VNAV movement owned by Poetics Factory.";
+        vendorNavigation.Stop("Vendor navigation diagnostic stopped by user.");
+        VendorNavigationStatus = vendorNavigation.Status;
         log.Information("Vendor navigation test stop requested.");
     }
 
