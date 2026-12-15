@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.22] - 2026-12-15 (Testing)
+
+- Added one-click travel to the selected built-in Poetics vendor using Lifestream to reach the nearest aetheryte in the destination territory.
+- After arriving, locates the actual live Event NPC by Base ID and uses VNAV to approach within interaction range instead of pathing to approximate map coordinates.
+- Waits for the destination navmesh and NPC object, and detects arrival, movement failure, timeout, logout, profile changes and manual stop.
+- Added normal Exchange-tab controls to start and stop vendor travel.
+- Updated the plugin version label, startup log and install manifest to v0.0.22.
+
 ## [0.0.21] - 2026-12-15 (Testing)
 
 - Prefer the five built-in Poetics vendor profiles over older manually recorded profiles when the same known NPC is targeted.
