@@ -33,11 +33,11 @@ internal sealed class DeveloperWindow : Window
         if (!developerMode)
         {
             ImGui.TextColored(WarningColor, "Developer Mode is disabled. Enable the checkbox above to unlock the test controls.");
-            ImGui.TextWrapped("The window is always available. Enabling Developer Mode only unlocks manual test actions; purchases still require you to review the game's native confirmation.");
+            ImGui.TextWrapped("The window is always available. Enabling Developer Mode unlocks one-item test purchases; Poetics Factory will click the native Exchange button and verify that the item enters your inventory.");
             return;
         }
 
-        ImGui.TextColored(WarningColor, "Test purchases can use any equipment offer currently visible in the selected built-in Poetics vendor's Item Exchange. They only open the native confirmation; review and confirm manually.");
+        ImGui.TextColored(WarningColor, "Test purchases can use any equipment offer currently visible in the selected built-in Poetics vendor's exchange. Poetics Factory automatically clicks the native Exchange button once, then verifies the inventory increase.");
         ImGui.Spacing();
 
         ImGui.BeginDisabled(exchangeProfiles.IsVendorShopOpening || exchangeProfiles.IsShopOpen);
@@ -73,6 +73,7 @@ internal sealed class DeveloperWindow : Window
         ImGui.TextDisabled(exchangeProfiles.InventoryStatus);
         ImGui.TextDisabled($"Shop open: {(exchangeProfiles.IsShopOpen ? "YES" : "NO")}  ·  Confirmation open: {(exchangeProfiles.IsPurchaseConfirmationOpen ? "YES" : "NO")}  ·  Currency balance: {exchangeProfiles.ShopCurrencyBalance:N0}");
         ImGui.TextWrapped(lastActionMessage);
+        ImGui.TextWrapped(exchangeProfiles.DeveloperPurchaseStatus);
 
         ImGui.Spacing();
         ImGui.Separator();
@@ -128,7 +129,7 @@ internal sealed class DeveloperWindow : Window
                 else
                     ImGui.TextDisabled("Live offer: not on the currently visible category/subcategory.");
 
-                ImGui.BeginDisabled(!entry.Enabled || missing <= 0 || listing == null);
+                ImGui.BeginDisabled(exchangeProfiles.IsDeveloperPurchaseRunning || !entry.Enabled || missing <= 0 || listing == null);
                 if (ImGui.Button("Request exchange for this item", new Vector2(260, 27)))
                 {
                     var success = exchangeProfiles.TryRequestDeveloperPurchase(entry, out var result);
@@ -163,7 +164,7 @@ internal sealed class DeveloperWindow : Window
                 ImGui.PushID($"live-offer-{listing.ItemId}");
                 ImGui.Text($"{listing.Name}  ·  {listing.CostPerItem:N0} each  ·  owned {listing.Owned:N0}");
                 ImGui.SameLine();
-                ImGui.BeginDisabled(!exchangeProfiles.IsShopOpen);
+                ImGui.BeginDisabled(exchangeProfiles.IsDeveloperPurchaseRunning || !exchangeProfiles.IsShopOpen);
                 if (ImGui.SmallButton("Test exchange ×1"))
                 {
                     var success = exchangeProfiles.TryRequestDeveloperListingPurchase(listing, 1, out var result);
@@ -179,6 +180,6 @@ internal sealed class DeveloperWindow : Window
         }
 
         ImGui.Spacing();
-        ImGui.TextDisabled("After confirming a test purchase in-game, press Scan shop and inventory again to verify the owned count.");
+        ImGui.TextDisabled("After a test request, Poetics Factory confirms the game's native Exchange dialog and verifies the acquired item count automatically. No second manual click or rescan is required.");
     }
 }
