@@ -75,10 +75,13 @@ internal sealed class DeveloperWindow : Window
         {
             ImGui.TextDisabled("No saved items in this profile. Add gear in the Gear tab or add items in the Exchange tab.");
         }
-        else if (ImGui.BeginChild("##DeveloperProfileItems", new Vector2(0, 220), true))
+        else
         {
-            foreach (var entry in selectedProfile.Items)
+            var hasProfileItems = ImGui.BeginChild("##DeveloperProfileItems", new Vector2(0, 220), true);
+            if (hasProfileItems)
             {
+                foreach (var entry in selectedProfile.Items)
+                {
                 if (entry.ItemId == 0)
                     continue;
 
@@ -107,7 +110,8 @@ internal sealed class DeveloperWindow : Window
                 }
                 ImGui.EndDisabled();
                 ImGui.Separator();
-                ImGui.PopID();
+                    ImGui.PopID();
+                }
             }
             ImGui.EndChild();
         }
@@ -121,10 +125,13 @@ internal sealed class DeveloperWindow : Window
         {
             ImGui.TextDisabled("No live offers detected. Open an NPC Item Exchange window and press Scan shop and inventory.");
         }
-        else if (ImGui.BeginChild("##DeveloperLiveOffers", new Vector2(0, 190), true))
+        else
         {
-            foreach (var listing in exchangeProfiles.ShopListings)
+            var hasLiveOffers = ImGui.BeginChild("##DeveloperLiveOffers", new Vector2(0, 190), true);
+            if (hasLiveOffers)
             {
+                foreach (var listing in exchangeProfiles.ShopListings)
+                {
                 ImGui.PushID($"live-offer-{listing.ItemId}");
                 ImGui.Text($"{listing.Name}  ·  {listing.CostPerItem:N0} each  ·  owned {listing.Owned:N0}");
                 ImGui.SameLine();
@@ -135,7 +142,8 @@ internal sealed class DeveloperWindow : Window
                         ImGui.SetTooltip(result);
                 }
                 ImGui.EndDisabled();
-                ImGui.PopID();
+                    ImGui.PopID();
+                }
             }
             ImGui.EndChild();
         }
