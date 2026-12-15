@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.0.21] - 2026-12-15 (Testing)
+
+- Prefer the five built-in Poetics vendor profiles over older manually recorded profiles when the same known NPC is targeted.
+- Preserve and migrate existing saved augmented Poetics gear selections into the built-in vendor profiles without requiring users to reselect items.
+
 ## [0.0.20] - 2026-12-15 (Testing)
 
 - Added built-in Poetics vendor locations for Ironworks, Shire, Scaevan, Cryptlurker and Credendum equipment.
