@@ -4,7 +4,7 @@
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-15 19:00 (Asia/Taipei)**
+> Last updated: **2026-12-15 19:20 (Asia/Taipei)**
 
 ---
 
@@ -18,7 +18,7 @@
 4. `GuildhestLooper/main/pluginmaster.json` 中 PoeticsFactory 的版本與下載連結。
 5. 確認本紀錄中的狀態是否已被新 Commit、Release、使用者遊戲內測試或新問題覆蓋。
 
-**重要：目前 repository 的預設 `main` 分支仍是舊版 v0.0.14，並不是目前的主開發程式碼。** 目前 v0.0.41 的實際程式碼位於 `test/v0.0.21-vnav-vendor-approach`。不要因為 GitHub 預設開啟 main，就在未檢查的情況下把舊版 main 當成最新程式碼。
+**重要：目前 repository 的預設 `main` 分支仍是舊版 v0.0.14，並不是目前的主開發程式碼。** 目前 v0.0.42 的實際程式碼位於 `test/v0.0.21-vnav-vendor-approach`。不要因為 GitHub 預設開啟 main，就在未檢查的情況下把舊版 main 當成最新程式碼。
 
 ---
 
@@ -37,9 +37,9 @@
 ### 主要開發分支
 
 - Branch：`test/v0.0.21-vnav-vendor-approach`
-- HEAD：`53d2a213f0a447aa4bc96e471b881832bd903a10`（v0.0.41 ButtonClick / target-independent confirmation / same-vendor reopen fix）
+- HEAD：`c0635640a5dc6b3e5d67737b495b6338120e1807`（v0.0.42 preserves the complete native AtkEvent payload; event-chain diagnostics）
 - Branch URL：<https://github.com/sif941025/PoeticsFactory/tree/test/v0.0.21-vnav-vendor-approach>
-- 這是 v0.0.41 的實際來源分支。程式修改應先確認使用者目前要繼續的分支，再在這個開發分支上工作；不要直接修改舊版 main 的程式碼。
+- 這是 v0.0.42 的實際來源分支。程式修改應先確認使用者目前要繼續的分支，再在這個開發分支上工作；不要直接修改舊版 main 的程式碼。
 
 ### Pull Request
 
@@ -48,27 +48,27 @@
 - Base：`feature/automatic-exchange-purchasing`
 - Head：`test/v0.0.21-vnav-vendor-approach`
 - 狀態：**Open / Draft / 尚未合併**
-- PR head SHA：`53d2a213f0a447aa4bc96e471b881832bd903a10`
+- PR head SHA：`c0635640a5dc6b3e5d67737b495b6338120e1807`
 - 不要宣稱 PR 已合併。若後續 PR 狀態改變，請重新查 GitHub。
 
 ### 最新測試版
 
-- Version：`0.0.41`
-- AssemblyVersion：`0.0.41.0`
-- Release：<https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.41>
-- ZIP：<https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.41/poetics-factory-latest.zip>
-- ZIP size：128,837 bytes
-- Latest verified successful build run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49523777709>
-- Run ID：`49523777709`; HEAD `53d2a213f0a447aa4bc96e471b881832bd903a10`
+- Version：`0.0.42`
+- AssemblyVersion：`0.0.42.0`
+- Release：<https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.42>
+- ZIP：<https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.42/poetics-factory-latest.zip>
+- ZIP size：129,187 bytes
+- Push build run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49526361647> — success on SHA `c0635640a5dc6b3e5d67737b495b6338120e1807`.
+- PR validation run：<https://github.com/sif941025/PoeticsFactory/actions/runs/49526375211> — success on the same SHA.
 - Result：**.NET 10 / Dalamud API 15 build, package verification, ZIP upload, testing tag update and GitHub Release upload all succeeded.**
 
 ### Custom Plugin Repository
 
 - Repository：<https://github.com/sif941025/GuildhestLooper>
 - Manifest：<https://github.com/sif941025/GuildhestLooper/blob/main/pluginmaster.json>
-- PoeticsFactory manifest updated and verified at `0.0.41.0`.
-- Manifest update commit：`f6266f8eecb23daed4c3782c4df0a2201e848c61`
-- Install / Update / Testing URLs all point to the v0.0.41 ZIP.
+- PoeticsFactory manifest updated and verified at `0.0.42.0`.
+- Manifest update commit：`e81ea3796e7c05dfe937ced2feb118362ee1bd04`
+- Install / Update / Testing URLs all point to the v0.0.42 ZIP.
 - GuildhestLooper 的其他插件項目必須保留；修改 manifest 時只更新 PoeticsFactory entry，不可覆蓋其他插件。
 
 ### 預設 main 分支注意事項
@@ -78,7 +78,7 @@
 - 已修改 `.github/workflows/poetics-factory-testing.yml`，對 `AI_LOG.md`、`README.md`、`CHANGELOG.md` 設定 `paths-ignore`，避免純交接紀錄／文件更新不斷觸發舊版 main 的測試封裝工作。
 - main 的 `PoeticsFactory.csproj` 仍為 v0.0.14。
 - main README / CHANGELOG 也仍描述 v0.0.14。
-- **main 是舊線，v0.0.41 開發不在 main。** 本檔放在 main 是為了長期保留交接紀錄；這不代表應把 v0.0.37 程式碼或功能描述誤認為已經合併至 main。
+- **main 是舊線，v0.0.42 開發不在 main。** 本檔放在 main 是為了長期保留交接紀錄；這不代表應把 v0.0.37 程式碼或功能描述誤認為已經合併至 main。
 
 ---
 
@@ -109,7 +109,7 @@
 
 ---
 
-## 4. 歷史購買 Bug 與目前 v0.0.41 修正
+## 4. 歷史購買 Bug 與目前 v0.0.42 修正
 
 ### 使用者回報與證據
 
@@ -151,7 +151,7 @@
 
 ## 5. 下一次遊戲內測試計畫（優先順序）
 
-1. 透過自訂 repo 更新至 v0.0.39，確認插件標題顯示 `v0.0.39`。
+1. 透過自訂 repo 更新至 v0.0.42，確認插件標題顯示 `v0.0.42`。
 2. 只勾選一件 Armor 裝備，優先重測使用者截圖中的 **Augmented Ironworks Leg Guards of Aiming**。
 3. 執行 Developer Tools 的 `TEST ALL CHECKED GEAR — ALL VENDORS`，觀察原生視窗是否自動按 Yes。
 4. 確認詩學餘額減少 345，背包中該裝備數量增加 1；只看到彈窗不算成功。
@@ -168,7 +168,7 @@
 - 先讀本檔，不能只看聊天摘要。
 - 重新查 GitHub 的 active branch HEAD、PR 狀態、最新 Actions、Release、pluginmaster.json。
 - 修改前必須 fetch 該檔案最新內容與 SHA；不可使用過期檔案內容直接覆蓋。
-- 先確認目前工作分支。除非使用者明確要求，不要把舊版 main 當作 v0.0.41 的程式碼工作線。
+- 先確認目前工作分支。除非使用者明確要求，不要把舊版 main 當作 v0.0.42 的程式碼工作線。
 - 不可憑印象宣稱某功能已實測。分清楚「程式已實作」、「CI 已通過」、「使用者遊戲內已驗證」。
 
 ### 工作過程中
@@ -202,18 +202,18 @@
 
 | 項目 | 狀態 | 說明 |
 |---|---|---|
-| v0.0.41 source code | Implemented | Exact native ButtonClick dispatch for Currency Exchange tabs and SelectYesno Yes; no arbitrary event dispatch |
+| v0.0.42 source code | Implemented | Dispatches a complete, unmodified copy of the registered AtkEvent; logs event-chain details |
 | Purchase confirmation after target changes | Implemented | Purchase queue remains bound to captured vendor profile; no per-tick NPC Target requirement after request |
 | Multi-item purchase after shop close | Implemented | Reopens the same vendor's exchange for the next missing queued item |
 | Developer Tools status | Clarified | Global checked-gear test uses Automatic Purchase; Developer Purchase status is only for single-item tests |
-| .NET 10 / Dalamud API 15 build | Passed | Actions run 49523777709 on SHA 53d2a21… |
-| Plugin package / ZIP | Passed | Release v0.0.41, asset 128,837 bytes |
-| GuildhestLooper pluginmaster | Updated | PoeticsFactory 0.0.41.0; manifest commit f6266f8… |
-| PR #3 | Open / Draft | Head 53d2a21…; not merged |
+| .NET 10 / Dalamud API 15 build | Passed | Push run 49526361647 and PR run 49526375211 on SHA c063564… |
+| Plugin package / ZIP | Passed | Release v0.0.42, asset 129,187 bytes |
+| GuildhestLooper pluginmaster | Updated | PoeticsFactory 0.0.42.0; manifest commit e81ea37… |
+| PR #3 | Open / Draft | Head c063564…; not merged |
 | Five vendor catalog | Implemented | Full in-game routes still need verification |
 | Currency Exchange dual AtkValue layouts | Implemented in v0.0.38 | Reads standard 1066/456/1310 and shifted -2 1064/454/1308 |
-| SelectYesno confirmation identity/cost validation | Implemented | Item ID/name/currency/total price still checked before Yes |
-| Developer one-item purchase | Pending in-game test | Verify Yes closes, Poetics decreases, inventory +1 |
+| SelectYesno confirmation identity/cost validation | Implemented | Item ID/name/currency/total price still checked before Yes; full AtkEvent preserved |
+| Developer one-item purchase | Pending v0.0.42 in-game test | User's manual Yes click succeeds while plugin click fails; test unmodified AtkEvent path |
 | Accessories single-item purchase | Pending in-game test | Verify page updates, prompt appears, purchase completes |
 | All-vendor cross-series purchase | Pending in-game test | Verify same-vendor reopen and cross-vendor continuation |
 | Threshold-triggered farm → exchange | Pending in-game test | Test after single-item purchase paths pass |
@@ -372,3 +372,28 @@
 - GuildhestLooper custom manifest updated and verified at `0.0.41.0` in commit `f6266f8eecb23daed4c3782c4df0a2201e848c61`; Install / Update / Testing all point to v0.0.41 ZIP.
 - PR #3 remains Open / Draft / not merged; head SHA `53d2a213f0a447aa4bc96e471b881832bd903a10`.
 - **In-game status remains unverified.** This release contains fixes for concrete code-path defects, and CI is green, but only the user's live client can prove the actual radio tab callback, Yes click, purchase acknowledgement and inventory delivery. Next tests: one Armor item, one Accessories item, then multiple same-vendor items (verify shop reopen), then cross-vendor items and threshold trigger. Require Poetics balance decrease and inventory +1; do not equate CI with game purchase success.
+
+### 2026-12-15 19:20 Asia/Taipei — v0.0.42 native click payload fix; user's manual click proves plugin-side fault
+
+- New direct user evidence: the plugin opened the native Poetics exchange confirmation but did not buy. The user then physically clicked the same native Yes button with the mouse and the purchase succeeded.
+- This is strong comparative evidence that the game's native store/transaction can complete and that the remaining fault lies in Poetics Factory's simulated UI-click path. Do not continue blaming the game or server transaction.
+- Re-audited the v0.0.41 event dispatch implementation against active Dalamud plugin implementations. The v0.0.41 helper copied the correct registered `ButtonClick`, but then destructively changed the event before dispatch:
+  - `click.NextEvent = null`
+  - `click.State.ReturnFlags = 0`
+  - `click.State.StateFlags = 0`
+- A current ChokeAbo native button helper and other implementations copy the registered `AtkEvent` then pass the full copy to its owning addon's `ReceiveEvent` without clearing those fields. The synthetic click must preserve the full native payload.
+- v0.0.42 `InclusionShopReader.cs`:
+  - Removed all mutations of `NextEvent`, `StateFlags`, and `ReturnFlags`.
+  - Passes the original full event copy to `selectedEvent->Listener->ReceiveEvent(AtkEventType.ButtonClick, ..., &click, &eventData)`.
+  - Retains exact component type, node visibility, listener ownership, event type, non-global event and unique event-registration checks.
+  - Adds detailed diagnostics for each registered event: type, listener match, global flag and parameter; also logs addon ID, node ID, component type, click parameter, state flags and return flags.
+  - Applies to Armor/Accessories Currency Exchange tabs, native SelectYesno Yes button and the separate item-exchange confirmation button.
+- The v0.0.41 code fixes remain: purchase state machine no longer requires the NPC Target after a request; same-vendor exchange is reopened when more queued purchases remain after the game closes the shop.
+- Modified files for v0.0.42: `InclusionShopReader.cs`, `PoeticsFactory.csproj`, `PoeticsFactory.json`, `Plugin.cs`, `MainWindow.cs`, `README.md`, `CHANGELOG.md`, `.github/workflows/build.yml`.
+- Code commits: `3585427f632edea3a36b3d2cacb7ef168cd6a10d` (preserve event payload); `b55df8260a4cd29395f403419dc19c09e1907133` (event-chain diagnostics); final version/docs commit `c0635640a5dc6b3e5d67737b495b6338120e1807`.
+- Push CI run `49526361647` and PR CI run `49526375211` both succeeded on SHA `c0635640a5dc6b3e5d67737b495b6338120e1807`; .NET 10, Dalamud API 15, build, package verification, test artifact upload all passed; push build also moved the testing tag and published the Release.
+- Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.42>.
+- ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.42/poetics-factory-latest.zip>, 129,187 bytes.
+- GuildhestLooper custom plugin manifest updated and verified at `0.0.42.0` in commit `e81ea3796e7c05dfe937ced2feb118362ee1bd04`; Install / Update / Testing links all point to the v0.0.42 ZIP.
+- PR #3 updated with v0.0.42 root-cause analysis and build/release evidence; remains Open / Draft / not merged. PR head SHA `c0635640a5dc6b3e5d67737b495b6338120e1807`.
+- **In-game verification of the v0.0.42 automated click is still pending.** The user's mouse click is evidence that the native game transaction works when manually accepted; it does not yet prove the v0.0.42 synthetic event works. Next test: one checked Armor item; verify prompt closes, Poetics decreases and inventory +1. If it still fails, capture the new event-chain log (lines starting `Dispatching native ButtonClick` / `No usable native ButtonClick`) to identify the actual handler and parameter. Do not claim success based on CI alone.
