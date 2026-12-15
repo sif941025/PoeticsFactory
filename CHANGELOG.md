@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.0.23] - 2026-12-15 (Testing)
+
+- Fixed nearest-aetheryte discovery: resolve Aetheryte.Level through Lumina's non-generic RowRef.TryGetValue<Level>() instead of looking for the generic ValueNullable property by reflection.
+- Prevents valid standard aetherytes from being silently discarded, including Radz-at-Han in territory 963.
+- Retains the v0.0.22 Lifestream transfer and live-NPC VNAV approach flow.
+
 ## [0.0.22] - 2026-12-15 (Testing)
 
 - Added one-click travel to the selected built-in Poetics vendor using Lifestream to reach the nearest aetheryte in the destination territory.
