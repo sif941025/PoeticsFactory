@@ -22,6 +22,29 @@ internal sealed class ExchangeProfileManager
     private DateTime nextInventoryRefreshUtc = DateTime.MinValue;
     private bool inventoryReadFailed;
 
+    private enum AutomaticPurchasePhase
+    {
+        Idle,
+        WaitingForConfirmation,
+        WaitingForInventory
+    }
+
+    private bool automaticPurchaseRunning;
+    private string automaticPurchaseProfileId = string.Empty;
+    private List<uint> automaticPurchaseQueue = [];
+    private readonly List<string> automaticPurchaseUnavailable = [];
+    private int automaticPurchaseCursor;
+    private uint automaticPurchaseItemId;
+    private int automaticPurchaseQuantity;
+    private int automaticPurchaseBaselineCount;
+    private DateTime automaticPurchaseDeadlineUtc;
+    private DateTime nextAutomaticPurchaseTickUtc;
+    private AutomaticPurchasePhase automaticPurchasePhase;
+    private int automaticPurchaseSuccessCount;
+
+    public bool IsAutomaticPurchaseRunning => automaticPurchaseRunning;
+    public string AutomaticPurchaseStatus { get; private set; } = "Automatic purchasing is idle.";
+
     public string Status { get; private set; } = "Record an Event NPC vendor to create an exchange profile.";
     public string InventoryStatus { get; private set; } = "Inventory has not been scanned yet.";
     public string LanguageCode => catalog.LanguageCode;
@@ -410,6 +433,252 @@ internal sealed class ExchangeProfileManager
 
         Status = message;
         return true;
+    }
+
+    public bool StartAutomaticPurchase(out string message)
+    {
+        message = string.Empty;
+        if (!clientState.IsLoggedIn)
+        {
+            message = "Log in before starting automatic purchases.";
+            return false;
+        }
+
+        if (configuration.DeveloperModeEnabled)
+        {
+            message = "Turn off Developer Mode before starting normal automatic purchasing.";
+            return false;
+        }
+
+        if (automaticPurchaseRunning)
+        {
+            message = "Automatic purchasing is already running.";
+            return false;
+        }
+
+        if (!TryRecordTargetIsSelectedVendor(out message))
+            return false;
+
+        RefreshInventory(clientState.IsLoggedIn, force: true);
+        RefreshExchangeShop(force: true);
+        if (!shopReader.IsShopOpen)
+        {
+            message = "Open the selected vendor's Item Exchange window before starting.";
+            return false;
+        }
+
+        if (shopReader.IsPurchaseConfirmationOpen)
+        {
+            message = "Close the existing purchase confirmation before starting automatic purchasing.";
+            return false;
+        }
+
+        var profile = SelectedProfile;
+        if (profile == null)
+        {
+            message = "Select a vendor profile first.";
+            return false;
+        }
+
+        automaticPurchaseQueue = profile.Items
+            .Where(x => x.Enabled && x.ItemId > 0 && GetMissingCount(x) > 0)
+            .Select(x => x.ItemId)
+            .Distinct()
+            .ToList();
+
+        if (automaticPurchaseQueue.Count == 0)
+        {
+            message = "There are no enabled items missing from your inventory.";
+            AutomaticPurchaseStatus = message;
+            return false;
+        }
+
+        automaticPurchaseProfileId = profile.Id;
+        automaticPurchaseCursor = 0;
+        automaticPurchaseItemId = 0;
+        automaticPurchaseQuantity = 0;
+        automaticPurchaseBaselineCount = 0;
+        automaticPurchaseSuccessCount = 0;
+        automaticPurchaseUnavailable.Clear();
+        automaticPurchasePhase = AutomaticPurchasePhase.Idle;
+        automaticPurchaseRunning = true;
+        nextAutomaticPurchaseTickUtc = DateTime.UtcNow;
+        AutomaticPurchaseStatus = $"Automatic purchasing started — {automaticPurchaseQueue.Count} selected item(s) to check.";
+        message = AutomaticPurchaseStatus;
+        log.Information("Automatic exchange purchasing started for profile {ProfileId} with {ItemCount} item(s).",
+            automaticPurchaseProfileId, automaticPurchaseQueue.Count);
+        return true;
+    }
+
+    public void StopAutomaticPurchase(string reason = "Stopped by user.")
+    {
+        if (!automaticPurchaseRunning)
+            return;
+
+        automaticPurchaseRunning = false;
+        automaticPurchasePhase = AutomaticPurchasePhase.Idle;
+        AutomaticPurchaseStatus = reason;
+        log.Information("Automatic exchange purchasing stopped: {Reason}", reason);
+    }
+
+    public void TickAutomaticPurchase()
+    {
+        if (!automaticPurchaseRunning || DateTime.UtcNow < nextAutomaticPurchaseTickUtc)
+            return;
+
+        var profile = SelectedProfile;
+        if (!clientState.IsLoggedIn || profile == null || profile.Id != automaticPurchaseProfileId)
+        {
+            StopAutomaticPurchase("Stopped because the character logged out or the selected vendor profile changed.");
+            return;
+        }
+
+        if (!TryRecordTargetIsSelectedVendor(out var targetError))
+        {
+            StopAutomaticPurchase($"Stopped: {targetError}");
+            return;
+        }
+
+        RefreshExchangeShop(force: true);
+        if (!shopReader.IsShopOpen)
+        {
+            StopAutomaticPurchase("Stopped because the Item Exchange window was closed.");
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        if (automaticPurchasePhase == AutomaticPurchasePhase.WaitingForConfirmation)
+        {
+            if (shopReader.IsPurchaseConfirmationOpen)
+            {
+                if (shopReader.TryConfirmPurchaseDialog(out var confirmMessage))
+                {
+                    automaticPurchasePhase = AutomaticPurchasePhase.WaitingForInventory;
+                    automaticPurchaseDeadlineUtc = now.AddSeconds(12);
+                    nextAutomaticPurchaseTickUtc = now.AddMilliseconds(500);
+                    AutomaticPurchaseStatus = $"Confirmed {catalog.FindItem(automaticPurchaseItemId)?.Name ?? automaticPurchaseItemId.ToString()}; waiting for inventory verification.";
+                }
+                else if (now >= automaticPurchaseDeadlineUtc)
+                {
+                    StopAutomaticPurchase($"Stopped: {confirmMessage}");
+                }
+                else
+                {
+                    nextAutomaticPurchaseTickUtc = now.AddMilliseconds(300);
+                    AutomaticPurchaseStatus = $"Waiting to confirm purchase: {confirmMessage}";
+                }
+                return;
+            }
+
+            if (now >= automaticPurchaseDeadlineUtc)
+            {
+                StopAutomaticPurchase("Stopped: the game's purchase confirmation dialog did not appear.");
+                return;
+            }
+
+            nextAutomaticPurchaseTickUtc = now.AddMilliseconds(200);
+            return;
+        }
+
+        if (automaticPurchasePhase == AutomaticPurchasePhase.WaitingForInventory)
+        {
+            RefreshInventory(clientState.IsLoggedIn, force: true);
+            var currentCount = GetOwnedCount(automaticPurchaseItemId);
+            if (currentCount > automaticPurchaseBaselineCount)
+            {
+                automaticPurchaseSuccessCount++;
+                var itemName = catalog.FindItem(automaticPurchaseItemId)?.Name ?? automaticPurchaseItemId.ToString();
+                AutomaticPurchaseStatus = $"Purchased {itemName}; inventory count {automaticPurchaseBaselineCount} → {currentCount}.";
+                automaticPurchasePhase = AutomaticPurchasePhase.Idle;
+                nextAutomaticPurchaseTickUtc = now.AddMilliseconds(500);
+                return;
+            }
+
+            if (now >= automaticPurchaseDeadlineUtc)
+            {
+                StopAutomaticPurchase($"Stopped: no inventory increase was detected for {catalog.FindItem(automaticPurchaseItemId)?.Name ?? automaticPurchaseItemId.ToString()}. Check the game message log and available inventory space.");
+                return;
+            }
+
+            nextAutomaticPurchaseTickUtc = now.AddMilliseconds(500);
+            return;
+        }
+
+        while (automaticPurchaseCursor < automaticPurchaseQueue.Count)
+        {
+            var itemId = automaticPurchaseQueue[automaticPurchaseCursor];
+            var entry = profile.Items.FirstOrDefault(x => x.ItemId == itemId && x.Enabled);
+            if (entry == null || GetMissingCount(entry) <= 0)
+            {
+                automaticPurchaseCursor++;
+                continue;
+            }
+
+            var item = catalog.FindItem(itemId);
+            if (item?.IsEquipment == true && entry.TargetQuantity != 1)
+            {
+                entry.TargetQuantity = 1;
+                saveConfiguration();
+            }
+
+            var listing = FindShopListing(itemId);
+            if (listing == null)
+            {
+                var unavailableName = item?.Name ?? entry.ItemName;
+                if (!automaticPurchaseUnavailable.Contains(unavailableName, StringComparer.Ordinal))
+                    automaticPurchaseUnavailable.Add(unavailableName);
+                automaticPurchaseCursor++;
+                continue;
+            }
+
+            if (listing.CostPerItem > int.MaxValue)
+            {
+                StopAutomaticPurchase($"Stopped: unsupported exchange cost for {listing.Name}.");
+                return;
+            }
+
+            var missing = GetMissingCount(entry);
+            var quantity = listing.CanSelectAmount
+                ? Math.Min(missing, listing.MaxAmount > 0 ? listing.MaxAmount : 99)
+                : 1;
+            quantity = Math.Max(1, quantity);
+
+            var reserve = entry.CurrencyItemId == 28 ? configuration.PoeticsReserve : 0;
+            var spendableCurrency = Math.Max(0L, (long)shopReader.CurrencyBalance - reserve);
+            var requiredCurrency = listing.CostFor(quantity);
+            if (requiredCurrency > spendableCurrency)
+            {
+                var currencyName = catalog.FindItem(entry.CurrencyItemId)?.Name ?? "exchange currency";
+                StopAutomaticPurchase($"Stopped: insufficient {currencyName}. Needed {requiredCurrency:N0}; spendable {spendableCurrency:N0} after reserve.");
+                return;
+            }
+
+            RefreshInventory(clientState.IsLoggedIn, force: true);
+            automaticPurchaseItemId = itemId;
+            automaticPurchaseQuantity = quantity;
+            automaticPurchaseBaselineCount = GetOwnedCount(itemId);
+
+            if (!shopReader.TryRequestPurchaseConfirmation(itemId, quantity, out var requestMessage))
+            {
+                StopAutomaticPurchase($"Stopped: could not request {listing.Name} × {quantity}. {requestMessage}");
+                return;
+            }
+
+            automaticPurchasePhase = AutomaticPurchasePhase.WaitingForConfirmation;
+            automaticPurchaseDeadlineUtc = now.AddSeconds(8);
+            nextAutomaticPurchaseTickUtc = now.AddMilliseconds(200);
+            AutomaticPurchaseStatus = $"Requested {listing.Name} × {quantity}; waiting for the native confirmation dialog.";
+            return;
+        }
+
+        automaticPurchaseRunning = false;
+        automaticPurchasePhase = AutomaticPurchasePhase.Idle;
+        var unavailableSummary = automaticPurchaseUnavailable.Count == 0
+            ? string.Empty
+            : $" Not on the currently open category: {string.Join(", ", automaticPurchaseUnavailable.Take(5))}{(automaticPurchaseUnavailable.Count > 5 ? "…" : string.Empty)}. Switch the shop category and run again for those items.";
+        AutomaticPurchaseStatus = $"Automatic purchasing finished. Verified {automaticPurchaseSuccessCount} purchase batch(es).{unavailableSummary}";
+        log.Information("Automatic exchange purchasing finished. Verified {SuccessCount} batch(es); {UnavailableCount} selected item(s) were not on the visible shop page.",
+            automaticPurchaseSuccessCount, automaticPurchaseUnavailable.Count);
     }
 
     public bool TryRecordTargetIsSelectedVendor(out string message)
