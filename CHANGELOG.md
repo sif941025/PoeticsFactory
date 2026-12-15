@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.20] - 2026-12-15 (Testing)
+
+- Added built-in Poetics vendor locations for Ironworks, Shire, Scaevan, Cryptlurker and Credendum equipment.
+- Added the correct NPC profiles for split weapon and armor/accessory exchanges at levels 70 and 80.
+- Gear selections no longer require a manually recorded NPC; each item is routed to its built-in vendor profile by gear family, level and equipment slot.
+- Added stable game Item ID matching so Poetics vendor routing works independently of the client display language.
+- Added built-in map positions and runtime conversion to world coordinates for nearest-aetheryte lookup through Lifestream.
+- Preserved manually recorded custom vendor profiles for non-standard exchange items.
+
 ## [0.0.19] - 2026-12-15 (Testing)
 
 - Prevents gear checkbox flicker when no vendor profile is selected by disabling selection and showing the required action.
