@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.0.18] - 2026-12-15 (Testing)
+
+- Keeps gear search results stable while adding or disabling selected equipment.
+- Uses stable per-item checkbox IDs and displays item names independently of the checkbox control.
+- Unchecking an item disables it in the saved gear plan instead of deleting the profile entry.
+
 ## [0.0.17] - 2026-12-15 (Testing)
 
 - Fixed gear planner selection so the item name is part of the clickable checkbox label.
