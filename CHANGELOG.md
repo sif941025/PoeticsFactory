@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.50] - 2026-12-16 (Testing)
+
+- Allow starting the farming loop during a verified solo run of The Porta Decumana; multiplayer duties and other in-progress duties remain blocked.
+- Add select-all and clear-selection actions for the current Gear planner filters.
+- Add a remaining-to-acquire quantity for each gear item. Verified inventory delivery reduces the remaining count automatically.
+- Add default owned-gear protection: one copy for normal gear and up to two copies for rings. Players can turn it off and request extra copies.
+- Preserve saved equipment targets during profile migration so quantities are not reset.
+- CI build/package validation does not replace in-game validation of solo-duty continuation, quantities, bulk actions, duplicate protection and ring handling.
+
 ## [0.0.49] - 2026-12-16 (Testing)
 
 - Replaced threshold-resume checks against user-facing status strings with explicit multi-vendor workflow outcomes: running, completed, no work, and failed.
