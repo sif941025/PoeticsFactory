@@ -611,8 +611,6 @@ internal sealed class MainWindow : Window
 
     private void DrawExchangeTab()
     {
-    private void DrawExchangeTab()
-    {
         ImGui.Spacing();
         DrawSection("Poetics-only equipment exchange", "Only the five supported augmented Poetics gear series (Ironworks, Shire, Scaevan, Cryptlurker and Credendum) can be selected or purchased. Gear requiring scrips, seals or other currencies is excluded.");
 
