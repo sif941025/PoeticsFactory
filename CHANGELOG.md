@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.51] - 2026-12-16 (Testing)
+
+- Fix solo Duty Support start detection: accept The Porta Decumana's TerritoryType ID when the current ContentFinderCondition ID is unset.
+- Keep the one-human-player requirement; multiplayer and all other in-progress duties remain blocked.
+- Add an in-duty diagnostic log with content ID, territory ID and human party count for future troubleshooting.
+- Retain the v0.0.50 bulk gear selection, per-item remaining quantities and owned-gear protection.
+- Live in-game confirmation of the Duty Support fallback remains pending.
+
 ## [0.0.50] - 2026-12-16 (Testing)
 
 - Allow starting the farming loop during a verified solo run of The Porta Decumana; multiplayer duties and other in-progress duties remain blocked.
