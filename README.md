@@ -6,9 +6,9 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.53` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.54` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
-**v0.0.53 development update:** adds opt-in level 50/60/70/80/90 milestone monitoring for the active combat job. At a milestone with selected missing gear for the active job, Poetics Factory requests AutoDuty pause, waits for the current duty and queue to clear, then runs the verified exchange workflow for that gear tier only. This version checks item ownership, not equipped average item level, and automatic Poetics farming for a currency shortfall is not yet implemented. This branch is CI-only; in-game validation is pending.
+**v0.0.54 bug-fix update:** fixes DoM routing for gear shared with base magic classes (including Thaumaturge and Arcanist), retries stale Currency Exchange tab selections with bounded native clicks, continues the purchase queue after a shop closes or an individual offer is unavailable, and retries transient VNAV vendor-approach failures with additional NPC diagnostics. The v0.0.53 Automatic Leveling limitations remain: it checks inventory ownership rather than equipped average item level and does not automatically farm a Poetics shortfall.
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
@@ -21,7 +21,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Development `v0.0.53` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.54` |
 
 ## Features
 

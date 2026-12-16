@@ -10,6 +10,7 @@ on:
       - test/v0.0.46-eventdata-restore
       - fix/threshold-exchange-resume-loop
       - feature/automatic-leveling-v0.0.53-work
+      - fix/vendor-navigation-and-multi-purchase-v0.0.54
   pull_request:
     branches:
       - main
@@ -76,26 +77,32 @@ jobs:
       - name: Upload testing plugin package
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.53
+          name: PoeticsFactory-v0.0.54
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
       - name: Move testing tag to this commit
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/fix/vendor-navigation-and-multi-purchase-v0.0.54' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty')
         shell: pwsh
         run: |
-          git tag --force testing-v0.0.53 $env:GITHUB_SHA
-          git push origin --force refs/tags/testing-v0.0.53
+          git tag --force testing-v0.0.54 $env:GITHUB_SHA
+          git push origin --force refs/tags/testing-v0.0.54
 
       - name: Create GitHub Release and upload plugin package
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/fix/vendor-navigation-and-multi-purchase-v0.0.54' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: testing-v0.0.53
-          name: Poetics Factory v0.0.53 (Testing)
+          tag_name: testing-v0.0.54
+          name: Poetics Factory v0.0.54 (Testing)
           target_commitish: ${{ github.sha }}
           body: |
-            Poetics Factory v0.0.53 testing release.
+            Poetics Factory v0.0.54 testing release.
+
+            - Fix Hismena DoM routing for base magic classes (THM / ACN / CNJ / BLU), including Shire Philosopher gear.
+            - Retry stale Currency Exchange page selections and continue the queue when an individual live offer cannot be found.
+            - Reopen the same vendor after verified purchases close the shop; advance only after inventory delivery is confirmed.
+            - Retry transient VNAV vendor approaches, wait for NPC targetability, and log nearby NPC Base IDs for diagnosis.
+            - Any skipped selected gear keeps the overall multi-vendor exchange outcome failed so AutoDuty is not resumed prematurely.
 
             - Adds opt-in Automatic Leveling gear milestone detection for levels 50/60/70/80/90.
             - Pauses an active AutoDuty loop at a gear milestone, waits for duty and queue to clear, then exchanges selected missing gear for the active job and tier only.

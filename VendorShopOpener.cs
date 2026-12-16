@@ -517,9 +517,16 @@ internal sealed unsafe class VendorShopOpener
 
     private static bool IsMagicJobItem(GameItemRecord item)
     {
+        // ClassJobCategory rows can include the original base classes as well as
+        // their combat jobs. Shire Philosopher gear, for example, is shared by
+        // THM / ACN / BLM / SMN / RDM / BLU / PCT. Omitting THM and ACN routes
+        // those items into Hismena's DoW page, where their Item IDs do not exist.
+        // CNJ is included for the healer-side DoM gear family.
         var magicJobs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "WHM", "SCH", "AST", "SGE", "BLM", "SMN", "RDM", "PCT"
+            "CNJ", "THM", "ACN",
+            "WHM", "SCH", "AST", "SGE",
+            "BLM", "SMN", "RDM", "BLU", "PCT"
         };
 
         return item.JobAbbreviations.Any(magicJobs.Contains);

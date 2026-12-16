@@ -46,6 +46,10 @@ internal sealed class InclusionShopReader
     private DateTime nextScanUtc = DateTime.MinValue;
     private ExchangeShopKind shopKind;
     private uint preferredCurrencyItemId;
+    private uint currencyPageSelectionItemId;
+    private int currencyPageSelectionAttempts;
+    private DateTime nextCurrencyPageSelectionUtc = DateTime.MinValue;
+    private const int MaximumCurrencyPageSelectionAttempts = 2;
 
     private enum ExchangeShopKind { None, InclusionShop, CurrencyExchange }
 
@@ -152,6 +156,9 @@ internal sealed class InclusionShopReader
                     CurrencyBalance = 0;
                     shopKind = ExchangeShopKind.None;
                     preferredCurrencyItemId = 0;
+                    currencyPageSelectionItemId = 0;
+                    currencyPageSelectionAttempts = 0;
+                    nextCurrencyPageSelectionUtc = DateTime.MinValue;
                     Status = "No supported exchange window is open. Open the vendor's Currency Exchange or Item Exchange page.";
                 }
                 else if (addon->AtkValues == null || addon->AtkValuesCount <= EntryCountValueIndex)
@@ -453,6 +460,9 @@ internal sealed class InclusionShopReader
         // vendor shop ready after the target offer has already appeared.
         if (tabNodeId != 0 && Listings.Any(x => x.ItemId == itemId))
         {
+            currencyPageSelectionItemId = 0;
+            currencyPageSelectionAttempts = 0;
+            nextCurrencyPageSelectionUtc = DateTime.MinValue;
             message = $"The current Currency Exchange {(isAccessory ? "Accessories" : "Armor")} page already contains {item.Name}.";
             log.Information(
                 "Currency Exchange page is ready for item {ItemId} ({ItemName}); the exact live offer is present, so no additional radio click is needed.",
@@ -493,29 +503,48 @@ internal sealed class InclusionShopReader
             return false;
         }
 
-        if (radio->IsSelected)
+        if (currencyPageSelectionItemId != itemId)
         {
-            message = $"The {(isAccessory ? "Accessories" : "Armor")} tab is already selected.";
+            currencyPageSelectionItemId = itemId;
+            currencyPageSelectionAttempts = 0;
+            nextCurrencyPageSelectionUtc = DateTime.MinValue;
+        }
+
+        // The radio's IsSelected flag can be stale while the live offer list still
+        // belongs to the previous category. Do not treat that flag as proof that this
+        // item is exposed. Re-dispatch the registered native event at most twice,
+        // with a cooldown, then let the purchase queue record this item as unavailable
+        // and continue with the remaining selected items.
+        if (DateTime.UtcNow < nextCurrencyPageSelectionUtc)
+        {
+            message = $"Waiting for the Currency Exchange {(isAccessory ? "Accessories" : "Armor")} page to expose {item.Name} after selection attempt {currencyPageSelectionAttempts}/{MaximumCurrencyPageSelectionAttempts}.";
             return true;
         }
 
-        // Dispatch only the registered ButtonClick for this addon's radio component.
-        // Setting IsSelected / calling SetActive alone does not reliably fire the
-        // Currency Exchange page-change callback.
+        if (currencyPageSelectionAttempts >= MaximumCurrencyPageSelectionAttempts)
+        {
+            message = $"The Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab was selected {currencyPageSelectionAttempts} times, but the live offer list still does not contain {item.Name}.";
+            return false;
+        }
+
+        var selectedBeforeClick = radio->IsSelected;
         if (!TryClickNativeButton(addon, (AtkComponentButton*)radio, ComponentType.RadioButton))
         {
             message = $"Could not dispatch the native ButtonClick event for the Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab.";
             log.Warning(
                 "Currency Exchange tab ButtonClick dispatch failed for item {ItemId}; node {NodeId}, selected={Selected}, enabled={Enabled}.",
-                itemId, tabNodeId, radio->IsSelected, radio->AtkComponentButton.IsEnabled);
+                itemId, tabNodeId, selectedBeforeClick, radio->AtkComponentButton.IsEnabled);
             return false;
         }
 
+        currencyPageSelectionAttempts++;
+        nextCurrencyPageSelectionUtc = DateTime.UtcNow.AddMilliseconds(1200);
         selectionChanged = true;
-        message = $"Clicked the Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab for {item.Name}; waiting for the live offer list to refresh.";
+        message = $"Dispatched Currency Exchange {(isAccessory ? "Accessories" : "Armor")} tab selection for {item.Name} (attempt {currencyPageSelectionAttempts}/{MaximumCurrencyPageSelectionAttempts}); waiting for the live offer list to refresh.";
         log.Information(
-            "Dispatched Currency Exchange tab ButtonClick for item {ItemId} ({ItemName}); node {NodeId}, selected before refresh={Selected}.",
-            itemId, item.Name, tabNodeId, radio->IsSelected);
+            "Dispatched Currency Exchange tab ButtonClick for item {ItemId} ({ItemName}); node {NodeId}, selected before click={Selected}, attempt {Attempt}/{MaximumAttempts}.",
+            itemId, item.Name, tabNodeId, selectedBeforeClick,
+            currencyPageSelectionAttempts, MaximumCurrencyPageSelectionAttempts);
         return true;
     }
 

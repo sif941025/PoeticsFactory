@@ -1,6 +1,17 @@
 # Changelog
 
-## [0.0.53] - 2026-12-16 (Development / CI only)
+## [0.0.54] - 2026-12-16 (Testing)
+
+- Fix Hismena DoM vendor routing for Poetics equipment shared with base magic classes. Thaumaturge (THM), Arcanist (ACN), Conjurer (CNJ), and Blue Mage (BLU) are included, preventing Augmented Shire Philosopher's Thighboots (Item ID 16381) from being sent to the DoW exchange page.
+- Treat the exact live Currency Exchange Item ID as authoritative. When the radio component reports a stale selected state but the target offer is absent, retry the registered native tab event at most twice with a cooldown.
+- Continue the purchase queue when one selected Currency Exchange item cannot be exposed. Record the skipped item and continue processing other selected gear instead of aborting the remaining batch.
+- Remove the premature stop after a verified Currency Exchange purchase closes its parent shop. Reopen the same vendor's exchange for the next queued item, and advance the cursor only after inventory verification confirms the target quantity.
+- Track skipped items across all vendor locations. A batch can continue purchasing other valid items, but any skipped selected item makes the final multi-vendor outcome Failed so AutoDuty is not resumed as though every required item had been acquired.
+- Harden vendor navigation with a wider player-side approach point, bounded VNAV retries, NPC targetability waits, and nearby EventNpc/Base ID diagnostics when the expected vendor cannot be found. Enna's built-in Rhalgr's Reach map anchor remains unchanged.
+- Build/package CI does not replace in-game validation. Verify Enna navigation, Hismena DoM routing, Armor/Accessories page switching, and every sequential purchase by checking both exact Poetics deduction and inventory increase.
+
+
+## [0.0.53] - 2026-12-16 (Testing; superseded by 0.0.54)
 
 - Add opt-in Automatic Leveling monitoring for the active combat job at level 50, 60, 70, 80 and 90 Poetics gear milestones.
 - Persist the last completed gear milestone so the same level tier is not repeatedly processed.

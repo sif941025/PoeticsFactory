@@ -82,6 +82,7 @@ internal sealed class ExchangeProfileManager
     private int gearWorkflowVendorCursor;
     private string gearWorkflowStartError = string.Empty;
     private int gearWorkflowCompletedVendorCount;
+    private bool gearWorkflowHadSkippedItems;
     private readonly List<string> gearWorkflowVendorResults = [];
 
     public bool IsAutomaticPurchaseRunning => automaticPurchaseRunning;
@@ -706,13 +707,6 @@ internal sealed class ExchangeProfileManager
         // The Currency Exchange callback can close or replace the shop addon while
         // the native SelectYesno prompt is open. Confirmation and inventory phases
         // must keep running even when the parent shop window is no longer visible.
-        // Require an open shop only while idle and preparing the next purchase.
-        if (!shopReader.IsShopOpen && automaticPurchasePhase == AutomaticPurchasePhase.Idle)
-        {
-            StopAutomaticPurchase("Stopped because the Item Exchange window was closed before the next purchase.");
-            return;
-        }
-
         var now = DateTime.UtcNow;
         if (automaticPurchasePhase == AutomaticPurchasePhase.WaitingForConfirmation)
         {
@@ -821,6 +815,19 @@ internal sealed class ExchangeProfileManager
                     automaticPurchaseItemId, automaticPurchaseBaselineCount, currentCount, itemDelta,
                     automaticPurchaseBaselinePoetics.Value, poeticsBalance.Current.Value, poeticsSpent,
                     automaticPurchaseClickAttempts);
+                // The inventory scan above is the authoritative delivery signal. Advance
+                // the queue only when the requested owned quantity has actually been met;
+                // if the item was acquired in batches, keep the cursor on this item.
+                var verifiedEntry = profile.Items.FirstOrDefault(x =>
+                    x.ItemId == automaticPurchaseItemId && x.Enabled);
+                if (verifiedEntry != null && GetMissingCount(verifiedEntry) <= 0)
+                {
+                    automaticPurchaseCursor++;
+                    log.Information(
+                        "Advanced automatic purchase queue after verified delivery of item {ItemId}; next queue index {QueueIndex}/{QueueCount}.",
+                        automaticPurchaseItemId, automaticPurchaseCursor, automaticPurchaseQueue.Count);
+                }
+
                 automaticPurchasePhase = AutomaticPurchasePhase.Idle;
                 nextAutomaticPurchaseTickUtc = now.AddMilliseconds(500);
                 return;
@@ -929,14 +936,23 @@ internal sealed class ExchangeProfileManager
                             {
                                 var offers = string.Join(" | ", shopReader.Listings.Select(x =>
                                     $"{x.ItemId}:{x.Name} ({x.CostPerItem}, row {x.Index})"));
-                                StopAutomaticPurchase(
-                                    $"Stopped: the selected Currency Exchange page did not expose {item?.Name ?? entry.ItemName} (Item ID {itemId}). {shopReader.Status} Offers: {offers}");
-                                return;
+                                var currencyUnavailableName = $"{item?.Name ?? entry.ItemName} (Item ID {itemId})";
+                                if (!automaticPurchaseUnavailable.Contains(currencyUnavailableName, StringComparer.Ordinal))
+                                    automaticPurchaseUnavailable.Add(currencyUnavailableName);
+                                gearWorkflowHadSkippedItems |= gearWorkflowRunning;
+                                log.Warning(
+                                    "Skipping unavailable Currency Exchange item {ItemId} ({ItemName}) after page selection timeout; continuing with the remaining queue. Reader: {ReaderStatus}. Offers: {Offers}",
+                                    itemId, item?.Name ?? entry.ItemName, shopReader.Status, offers);
+                                automaticPurchasePageSwitchItemId = 0;
+                                automaticPurchasePageSwitchDeadlineUtc = DateTime.MinValue;
+                                automaticPurchaseCursor++;
+                                continue;
                             }
 
                             var unavailableName = item?.Name ?? entry.ItemName;
                             if (!automaticPurchaseUnavailable.Contains(unavailableName, StringComparer.Ordinal))
                                 automaticPurchaseUnavailable.Add(unavailableName);
+                            gearWorkflowHadSkippedItems |= gearWorkflowRunning;
                             automaticPurchasePageSwitchItemId = 0;
                             automaticPurchaseCursor++;
                             continue;
@@ -957,14 +973,23 @@ internal sealed class ExchangeProfileManager
                         {
                             var offers = string.Join(" | ", shopReader.Listings.Select(x =>
                                 $"{x.ItemId}:{x.Name} ({x.CostPerItem}, row {x.Index})"));
-                            StopAutomaticPurchase(
-                                $"Stopped: the selected Currency Exchange page could not be resolved for {item?.Name ?? entry.ItemName} (Item ID {itemId}). {pageMessage} {shopReader.Status} Offers: {offers}");
-                            return;
+                            var currencyUnavailableName = $"{item?.Name ?? entry.ItemName} (Item ID {itemId})";
+                            if (!automaticPurchaseUnavailable.Contains(currencyUnavailableName, StringComparer.Ordinal))
+                                automaticPurchaseUnavailable.Add(currencyUnavailableName);
+                                gearWorkflowHadSkippedItems |= gearWorkflowRunning;
+                            log.Warning(
+                                "Skipping Currency Exchange item {ItemId} ({ItemName}) because its tab could not be resolved; continuing with the remaining queue. Selection: {SelectionMessage}. Reader: {ReaderStatus}. Offers: {Offers}",
+                                itemId, item?.Name ?? entry.ItemName, pageMessage, shopReader.Status, offers);
+                            automaticPurchasePageSwitchItemId = 0;
+                            automaticPurchasePageSwitchDeadlineUtc = DateTime.MinValue;
+                            automaticPurchaseCursor++;
+                            continue;
                         }
 
                         var unavailableName = item?.Name ?? entry.ItemName;
                         if (!automaticPurchaseUnavailable.Contains(unavailableName, StringComparer.Ordinal))
                             automaticPurchaseUnavailable.Add(unavailableName);
+                        gearWorkflowHadSkippedItems |= gearWorkflowRunning;
                         automaticPurchasePageSwitchItemId = 0;
                         automaticPurchaseCursor++;
                         continue;
@@ -1034,7 +1059,7 @@ internal sealed class ExchangeProfileManager
         automaticPurchasePhase = AutomaticPurchasePhase.Idle;
         var unavailableSummary = automaticPurchaseUnavailable.Count == 0
             ? string.Empty
-            : $" Not found in this vendor's live InclusionShop catalogue: {string.Join(", ", automaticPurchaseUnavailable.Take(5))}{(automaticPurchaseUnavailable.Count > 5 ? "…" : string.Empty)}.";
+            : $" Skipped {automaticPurchaseUnavailable.Count} selected item(s) that were not exposed by the live vendor exchange: {string.Join(", ", automaticPurchaseUnavailable.Take(5))}{(automaticPurchaseUnavailable.Count > 5 ? "…" : string.Empty)}.";
         AutomaticPurchaseStatus = $"Automatic purchasing finished. Verified {automaticPurchaseSuccessCount} purchase batch(es).{unavailableSummary}";
         log.Information("Automatic exchange purchasing finished. Verified {SuccessCount} batch(es); {UnavailableCount} selected item(s) were not on the visible shop page.",
             automaticPurchaseSuccessCount, automaticPurchaseUnavailable.Count);
@@ -1119,6 +1144,7 @@ internal sealed class ExchangeProfileManager
         gearWorkflowVendorCursor = 0;
         gearWorkflowStartError = string.Empty;
         gearWorkflowCompletedVendorCount = 0;
+        gearWorkflowHadSkippedItems = false;
         gearWorkflowVendorResults.Clear();
         vendorShopReadyHandled = false;
 
@@ -1301,7 +1327,9 @@ internal sealed class ExchangeProfileManager
         }
 
         gearWorkflowRunning = false;
-        WorkflowOutcome = GearWorkflowOutcome.Completed;
+        WorkflowOutcome = gearWorkflowHadSkippedItems
+            ? GearWorkflowOutcome.Failed
+            : GearWorkflowOutcome.Completed;
         gearWorkflowPhase = GearWorkflowPhase.Idle;
         gearWorkflowVendorIds.Clear();
         gearWorkflowAllowedItemIds = null;
@@ -1310,8 +1338,12 @@ internal sealed class ExchangeProfileManager
         var vendorSummary = gearWorkflowVendorResults.Count == 0
             ? string.Empty
             : $" Results: {string.Join(" | ", gearWorkflowVendorResults)}";
-        GearWorkflowStatus = $"Gear exchange workflow completed. Visited {gearWorkflowCompletedVendorCount} vendor location(s).{vendorSummary}";
-        log.Information("Multi-vendor gear exchange workflow completed across {VendorCount} vendor(s).", gearWorkflowCompletedVendorCount);
+        GearWorkflowStatus = gearWorkflowHadSkippedItems
+            ? $"Gear exchange reached all required vendors, but one or more selected items could not be located in the live shop. AutoDuty must remain paused until the missing gear is reviewed. Visited {gearWorkflowCompletedVendorCount} vendor location(s).{vendorSummary}"
+            : $"Gear exchange workflow completed. Visited {gearWorkflowCompletedVendorCount} vendor location(s).{vendorSummary}";
+        log.Information(
+            "Multi-vendor gear exchange reached the end across {VendorCount} vendor(s); skipped items present={HadSkippedItems}.",
+            gearWorkflowCompletedVendorCount, gearWorkflowHadSkippedItems);
         message = GearWorkflowStatus;
         return true;
     }
