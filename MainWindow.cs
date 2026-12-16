@@ -53,29 +53,28 @@ internal sealed class MainWindow : Window
 
         if (ImGui.BeginTabBar("##PoeticsFactoryTabs"))
         {
+            if (ImGui.BeginTabItem("Leveling")) { DrawLevelingTab(); ImGui.EndTabItem(); }
             if (ImGui.BeginTabItem("Overview")) { DrawOverviewTab(); ImGui.EndTabItem(); }
             if (ImGui.BeginTabItem("Farming")) { DrawFarmingTab(); ImGui.EndTabItem(); }
             if (ImGui.BeginTabItem("Gear")) { DrawGearTab(); ImGui.EndTabItem(); }
             if (ImGui.BeginTabItem("Exchange")) { DrawExchangeTab(); ImGui.EndTabItem(); }
             ImGui.EndTabBar();
         }
-
-        ImGui.Separator();
-        ImGui.TextDisabled("Poetics Factory  •  /pf  •  Settings are saved automatically.");
     }
 
     private void DrawHeader()
     {
         ImGui.TextColored(AccentColor, "POETICS FACTORY");
         ImGui.SameLine();
-        ImGui.TextDisabled("v0.0.54  |  TESTING");
-        ImGui.Text("Tomestone farming and exchange manager");
+        ImGui.TextDisabled("v0.0.56  |  TESTING");
+        ImGui.SameLine();
+        ImGui.TextDisabled("Poetics · Gear · Leveling");
         ImGui.Separator();
     }
 
     private void DrawPoeticsPanel()
     {
-        ImGui.BeginChild("##PoeticsBalance", new Vector2(0, 64), true, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+        ImGui.BeginChild("##PoeticsBalance", new Vector2(0, 54), true, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
         ImGui.TextDisabled("CURRENT ALLAGAN TOMESTONES OF POETICS");
         var current = poeticsBalance.Current;
         ImGui.TextColored(AccentColor, current.HasValue
@@ -86,7 +85,7 @@ internal sealed class MainWindow : Window
 
     private void DrawRuntimePanel()
     {
-        ImGui.BeginChild("##RuntimePanel", new Vector2(0, 100), true);
+        ImGui.BeginChild("##RuntimePanel", new Vector2(0, 64), true, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
         ImGui.TextColored(automation.IsRunning ? GoodColor : MutedColor,
             automation.IsRunning ? "AUTOMATION ACTIVE" : "AUTOMATION STOPPED");
         ImGui.SameLine();
@@ -99,46 +98,43 @@ internal sealed class MainWindow : Window
         {
             automation.Start(configuration.SelectedFarmingMode);
         }
-        ImGui.TextWrapped(automation.Status);
+        ImGui.SameLine();
+        ImGui.TextDisabled(automation.Status);
         ImGui.EndChild();
     }
 
     private void DrawDependencyPanel()
     {
-        var spacing = ImGui.GetStyle().ItemSpacing.X;
-        var cardWidth = Math.Max(120f, (ImGui.GetContentRegionAvail().X - spacing) / 2f);
-        DrawDependencyCard("##BossModCard", cardWidth, "BOSSMOD — COMBAT", dependencies.BossModReady, dependencies.BossModStatus);
-        ImGui.SameLine();
-        DrawDependencyCard("##VnavCard", 0, "VNAVMESH — NAVIGATION", dependencies.VnavReady, dependencies.VnavStatus);
+        var allReady = dependencies.AutomationDependenciesReady;
+        var summary = allReady ? "Ready" : "Needs attention";
+        if (!ImGui.CollapsingHeader($"Dependencies · {summary}"))
+            return;
 
-        ImGui.BeginChild("##TextAdvanceCard", new Vector2(0, 66), true, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
-        ImGui.TextDisabled("TEXTADVANCE — DIALOGUE");
-        ImGui.TextColored(dependencies.TextAdvanceReady ? GoodColor : WarningColor,
-            dependencies.TextAdvanceReady ? "IPC READY" : "UNAVAILABLE");
-        ImGui.TextWrapped(dependencies.TextAdvanceStatus);
-        ImGui.EndChild();
+        DrawDependencyStatus("BossMod / VBM", dependencies.BossModReady, dependencies.BossModStatus);
+        DrawDependencyStatus("vnavmesh", dependencies.VnavReady, dependencies.VnavStatus);
+        DrawDependencyStatus("TextAdvance", dependencies.TextAdvanceReady, dependencies.TextAdvanceStatus);
 
-        if (!dependencies.AutomationDependenciesReady)
+        if (!allReady)
         {
             ImGui.Spacing();
-            ImGui.TextColored(WarningColor, "Required dependency notice");
-            ImGui.TextWrapped("BossMod/VBM, vnavmesh and TextAdvance must be installed, enabled, and loaded before starting the automation loop.");
+            ImGui.TextColored(WarningColor, "Install, enable and load the missing dependencies before starting farming automation.");
         }
     }
 
-    private static void DrawDependencyCard(string id, float width, string title, bool ready, string status)
+    private static void DrawDependencyStatus(string name, bool ready, string status)
     {
-        ImGui.BeginChild(id, new Vector2(width, 82), true, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
-        ImGui.TextDisabled(title);
-        ImGui.TextColored(ready ? GoodColor : WarningColor, ready ? "READY" : "UNAVAILABLE");
-        ImGui.TextWrapped(status);
-        ImGui.EndChild();
+        ImGui.TextDisabled(name);
+        ImGui.SameLine(150);
+        ImGui.TextColored(ready ? GoodColor : WarningColor, ready ? "Ready" : "Unavailable");
+        if (!ready && !string.IsNullOrWhiteSpace(status))
+            ImGui.TextWrapped(status);
     }
 
     private static void DrawSection(string title, string description)
     {
         ImGui.TextColored(AccentColor, title);
-        ImGui.TextDisabled(description);
+        if (!string.IsNullOrWhiteSpace(description) && ImGui.IsItemHovered())
+            ImGui.SetTooltip(description);
         ImGui.Separator();
     }
 
@@ -152,8 +148,8 @@ internal sealed class MainWindow : Window
         DrawInfoRow("Poetics reserve", configuration.PoeticsReserve.ToString("N0", CultureInfo.InvariantCulture));
 
         ImGui.Spacing();
-        DrawSection("Automation risk notice", "Third-party automation can carry account and service-rule risks.");
-        ImGui.TextWrapped("Poetics Factory is an unofficial third-party plugin. Automated gameplay may violate the game's rules or policies and may result in penalties. Use it only if you understand and accept these risks.");
+        DrawSection("Automation risk", "Third-party automation may violate the game's rules or policies.");
+        ImGui.TextWrapped("Unofficial third-party automation may carry account risks. Use at your own discretion.");
         var acknowledged = configuration.RiskAcknowledged;
         if (ImGui.Checkbox("I understand the risks and accept responsibility for my use", ref acknowledged))
         {
@@ -186,71 +182,78 @@ internal sealed class MainWindow : Window
         }
 
         ImGui.Spacing();
-        DrawSection("Shared farming settings", "These options apply to both NPC Duty Support and Party Duty Finder.");
+        DrawSection("Duty settings", "Shared settings for NPC Duty Support and Party Duty Finder.");
         var autoAccept = automation.AutoAcceptDutyPop;
-        if (ImGui.Checkbox("Automatically accept the Duty Finder confirmation", ref autoAccept))
+        if (ImGui.Checkbox("Auto-accept duty", ref autoAccept))
             automation.AutoAcceptDutyPop = autoAccept;
 
-        var autoCommendation = automation.AutoCommendationEnabled;
-        if (ImGui.Checkbox("Automatically commend a party member by role", ref autoCommendation))
-            automation.AutoCommendationEnabled = autoCommendation;
-        ImGui.TextDisabled(automation.CommendationStatus);
-
         var autoLeave = automation.AutoLeaveAfterDuty;
-        if (ImGui.Checkbox("Automatically leave after duty completion", ref autoLeave))
+        if (ImGui.Checkbox("Leave duty automatically", ref autoLeave))
             automation.AutoLeaveAfterDuty = autoLeave;
 
+        ImGui.SetNextItemWidth(150);
         var exitDelay = automation.ExitDelaySeconds;
-        ImGui.SetNextItemWidth(180);
         if (ImGui.InputInt("Leave delay (seconds)", ref exitDelay))
             automation.ExitDelaySeconds = exitDelay;
-        ImGui.TextDisabled("The countdown begins after the game reports duty completion.");
 
+        ImGui.SetNextItemWidth(150);
         var requeueDelay = automation.RequeueDelaySeconds;
-        ImGui.SetNextItemWidth(180);
         if (ImGui.InputInt("Re-queue delay (seconds)", ref requeueDelay))
             automation.RequeueDelaySeconds = requeueDelay;
-        ImGui.TextDisabled("Minimum 1 second · Maximum 120 seconds.");
 
-        ImGui.Spacing();
-        DrawSection("NPC Duty Support", "Uses the in-game Duty Support menu to register The Porta Decumana with its fixed NPC party.");
-        ImGui.TextWrapped("You must be outside a duty and not grouped with other players. The plugin opens the Duty Support list, selects The Porta Decumana, registers for duty, and handles the Commence prompt.");
-        ImGui.TextDisabled("Automatic commendation is only applicable to Party Duty Finder runs.");
+        var autoCommendation = automation.AutoCommendationEnabled;
+        if (ImGui.Checkbox("Auto-commend a party member", ref autoCommendation))
+            automation.AutoCommendationEnabled = autoCommendation;
+        if (configuration.SelectedFarmingMode == FarmingMode.PartyFinder)
+            ImGui.TextDisabled(automation.CommendationStatus);
 
-        ImGui.Spacing();
-        DrawSection("Boss approach sequence", "The plugin waits for every player in the party to leave cutscenes before moving.");
-        ImGui.TextWrapped("BossMod movement and actions stay paused while party cutscenes are active. VNAV then approaches the current Boss to a hitbox-safe range. Only after VNAV stops does BossMod regain movement and combat actions. The same gate runs again for a new Boss phase or another party cutscene.");
-
-        ImGui.Spacing();
-        DrawSection("Party messages", "Optional player-party messages, using the same greeting presets as Guildhest Looper. Sent after the party cutscenes have ended.");
-        var entryEnabled = automation.EntryMessageEnabled;
-        if (ImGui.Checkbox("Send a greeting when entering a duty", ref entryEnabled))
-            automation.EntryMessageEnabled = entryEnabled;
-        var entryMessage = automation.EntryMessage;
-        ImGui.SetNextItemWidth(-1);
-        if (ImGui.InputText("Entry message", ref entryMessage, 256))
-            automation.EntryMessage = entryMessage;
-
-        var completionEnabled = automation.CompletionMessageEnabled;
-        if (ImGui.Checkbox("Send a thank-you message when the duty completes", ref completionEnabled))
-            automation.CompletionMessageEnabled = completionEnabled;
-        var completionMessage = automation.CompletionMessage;
-        ImGui.SetNextItemWidth(-1);
-        if (ImGui.InputText("Completion message", ref completionMessage, 256))
-            automation.CompletionMessage = completionMessage;
-
-        if (ImGui.Button("Apply English"))
+        if (ImGui.CollapsingHeader("Duty automation details"))
         {
-            automation.EntryMessage = "Hello! Thanks in advance!";
-            automation.CompletionMessage = "Thanks for the run! Good game, everyone!";
+            if (configuration.SelectedFarmingMode == FarmingMode.NpcSupport)
+            {
+                ImGui.TextWrapped("NPC Duty Support starts The Porta Decumana with its fixed NPC party. Start outside a duty and without a player group.");
+            }
+            else
+            {
+                ImGui.TextDisabled("Automatic commendation applies only to Party Duty Finder runs.");
+            }
+
+            ImGui.Spacing();
+            ImGui.TextColored(AccentColor, "Boss approach");
+            ImGui.TextWrapped("BossMod waits for party cutscenes to end. VNAV approaches the boss to a hitbox-safe range; BossMod resumes movement and combat only after VNAV stops.");
         }
-        ImGui.SameLine();
-        if (ImGui.Button("Apply Japanese"))
+
+        if (ImGui.CollapsingHeader("Party chat messages"))
         {
-            automation.EntryMessage = "よろしくお願いします！";
-            automation.CompletionMessage = "ありがとうございました！お疲れ様でした！";
+            var entryEnabled = automation.EntryMessageEnabled;
+            if (ImGui.Checkbox("Send a greeting when entering a duty", ref entryEnabled))
+                automation.EntryMessageEnabled = entryEnabled;
+            var entryMessage = automation.EntryMessage;
+            ImGui.SetNextItemWidth(-1);
+            if (ImGui.InputText("Entry message", ref entryMessage, 256))
+                automation.EntryMessage = entryMessage;
+
+            var completionEnabled = automation.CompletionMessageEnabled;
+            if (ImGui.Checkbox("Send a thank-you message when the duty completes", ref completionEnabled))
+                automation.CompletionMessageEnabled = completionEnabled;
+            var completionMessage = automation.CompletionMessage;
+            ImGui.SetNextItemWidth(-1);
+            if (ImGui.InputText("Completion message", ref completionMessage, 256))
+                automation.CompletionMessage = completionMessage;
+
+            if (ImGui.Button("Apply English"))
+            {
+                automation.EntryMessage = "Hello! Thanks in advance!";
+                automation.CompletionMessage = "Thanks for the run! Good game, everyone!";
+            }
+            ImGui.SameLine();
+            if (ImGui.Button("Apply Japanese"))
+            {
+                automation.EntryMessage = "よろしくお願いします！";
+                automation.CompletionMessage = "ありがとうございました！お疲れ様でした！";
+            }
+            ImGui.TextDisabled("Messages are sent after party cutscenes, with a randomized 1–3 second entry delay.");
         }
-        ImGui.TextDisabled("Messages are sent to party chat with a randomized 1–3 second entry delay.");
     }
 
     private static string GetJobRoleLabel(uint jobId) => jobId switch
@@ -380,15 +383,12 @@ internal sealed class MainWindow : Window
             saveConfiguration();
         }
 
-        ImGui.TextDisabled($"Item names are read from the game's {exchangeProfiles.LanguageCode} data tables. Item IDs remain internal.");
-
         var protectOwnedGear = configuration.ProtectOwnedGear;
         if (ImGui.Checkbox("Limit already owned gear (one copy; rings up to two)", ref protectOwnedGear))
         {
             configuration.ProtectOwnedGear = protectOwnedGear;
             saveConfiguration();
         }
-        ImGui.TextDisabled("The quantity field shows items still to acquire. Turn this protection off to request extra copies.");
         if (selectedJob == null)
         {
             ImGui.TextColored(WarningColor, "The current client job sheet did not return a combat job list.");
@@ -447,8 +447,6 @@ internal sealed class MainWindow : Window
                     ImGui.TextDisabled("No items match this job, level, slot and search text. Try another slot or a shorter name.");
                 }
 
-                ImGui.TextDisabled("Built-in Poetics vendors are preconfigured. No NPC recording or manual vendor selection is needed for gear planning.");
-
                 foreach (var item in candidates)
                 {
                     var existing = exchangeProfiles.FindProfileItem(item.ItemId);
@@ -502,8 +500,6 @@ internal sealed class MainWindow : Window
         }
 
         ImGui.TextDisabled($"Saved gear plan: {exchangeProfiles.PlannedItemCount} item(s) across {exchangeProfiles.PlannedVendorCount} vendor location(s).");
-        ImGui.TextWrapped("Each selection is assigned to its built-in Poetics vendor. Verified purchases reduce the remaining quantity as your inventory updates. With protection enabled, normal gear is limited to one owned copy and rings to two.");
-
         ImGui.Spacing();
         DrawSection("Selected gear exchange", "When the Poetics trigger is reached, farming stops after the current duty and the plugin travels to every vendor needed for the checked items. It switches Weapons, Armor and Accessories pages automatically, purchases missing gear and verifies inventory.");
         ImGui.TextWrapped(exchangeProfiles.GearWorkflowStatus);
@@ -524,78 +520,98 @@ internal sealed class MainWindow : Window
                     gearSelectionFeedback = result;
             }
             ImGui.EndDisabled();
-            ImGui.TextColored(WarningColor, "This starts real purchases for every missing checked item across the required Poetics vendors. It spends Poetics; the reserve and transaction checks remain active.");
+            ImGui.TextColored(WarningColor, "This spends Poetics on every missing item in your selected list.");
         }
 
-        ImGui.Spacing();
-        DrawSection("AutoDuty Leveling integration", "AutoDuty must already be running in its Leveling mode. Poetics Factory cannot read or change that mode; this confirmation is required before using the bridge.");
-        var autoDutyLevelingConfirmed = configuration.AutoDutyLevelingModeConfirmed;
-        if (ImGui.Checkbox("AutoDuty is actively looping in Leveling mode (not paused)", ref autoDutyLevelingConfirmed))
+        if (ImGui.CollapsingHeader("Stylist gearset integration"))
         {
-            configuration.AutoDutyLevelingModeConfirmed = autoDutyLevelingConfirmed;
-            saveConfiguration();
+            var autoStylist = configuration.AutoRefreshGearsetsWithStylist;
+            if (ImGui.Checkbox("Refresh all gearsets before farming", ref autoStylist))
+            {
+                configuration.AutoRefreshGearsetsWithStylist = autoStylist;
+                saveConfiguration();
+            }
+            ImGui.TextWrapped(stylist.Status);
+            ImGui.BeginDisabled(!stylist.IsAvailable || stylist.IsUpdatePending || automation.IsRunning);
+            if (ImGui.Button("Update all gearsets now", new Vector2(220, 28)))
+            {
+                if (!stylist.TryBeginUpdateAll(out var message))
+                    ImGui.SetTooltip(message);
+            }
+            ImGui.EndDisabled();
         }
-        ImGui.TextWrapped("Start only while outside a duty and with no duty queue active. The bridge pauses AutoDuty, exchanges the checked gear, then waits for you to equip the items before you resume. If Stylist gearset refresh is enabled and reports a completed update, AutoDuty resumes automatically.");
-        ImGui.TextWrapped(automation.AutoDutyGearStatus);
-
-        ImGui.Spacing();
-        DrawSection("Intelligent Leveling", "AutoDuty continues choosing leveling duties. Poetics Factory watches the current combat job level and the game's actual average iLvl, then intervenes only when the next level-eligible AutoDuty duty's minimum iLvl is not met.");
-        ImGui.TextWrapped("Character Level decides which duties and gear can be used. Gear Equip Level decides whether a Poetics item can be worn. Item Level is the item's strength; Average Item Level is read from the character's currently equipped set. These values are evaluated separately.");
-        var automaticLevelingEnabled = configuration.AutomaticLevelingEnabled;
-        ImGui.BeginDisabled(!configuration.AutoDutyLevelingModeConfirmed);
-        if (ImGui.Checkbox("Enable Intelligent Leveling (automatic iLvl-based gear)", ref automaticLevelingEnabled))
-        {
-            configuration.AutomaticLevelingEnabled = automaticLevelingEnabled;
-            saveConfiguration();
-        }
-        ImGui.EndDisabled();
-
-        var repairThreshold = configuration.IntelligentLevelingRepairThresholdPercent;
-        ImGui.SetNextItemWidth(300);
-        if (ImGui.SliderInt("Repair gear when lowest durability reaches (%)", ref repairThreshold, 0, 90))
-        {
-            configuration.IntelligentLevelingRepairThresholdPercent = Math.Clamp(repairThreshold, 0, 99);
-            saveConfiguration();
-        }
-        ImGui.TextDisabled("Set to 0 to disable automatic repair. Repair uses AutoDuty's /ad repair helper and its existing self-repair / NPC-repair preferences.");
-
-        ImGui.TextWrapped(automation.AutomaticLevelingStatus);
-        ImGui.TextWrapped("When average iLvl is too low, the plugin calculates the smallest set of Poetics upgrades needed for the target duty, pauses AutoDuty after the current duty, purchases only those items through the verified multi-vendor flow, equips them, and re-reads actual average iLvl. If Poetics are insufficient, it farms The Porta Decumana (Lv.50) in the selected NPC Duty Support or Party mode, pauses between runs for automatic repair, then retries the exchange. AutoDuty resumes only after the required average iLvl is verified.");
-        ImGui.TextWrapped("AutoDuty must already be running in Leveling mode. Its public IPC does not expose a getter for the selected mode, so confirm the mode above manually. Poetics Factory does not switch AutoDuty's mode.");
-        ImGui.TextDisabled("Manual action: exchanges the items currently checked in the Gear planner; Intelligent Leveling uses its own automatic minimum-upgrade plan.");
-        ImGui.BeginDisabled(!configuration.AutoDutyLevelingModeConfirmed || automation.IsRunning || !exchangeProfiles.IsLoggedIn || automation.AutoDutyGearExchangeActive);
-        if (ImGui.Button("Pause AutoDuty and exchange selected gear", new Vector2(330, 32)))
-        {
-            automation.StartAutoDutyGearExchange();
-        }
-        ImGui.EndDisabled();
-        ImGui.BeginDisabled(!automation.CanResumeAutoDuty);
-        if (ImGui.Button("Resume AutoDuty", new Vector2(220, 30)))
-        {
-            automation.ResumeAutoDutyAfterGearExchange();
-        }
-        ImGui.EndDisabled();
-
-        ImGui.Spacing();
-        DrawSection("Stylist integration", "Optional gear manager integration with NightmareXIV Stylist.");
-        var autoStylist = configuration.AutoRefreshGearsetsWithStylist;
-        if (ImGui.Checkbox("Update all gearsets with Stylist before starting a farming loop", ref autoStylist))
-        {
-            configuration.AutoRefreshGearsetsWithStylist = autoStylist;
-            saveConfiguration();
-        }
-        ImGui.TextWrapped(stylist.Status);
-        ImGui.BeginDisabled(!stylist.IsAvailable || stylist.IsUpdatePending || automation.IsRunning);
-        if (ImGui.Button("Update all gearsets now", new Vector2(220, 28)))
-        {
-            if (!stylist.TryBeginUpdateAll(out var message))
-                ImGui.SetTooltip(message);
-        }
-        ImGui.EndDisabled();
-        ImGui.TextDisabled("Stylist controls its own item selection and re-equipping preferences. This integration only requests /stylist all and waits for its IsBusy IPC.");
     }
 
-        private void DrawExchangeTab()
+    private void DrawLevelingTab()
+    {
+        ImGui.Spacing();
+        DrawSection("AutoDuty", "AutoDuty remains responsible for selecting and running Leveling duties. Confirm its mode before enabling the Poetics Factory bridge.");
+
+        var confirmed = configuration.AutoDutyLevelingModeConfirmed;
+        if (ImGui.Checkbox("AutoDuty is set to Leveling and actively running", ref confirmed))
+        {
+            configuration.AutoDutyLevelingModeConfirmed = confirmed;
+            saveConfiguration();
+        }
+        ImGui.TextColored(confirmed ? GoodColor : WarningColor,
+            confirmed ? "AutoDuty mode confirmed" : "Set AutoDuty to Leveling mode, start its loop, then confirm here.");
+
+        ImGui.Spacing();
+        DrawSection("Intelligent Leveling", "Automatically calculates and buys only the Poetics upgrades needed for the next eligible AutoDuty duty.");
+
+        var enabled = configuration.AutomaticLevelingEnabled;
+        ImGui.BeginDisabled(!configuration.AutoDutyLevelingModeConfirmed);
+        if (ImGui.Checkbox("Enable Intelligent Leveling", ref enabled))
+        {
+            configuration.AutomaticLevelingEnabled = enabled;
+            saveConfiguration();
+        }
+        ImGui.EndDisabled();
+
+        ImGui.TextColored(enabled ? GoodColor : MutedColor, enabled ? "Intelligent Leveling enabled" : "Intelligent Leveling disabled");
+        if (!string.IsNullOrWhiteSpace(automation.AutomaticLevelingStatus))
+            ImGui.TextWrapped(automation.AutomaticLevelingStatus);
+
+        if (ImGui.CollapsingHeader("Repair settings"))
+        {
+            var repairThreshold = configuration.IntelligentLevelingRepairThresholdPercent;
+            ImGui.SetNextItemWidth(300);
+            if (ImGui.SliderInt("Repair when lowest durability reaches (%)", ref repairThreshold, 0, 90))
+            {
+                configuration.IntelligentLevelingRepairThresholdPercent = Math.Clamp(repairThreshold, 0, 90);
+                saveConfiguration();
+            }
+            ImGui.TextDisabled("0 disables automatic repair. Uses AutoDuty /ad repair and its existing repair preferences.");
+        }
+
+        if (ImGui.CollapsingHeader("How Intelligent Leveling works"))
+        {
+            ImGui.TextWrapped("The plugin reads your current combat job level and the game's actual equipped average iLvl, then checks the next level-eligible AutoDuty duty. It calculates the smallest Poetics gear upgrade set, pauses AutoDuty after the current duty, purchases and equips the items, and verifies the new average iLvl.");
+            ImGui.TextWrapped("When Poetics are insufficient, it farms The Porta Decumana (Lv.50) in the selected NPC or Party mode, repairs between runs when needed, and retries. AutoDuty resumes only after the required average iLvl is verified.");
+            ImGui.TextDisabled("Character Level, gear Equip Level, item Item Level and equipped Average iLvl are evaluated separately.");
+        }
+
+        if (ImGui.CollapsingHeader("Manual AutoDuty gear exchange"))
+        {
+            ImGui.TextDisabled("This uses the checked items in the Gear planner. Intelligent Leveling uses its own minimum-upgrade plan.");
+            ImGui.BeginDisabled(!configuration.AutoDutyLevelingModeConfirmed || automation.IsRunning || !exchangeProfiles.IsLoggedIn || automation.AutoDutyGearExchangeActive);
+            if (ImGui.Button("Pause AutoDuty and exchange selected gear", new Vector2(330, 32)))
+                automation.StartAutoDutyGearExchange();
+            ImGui.EndDisabled();
+
+            ImGui.BeginDisabled(!automation.CanResumeAutoDuty);
+            if (ImGui.Button("Resume AutoDuty", new Vector2(220, 30)))
+                automation.ResumeAutoDutyAfterGearExchange();
+            ImGui.EndDisabled();
+
+            if (!string.IsNullOrWhiteSpace(automation.AutoDutyGearStatus))
+                ImGui.TextWrapped(automation.AutoDutyGearStatus);
+        }
+    }
+
+    private void DrawExchangeTab()
+    {
+    private void DrawExchangeTab()
     {
         ImGui.Spacing();
         DrawSection("Poetics-only equipment exchange", "Only the five supported augmented Poetics gear series (Ironworks, Shire, Scaevan, Cryptlurker and Credendum) can be selected or purchased. Gear requiring scrips, seals or other currencies is excluded.");
