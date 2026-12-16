@@ -26,6 +26,7 @@ internal sealed class PluginConfiguration : IPluginConfiguration
     public int SelectedGearLevel { get; set; } = 90;
     public string SelectedGearSlot { get; set; } = "All";
     public string GearSearchQuery { get; set; } = string.Empty;
+    public bool ProtectOwnedGear { get; set; } = true;
     public string ExchangeItemSearchQuery { get; set; } = string.Empty;
     public bool RiskAcknowledged { get; set; }
 }
