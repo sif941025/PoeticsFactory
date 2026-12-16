@@ -42,6 +42,19 @@ internal sealed class ExchangeProfileManager
         Advancing
     }
 
+    /// <summary>
+    /// Stable machine-readable outcome for threshold-driven continuation.
+    /// User-facing status text remains descriptive and may change independently.
+    /// </summary>
+    public enum GearWorkflowOutcome
+    {
+        NotStarted,
+        Running,
+        Completed,
+        NoWork,
+        Failed
+    }
+
     private bool automaticPurchaseRunning;
     private string automaticPurchaseProfileId = string.Empty;
     private List<uint> automaticPurchaseQueue = [];
@@ -72,6 +85,7 @@ internal sealed class ExchangeProfileManager
 
     public bool IsAutomaticPurchaseRunning => automaticPurchaseRunning;
     public bool IsGearWorkflowRunning => gearWorkflowRunning;
+    public GearWorkflowOutcome WorkflowOutcome { get; private set; } = GearWorkflowOutcome.NotStarted;
     public string GearWorkflowStatus { get; private set; } = "No gear exchange workflow has been started.";
     public string AutomaticPurchaseStatus { get; private set; } = "Automatic purchasing is idle.";
     public string Status { get; private set; } = "Built-in Poetics vendor locations are ready. No manual NPC recording is required for standard Poetics gear.";
@@ -965,9 +979,11 @@ internal sealed class ExchangeProfileManager
     public bool StartGearExchangeWorkflow(out string message)
     {
         message = string.Empty;
+        WorkflowOutcome = GearWorkflowOutcome.NotStarted;
 
         if (!clientState.IsLoggedIn)
         {
+            WorkflowOutcome = GearWorkflowOutcome.Failed;
             message = "Log in before starting the gear exchange workflow.";
             GearWorkflowStatus = message;
             return false;
@@ -976,6 +992,7 @@ internal sealed class ExchangeProfileManager
         if (gearWorkflowRunning || automaticPurchaseRunning ||
             vendorNavigation.IsRunning || vendorShopOpener.IsRunning)
         {
+            WorkflowOutcome = GearWorkflowOutcome.Failed;
             message = "Another vendor navigation or purchase operation is already running.";
             GearWorkflowStatus = message;
             return false;
@@ -984,6 +1001,7 @@ internal sealed class ExchangeProfileManager
         RefreshInventory(clientState.IsLoggedIn, force: true);
         if (inventoryReadFailed)
         {
+            WorkflowOutcome = GearWorkflowOutcome.Failed;
             message = "Inventory could not be read safely; no exchange route was started.";
             GearWorkflowStatus = message;
             return false;
@@ -992,6 +1010,7 @@ internal sealed class ExchangeProfileManager
         RefreshExchangeShop(force: true);
         if (shopReader.IsPurchaseConfirmationOpen)
         {
+            WorkflowOutcome = GearWorkflowOutcome.Failed;
             message = "Close the existing native purchase confirmation before starting another gear exchange.";
             GearWorkflowStatus = message;
             return false;
@@ -1010,12 +1029,14 @@ internal sealed class ExchangeProfileManager
 
         if (gearWorkflowVendorIds.Count == 0)
         {
+            WorkflowOutcome = GearWorkflowOutcome.NoWork;
             message = "No checked Poetics gear is missing from your inventory. Check items in the Gear planner first.";
             GearWorkflowStatus = message;
             return false;
         }
 
         gearWorkflowRunning = true;
+        WorkflowOutcome = GearWorkflowOutcome.Running;
         gearWorkflowPhase = GearWorkflowPhase.Traveling;
         gearWorkflowVendorCursor = 0;
         gearWorkflowStartError = string.Empty;
@@ -1042,6 +1063,7 @@ internal sealed class ExchangeProfileManager
     {
         if (!gearWorkflowRunning)
         {
+            WorkflowOutcome = GearWorkflowOutcome.Failed;
             GearWorkflowStatus = reason;
             return;
         }
@@ -1056,6 +1078,7 @@ internal sealed class ExchangeProfileManager
             vendorShopOpener.Stop(reason);
 
         gearWorkflowRunning = false;
+        WorkflowOutcome = GearWorkflowOutcome.Failed;
         gearWorkflowPhase = GearWorkflowPhase.Idle;
         gearWorkflowVendorIds.Clear();
         gearWorkflowStartError = string.Empty;
@@ -1197,6 +1220,7 @@ internal sealed class ExchangeProfileManager
         }
 
         gearWorkflowRunning = false;
+        WorkflowOutcome = GearWorkflowOutcome.Completed;
         gearWorkflowPhase = GearWorkflowPhase.Idle;
         gearWorkflowVendorIds.Clear();
         gearWorkflowStartError = string.Empty;
