@@ -78,6 +78,7 @@ internal sealed class ExchangeProfileManager
     private bool gearWorkflowRunning;
     private GearWorkflowPhase gearWorkflowPhase;
     private List<string> gearWorkflowVendorIds = [];
+    private HashSet<uint>? gearWorkflowAllowedItemIds;
     private int gearWorkflowVendorCursor;
     private string gearWorkflowStartError = string.Empty;
     private int gearWorkflowCompletedVendorCount;
@@ -629,7 +630,9 @@ internal sealed class ExchangeProfileManager
         // Weapons -> Armor -> Accessories order so the shared native shop only needs
         // to switch forward through node 9 and node 10 during a complete gear plan.
         automaticPurchaseQueue = profile.Items
-            .Where(x => x.Enabled && IsSupportedPoeticsEntry(x) && GetMissingCount(x) > 0)
+            .Where(x => x.Enabled &&
+                        (gearWorkflowAllowedItemIds == null || gearWorkflowAllowedItemIds.Contains(x.ItemId)) &&
+                        IsSupportedPoeticsEntry(x) && GetMissingCount(x) > 0)
             .OrderBy(x => GetCurrencyExchangePageOrder(x.ItemId))
             .ThenBy(x => x.ItemId)
             .Select(x => x.ItemId)
@@ -1086,6 +1089,7 @@ internal sealed class ExchangeProfileManager
             : SearchItems(string.Empty, gearLevelFilter ?? 0, jobAbbreviationFilter, limit: 100)
                 .Select(item => item.ItemId)
                 .ToHashSet();
+        gearWorkflowAllowedItemIds = allowedItemIds;
 
         gearWorkflowVendorIds = Profiles
             .Where(profile => profile.IsBuiltInPreset &&
@@ -1103,6 +1107,7 @@ internal sealed class ExchangeProfileManager
         if (gearWorkflowVendorIds.Count == 0)
         {
             WorkflowOutcome = GearWorkflowOutcome.NoWork;
+            gearWorkflowAllowedItemIds = null;
             message = "No checked Poetics gear is missing from your inventory. Check items in the Gear planner first.";
             GearWorkflowStatus = message;
             return false;
@@ -1154,6 +1159,7 @@ internal sealed class ExchangeProfileManager
         WorkflowOutcome = GearWorkflowOutcome.Failed;
         gearWorkflowPhase = GearWorkflowPhase.Idle;
         gearWorkflowVendorIds.Clear();
+        gearWorkflowAllowedItemIds = null;
         gearWorkflowStartError = string.Empty;
         vendorShopReadyHandled = false;
         GearWorkflowStatus = reason;
@@ -1266,7 +1272,9 @@ internal sealed class ExchangeProfileManager
             var profileId = gearWorkflowVendorIds[gearWorkflowVendorCursor];
             var profile = configuration.ExchangeProfiles.FirstOrDefault(x => x.Id == profileId);
             if (profile == null ||
-                !profile.Items.Any(entry => entry.Enabled && IsSupportedPoeticsEntry(entry) && GetMissingCount(entry) > 0))
+                !profile.Items.Any(entry => entry.Enabled &&
+                    (gearWorkflowAllowedItemIds == null || gearWorkflowAllowedItemIds.Contains(entry.ItemId)) &&
+                    IsSupportedPoeticsEntry(entry) && GetMissingCount(entry) > 0))
             {
                 gearWorkflowVendorCursor++;
                 continue;
@@ -1296,6 +1304,7 @@ internal sealed class ExchangeProfileManager
         WorkflowOutcome = GearWorkflowOutcome.Completed;
         gearWorkflowPhase = GearWorkflowPhase.Idle;
         gearWorkflowVendorIds.Clear();
+        gearWorkflowAllowedItemIds = null;
         gearWorkflowStartError = string.Empty;
         vendorShopReadyHandled = false;
         var vendorSummary = gearWorkflowVendorResults.Count == 0
