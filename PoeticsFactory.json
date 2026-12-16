@@ -2,12 +2,12 @@
   "Author": "SIF Shifts",
   "Name": "Poetics Factory",
   "InternalName": "PoeticsFactory",
-  "AssemblyVersion": "0.0.54.0",
-  "Description": "Poetics farming, gear planning and verified multi-item equipment exchange with robust vendor navigation.",
+  "AssemblyVersion": "0.0.55.0",
+  "Description": "Poetics farming, intelligent duty-iLvl gear planning, automatic Poetics farming, repair and verified multi-vendor exchange.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "RepoUrl": "https://github.com/sif941025/PoeticsFactory",
-  "Punchline": "Poetics farming, gear planning and automatic level-milestone gear exchange.",
+  "Punchline": "Poetics farming, intelligent iLvl-based leveling gear upgrades and automatic Poetics farming.",
   "Tags": [
     "utility",
     "duty"
