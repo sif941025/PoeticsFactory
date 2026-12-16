@@ -2,6 +2,8 @@ using System.Numerics;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.Game.UI;
+using FFXIVClientStructs.FFXIV.Client.UI.Misc;
 
 namespace PoeticsFactory;
 
@@ -9,7 +11,7 @@ namespace PoeticsFactory;
 /// Persists exchange profiles, performs localized game-data item search,
 /// scans inventory, and coordinates guarded automatic Item Exchange purchases.
 /// </summary>
-internal sealed class ExchangeProfileManager
+internal sealed unsafe class ExchangeProfileManager
 {
     private readonly PluginConfiguration configuration;
     private readonly IClientState clientState;
@@ -83,11 +85,14 @@ internal sealed class ExchangeProfileManager
     private string gearWorkflowStartError = string.Empty;
     private int gearWorkflowCompletedVendorCount;
     private bool gearWorkflowHadSkippedItems;
+    private Dictionary<uint, int>? gearWorkflowTargetQuantities;
     private readonly List<string> gearWorkflowVendorResults = [];
 
     public bool IsAutomaticPurchaseRunning => automaticPurchaseRunning;
     public bool IsGearWorkflowRunning => gearWorkflowRunning;
     public GearWorkflowOutcome WorkflowOutcome { get; private set; } = GearWorkflowOutcome.NotStarted;
+    public int RequiredCurrencyShortfall { get; private set; }
+    public int CurrentAverageItemLevel => UIState.Instance() == null ? 0 : UIState.Instance()->CurrentItemLevel;
     public string GearWorkflowStatus { get; private set; } = "No gear exchange workflow has been started.";
     public string AutomaticPurchaseStatus { get; private set; } = "Automatic purchasing is idle.";
     public string Status { get; private set; } = "Built-in Poetics vendor locations are ready. No manual NPC recording is required for standard Poetics gear.";
@@ -127,6 +132,284 @@ internal sealed class ExchangeProfileManager
         .Count(x => x.Items.Any(i => i.ItemId > 0 && i.Enabled));
 
     public bool CanPlanItem(GameItemRecord item) => PoeticsVendorCatalog.IsSupportedPoeticsGear(item);
+
+    /// <summary>
+    /// Selects the smallest number of supported augmented Poetics pieces that can
+    /// mathematically close the current average-item-level gap. Character equip level,
+    /// per-item item level and displayed average item level remain separate inputs.
+    /// </summary>
+    public IReadOnlyList<GearUpgradeStep> BuildMinimalGearUpgradePlan(
+        int characterLevel,
+        string jobAbbreviation,
+        int requiredAverageItemLevel)
+    {
+        if (characterLevel < 50 || requiredAverageItemLevel <= 0)
+            return [];
+
+        var currentAverage = CurrentAverageItemLevel;
+        if (currentAverage <= 0 || currentAverage >= requiredAverageItemLevel)
+            return [];
+
+        var equipLevelTier = characterLevel >= 90 ? 90 :
+            characterLevel >= 80 ? 80 :
+            characterLevel >= 70 ? 70 :
+            characterLevel >= 60 ? 60 : 50;
+
+        var candidates = catalog.SearchItems(
+                string.Empty, equipLevelTier, jobAbbreviation, string.Empty, 100)
+            .Where(PoeticsVendorCatalog.IsSupportedPoeticsGear)
+            .Where(item => item.ItemLevel > 0)
+            .ToArray();
+        if (candidates.Length == 0)
+            return [];
+
+        var inventory = InventoryManager.Instance();
+        if (inventory == null)
+            return [];
+
+        var equipped = inventory->GetInventoryContainer(InventoryType.EquippedItems);
+        if (equipped == null || !equipped->IsLoaded)
+            return [];
+
+        var offHandIndex = (int)RaptureGearsetModule.GearsetItemIndex.OffHand;
+        var hasOffHand = offHandIndex < equipped->Size && equipped->Items[offHandIndex].ItemId != 0;
+        var slots = new[]
+        {
+            (RaptureGearsetModule.GearsetItemIndex.MainHand, "MainHand"),
+            (RaptureGearsetModule.GearsetItemIndex.OffHand, "OffHand"),
+            (RaptureGearsetModule.GearsetItemIndex.Head, "Head"),
+            (RaptureGearsetModule.GearsetItemIndex.Body, "Body"),
+            (RaptureGearsetModule.GearsetItemIndex.Hands, "Gloves"),
+            (RaptureGearsetModule.GearsetItemIndex.Legs, "Legs"),
+            (RaptureGearsetModule.GearsetItemIndex.Feet, "Feet"),
+            (RaptureGearsetModule.GearsetItemIndex.Ears, "Ears"),
+            (RaptureGearsetModule.GearsetItemIndex.Neck, "Neck"),
+            (RaptureGearsetModule.GearsetItemIndex.Wrists, "Wrists"),
+            (RaptureGearsetModule.GearsetItemIndex.RingLeft, "FingerL"),
+            (RaptureGearsetModule.GearsetItemIndex.RingRight, "FingerR")
+        };
+
+        var possibleUpgrades = new List<(GearUpgradeStep Step, int WeightedGain)>();
+        foreach (var (gearsetSlot, sheetSlot) in slots)
+        {
+            var slotIndex = (int)gearsetSlot;
+            if (slotIndex < 0 || slotIndex >= equipped->Size)
+                continue;
+
+            var currentItemId = NormalizeItemId(equipped->Items[slotIndex].ItemId);
+            var currentSlotItemLevel = catalog.FindItem(currentItemId)?.ItemLevel ?? 0;
+            var best = candidates
+                .Where(item => item.Slots.Contains(sheetSlot))
+                .Where(item => item.ItemLevel > currentSlotItemLevel)
+                .OrderByDescending(item => item.ItemLevel)
+                .ThenBy(item => item.ItemId)
+                .FirstOrDefault();
+            if (best == null)
+                continue;
+
+            var weight = gearsetSlot == RaptureGearsetModule.GearsetItemIndex.MainHand && !hasOffHand
+                ? 2
+                : 1;
+            var gain = (best.ItemLevel - currentSlotItemLevel) * weight;
+            possibleUpgrades.Add((
+                new GearUpgradeStep(best.ItemId, sheetSlot, slotIndex, best.ItemLevel),
+                gain));
+        }
+
+        // CurrentItemLevel is the game's displayed integer average. The twelve weighted
+        // slots mirror two-handed main-hand weighting when no offhand is equipped.
+        var requiredWeightedGain = (requiredAverageItemLevel - currentAverage) * 12;
+        var selected = new List<GearUpgradeStep>();
+        var accumulatedGain = 0;
+        foreach (var candidate in possibleUpgrades
+                     .OrderByDescending(x => x.WeightedGain)
+                     .ThenByDescending(x => x.Step.TargetItemLevel)
+                     .ThenBy(x => x.Step.ItemId))
+        {
+            if (accumulatedGain >= requiredWeightedGain)
+                break;
+
+            selected.Add(candidate.Step);
+            accumulatedGain += candidate.WeightedGain;
+        }
+
+        return accumulatedGain >= requiredWeightedGain ? selected : [];
+    }
+
+    public bool IsGearUpgradeEquipped(GearUpgradeStep step)
+    {
+        var inventory = InventoryManager.Instance();
+        if (inventory == null)
+            return false;
+
+        var equipped = inventory->GetInventoryContainer(InventoryType.EquippedItems);
+        if (equipped == null || !equipped->IsLoaded ||
+            step.TargetGearsetSlotIndex < 0 || step.TargetGearsetSlotIndex >= equipped->Size)
+            return false;
+
+        return NormalizeItemId(equipped->Items[step.TargetGearsetSlotIndex].ItemId) == step.ItemId;
+    }
+
+    public bool TryEquipGearUpgrade(GearUpgradeStep step, out string message)
+    {
+        message = string.Empty;
+        if (IsGearUpgradeEquipped(step))
+        {
+            message = $"Already equipped: {step.ItemId} in {step.SheetSlotName}.";
+            return true;
+        }
+
+        var inventory = InventoryManager.Instance();
+        if (inventory == null)
+        {
+            message = "Inventory manager is unavailable; cannot equip the planned item.";
+            return false;
+        }
+
+        InventoryType[] sourceContainers =
+        [
+            InventoryType.Inventory1, InventoryType.Inventory2,
+            InventoryType.Inventory3, InventoryType.Inventory4,
+            InventoryType.ArmoryMainHand, InventoryType.ArmoryOffHand,
+            InventoryType.ArmoryHead, InventoryType.ArmoryBody,
+            InventoryType.ArmoryHands, InventoryType.ArmoryLegs,
+            InventoryType.ArmoryFeets, InventoryType.ArmoryEar,
+            InventoryType.ArmoryNeck, InventoryType.ArmoryWrist
+        ];
+
+        foreach (var containerType in sourceContainers)
+        {
+            var container = inventory->GetInventoryContainer(containerType);
+            if (container == null || !container->IsLoaded)
+                continue;
+
+            for (ushort slot = 0; slot < container->Size; slot++)
+            {
+                if (NormalizeItemId(container->Items[slot].ItemId) != step.ItemId)
+                    continue;
+
+                inventory->MoveItemSlot(
+                    containerType,
+                    slot,
+                    InventoryType.EquippedItems,
+                    (ushort)step.TargetGearsetSlotIndex,
+                    true);
+                message = $"Equip request sent: item {step.ItemId} → {step.SheetSlotName}.";
+                return true;
+            }
+        }
+
+        message = $"Item {step.ItemId} is not present in the inventory or Armoury Chest yet.";
+        return false;
+    }
+
+    private static uint NormalizeItemId(uint itemId) =>
+        itemId >= 1_000_000 ? itemId - 1_000_000 : itemId;
+
+    private int GetUnequippedOwnedCount(uint itemId)
+    {
+        var equippedCount = 0;
+        var inventory = InventoryManager.Instance();
+        if (inventory != null)
+        {
+            var equipped = inventory->GetInventoryContainer(InventoryType.EquippedItems);
+            if (equipped != null && equipped->IsLoaded)
+            {
+                for (ushort slot = 0; slot < equipped->Size; slot++)
+                {
+                    if (NormalizeItemId(equipped->Items[slot].ItemId) == itemId)
+                        equippedCount++;
+                }
+            }
+        }
+
+        return Math.Max(0, GetOwnedCount(itemId) - equippedCount);
+    }
+
+    /// <summary>
+    /// Builds a temporary purchase target from the chosen upgrade slots without
+    /// changing saved Gear tab checkbox states or quantities.
+    /// </summary>
+    public bool StartIntelligentGearExchangeWorkflow(
+        IReadOnlyList<GearUpgradeStep> steps,
+        out string message)
+    {
+        message = string.Empty;
+        if (steps.Count == 0)
+        {
+            WorkflowOutcome = GearWorkflowOutcome.NoWork;
+            GearWorkflowStatus = "The intelligent gear plan contains no required upgrades.";
+            message = GearWorkflowStatus;
+            return false;
+        }
+
+        RefreshInventory(clientState.IsLoggedIn, force: true);
+        if (inventoryReadFailed)
+        {
+            WorkflowOutcome = GearWorkflowOutcome.Failed;
+            message = "Inventory could not be read safely; no intelligent gear purchase was started.";
+            GearWorkflowStatus = message;
+            return false;
+        }
+
+        var targetQuantities = new Dictionary<uint, int>();
+        foreach (var group in steps.GroupBy(step => step.ItemId))
+        {
+            var desiredCopies = group.Count();
+            var owned = GetOwnedCount(group.Key);
+            var alreadyAvailable = GetUnequippedOwnedCount(group.Key);
+            var additionalCopies = Math.Max(0, desiredCopies - alreadyAvailable);
+            var item = catalog.FindItem(group.Key);
+            if (item == null)
+                continue;
+
+            var target = owned + additionalCopies;
+            if (configuration.ProtectOwnedGear && item.IsEquipment)
+                target = Math.Min(target, GetOwnedEquipmentLimit(item));
+            targetQuantities[group.Key] = Math.Clamp(target, 0, 999);
+
+            var vendor = PoeticsVendorCatalog.FindForItem(item);
+            var profile = vendor == null
+                ? null
+                : configuration.ExchangeProfiles.FirstOrDefault(x =>
+                    x.IsBuiltInPreset && string.Equals(x.VendorKey, vendor.Key, StringComparison.Ordinal));
+            if (profile == null)
+            {
+                WorkflowOutcome = GearWorkflowOutcome.Failed;
+                message = $"No built-in Poetics vendor profile exists for {item.Name}.";
+                GearWorkflowStatus = message;
+                return false;
+            }
+
+            if (!profile.Items.Any(entry => entry.ItemId == item.ItemId))
+            {
+                profile.Items.Add(new ExchangeItemEntry
+                {
+                    ItemId = item.ItemId,
+                    ItemName = item.Name,
+                    TargetQuantity = 1,
+                    CurrencyItemId = PoeticsVendorCatalog.CurrencyItemId,
+                    CurrencyCostPerItem = 0,
+                    Enabled = false
+                });
+            }
+        }
+
+        saveConfiguration();
+        if (targetQuantities.Count == 0)
+        {
+            WorkflowOutcome = GearWorkflowOutcome.Failed;
+            message = "The intelligent gear plan contained no valid Poetics items.";
+            GearWorkflowStatus = message;
+            return false;
+        }
+
+        return StartGearExchangeWorkflow(
+            out message,
+            gearLevelFilter: null,
+            jobAbbreviationFilter: string.Empty,
+            targetQuantities: targetQuantities);
+    }
 
     public bool HasSelectedGearForLevel(int gearLevel, string jobAbbreviation)
     {
@@ -487,7 +770,10 @@ internal sealed class ExchangeProfileManager
             return 0;
 
         var owned = GetOwnedCount(entry.ItemId);
-        var target = Math.Clamp(entry.TargetQuantity, 0, 999);
+        var target = gearWorkflowTargetQuantities != null &&
+                     gearWorkflowTargetQuantities.TryGetValue(entry.ItemId, out var plannedTarget)
+            ? Math.Clamp(plannedTarget, 0, 999)
+            : Math.Clamp(entry.TargetQuantity, 0, 999);
         var item = catalog.FindItem(entry.ItemId);
         if (configuration.ProtectOwnedGear && item is { IsEquipment: true })
             target = Math.Min(target, GetOwnedEquipmentLimit(item));
@@ -631,7 +917,7 @@ internal sealed class ExchangeProfileManager
         // Weapons -> Armor -> Accessories order so the shared native shop only needs
         // to switch forward through node 9 and node 10 during a complete gear plan.
         automaticPurchaseQueue = profile.Items
-            .Where(x => x.Enabled &&
+            .Where(x => (x.Enabled || (gearWorkflowTargetQuantities?.ContainsKey(x.ItemId) ?? false)) &&
                         (gearWorkflowAllowedItemIds == null || gearWorkflowAllowedItemIds.Contains(x.ItemId)) &&
                         IsSupportedPoeticsEntry(x) && GetMissingCount(x) > 0)
             .OrderBy(x => GetCurrencyExchangePageOrder(x.ItemId))
@@ -1021,6 +1307,7 @@ internal sealed class ExchangeProfileManager
             var requiredCurrency = listing.CostFor(quantity);
             if (requiredCurrency > spendableCurrency)
             {
+                RequiredCurrencyShortfall = (int)Math.Clamp(requiredCurrency - spendableCurrency, 1L, int.MaxValue);
                 var currencyName = catalog.FindItem(entry.CurrencyItemId)?.Name ?? "exchange currency";
                 StopAutomaticPurchase($"Stopped: insufficient {currencyName}. Needed {requiredCurrency:N0}; spendable {spendableCurrency:N0} after reserve.");
                 return;
@@ -1069,10 +1356,16 @@ internal sealed class ExchangeProfileManager
     /// Starts the production multi-vendor exchange for every checked Poetics item still
     /// missing. Used by both the Poetics threshold and the manual Gear action.
     /// </summary>
-    public bool StartGearExchangeWorkflow(out string message, int? gearLevelFilter = null, string jobAbbreviationFilter = "")
+    public bool StartGearExchangeWorkflow(
+        out string message,
+        int? gearLevelFilter = null,
+        string jobAbbreviationFilter = "",
+        IReadOnlyDictionary<uint, int>? targetQuantities = null)
     {
         message = string.Empty;
         WorkflowOutcome = GearWorkflowOutcome.NotStarted;
+        RequiredCurrencyShortfall = 0;
+        gearWorkflowTargetQuantities = targetQuantities?.ToDictionary(pair => pair.Key, pair => pair.Value);
 
         if (!clientState.IsLoggedIn)
         {
@@ -1109,11 +1402,13 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
-        var allowedItemIds = string.IsNullOrWhiteSpace(jobAbbreviationFilter)
-            ? null
-            : SearchItems(string.Empty, gearLevelFilter ?? 0, jobAbbreviationFilter, limit: 100)
-                .Select(item => item.ItemId)
-                .ToHashSet();
+        var allowedItemIds = targetQuantities != null
+            ? targetQuantities.Keys.ToHashSet()
+            : string.IsNullOrWhiteSpace(jobAbbreviationFilter)
+                ? null
+                : SearchItems(string.Empty, gearLevelFilter ?? 0, jobAbbreviationFilter, limit: 100)
+                    .Select(item => item.ItemId)
+                    .ToHashSet();
         gearWorkflowAllowedItemIds = allowedItemIds;
 
         gearWorkflowVendorIds = Profiles
@@ -1121,7 +1416,7 @@ internal sealed class ExchangeProfileManager
                               profile.CurrencyItemId == PoeticsVendorCatalog.CurrencyItemId &&
                               (!gearLevelFilter.HasValue || profile.GearLevel == gearLevelFilter.Value) &&
                               profile.Items.Any(entry =>
-                                  entry.Enabled &&
+                                  (entry.Enabled || (gearWorkflowTargetQuantities?.ContainsKey(entry.ItemId) ?? false)) &&
                                   (allowedItemIds == null || allowedItemIds.Contains(entry.ItemId)) &&
                                   IsSupportedPoeticsEntry(entry) &&
                                   GetMissingCount(entry) > 0))
@@ -1133,7 +1428,11 @@ internal sealed class ExchangeProfileManager
         {
             WorkflowOutcome = GearWorkflowOutcome.NoWork;
             gearWorkflowAllowedItemIds = null;
-            message = "No checked Poetics gear is missing from your inventory. Check items in the Gear planner first.";
+        gearWorkflowTargetQuantities = null;
+            gearWorkflowTargetQuantities = null;
+            message = targetQuantities == null
+                ? "No checked Poetics gear is missing from your inventory. Check items in the Gear planner first."
+                : "All planned intelligent gear upgrades are already in inventory; no purchase is required.";
             GearWorkflowStatus = message;
             return false;
         }
@@ -1186,6 +1485,7 @@ internal sealed class ExchangeProfileManager
         gearWorkflowPhase = GearWorkflowPhase.Idle;
         gearWorkflowVendorIds.Clear();
         gearWorkflowAllowedItemIds = null;
+        gearWorkflowTargetQuantities = null;
         gearWorkflowStartError = string.Empty;
         vendorShopReadyHandled = false;
         GearWorkflowStatus = reason;
@@ -1298,7 +1598,8 @@ internal sealed class ExchangeProfileManager
             var profileId = gearWorkflowVendorIds[gearWorkflowVendorCursor];
             var profile = configuration.ExchangeProfiles.FirstOrDefault(x => x.Id == profileId);
             if (profile == null ||
-                !profile.Items.Any(entry => entry.Enabled &&
+                !profile.Items.Any(entry =>
+                    (entry.Enabled || (gearWorkflowTargetQuantities?.ContainsKey(entry.ItemId) ?? false)) &&
                     (gearWorkflowAllowedItemIds == null || gearWorkflowAllowedItemIds.Contains(entry.ItemId)) &&
                     IsSupportedPoeticsEntry(entry) && GetMissingCount(entry) > 0))
             {
@@ -1333,6 +1634,7 @@ internal sealed class ExchangeProfileManager
         gearWorkflowPhase = GearWorkflowPhase.Idle;
         gearWorkflowVendorIds.Clear();
         gearWorkflowAllowedItemIds = null;
+        gearWorkflowTargetQuantities = null;
         gearWorkflowStartError = string.Empty;
         vendorShopReadyHandled = false;
         var vendorSummary = gearWorkflowVendorResults.Count == 0
