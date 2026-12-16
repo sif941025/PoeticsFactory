@@ -477,3 +477,8 @@
 - Follow-up hardening: the active job abbreviation is now used to build an allowed Item ID set, and that set filters both vendor routing and the actual automatic-purchase queue. This prevents checked gear for a different job at the same milestone from being bought.
 - Follow-up safety: disabling the feature while an AutoDuty pause is already pending no longer abandons the pending exchange state machine.
 - CI run `49759122288` was created for PR validation on commit `16ce7f10212dfca7d9f1b990f9f1735620ee25d7`; it was still `in_progress` at last inspection, with .NET setup pending. Later source changes advanced the branch to `8973fc2eb09bb52ae3d7655e0aacb3f3b6ec5da6`; those latest changes have not yet been confirmed by a completed CI run.
+
+
+- Final review found that vendor-level filtering alone was insufficient because the shared automatic purchase queue still included every checked item in the vendor profile. Fixed this by carrying the allowed active-job Item ID set through the workflow and filtering the actual purchase queue and per-vendor continuation.
+- Latest source/documentation head at this checkpoint: `a7cd05eb62f94423d17d04ef2ceea998b1e00c1a`.
+- PR #11 targets `staging/poetics-v0.0.52-gear-solo-autoduty` and is open as a draft. CI runs `49759122288` and `49759298776` were both cancelled before build steps completed; there is no successful compile/package result yet. Do not describe this branch as build-verified or release-ready.
