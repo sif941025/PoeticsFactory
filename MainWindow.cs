@@ -398,8 +398,8 @@ internal sealed class MainWindow : Window
 
             var candidates = gearCandidateCache;
 
-            ImGui.TextDisabled($"{candidates.Length} item(s) match the current filters.");
-            ImGui.BeginDisabled(candidates.Length == 0);
+            ImGui.TextDisabled($"{candidates.Count} item(s) match the current filters.");
+            ImGui.BeginDisabled(candidates.Count == 0);
             if (ImGui.Button("Select all shown"))
             {
                 exchangeProfiles.AddOrSelectItems(candidates.Select(item => item.ItemId), out var message);
