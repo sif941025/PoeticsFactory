@@ -36,3 +36,7 @@ This is a verified functional map; inspect actual source paths and types on the 
 ## Source mapping checklist
 
 Before code changes, map actual current source paths for controller/state machine, vendor opener, live addon readers, purchase queue, IPC wrappers, configuration migrations, UI and CI workflows. Update this document with verified paths only; never invent type or file names.
+
+
+## Latest version note — 2026-12-16
+The mirror manifest currently lists Stable v0.0.52 and Testing v0.0.56. The versioned candidate branch is `feature/intelligent-leveling-duty-ilvl-controller`; verify its HEAD and current source before changing architecture or build assumptions. The v0.0.56 UI refresh is described in the mirror manifest; live game validation remains outstanding.
