@@ -1,5 +1,189 @@
 # Changelog
 
+## [0.0.44] - 2026-12-15 (Testing)
+
+- Removed the separate Developer Tools window, Developer Mode gates, one-item test purchases, live-offer test buttons, VNAV diagnostic button, manual scan/refresh test controls and the unfinished Commands tab/configuration. Kept the production gear planner, vendor routing, automatic exchange and one manual selected-gear workflow action.
+- Simplified purchases to one production state machine. The plugin now invokes the event already registered on the actual native button by passing that event pointer directly to the owning Addon's `ReceiveEvent`, matching the ECommons `ClickAddonButton` / Ocean Trip `AtkButtonClicker` call pattern. It no longer filters for `ButtonClick` only or uses a second callback fallback for SelectYesno.
+- Added native-addon readiness gates (`LoadedState == Loaded` and `IsFullyLoaded()`) before dispatching Currency Exchange tab, SelectYesno Yes and Item Exchange confirmation events.
+- Added bounded native Yes retries: at most three event dispatches, only while the same confirmation remains open and neither inventory nor Poetics has changed. Once either transaction signal moves, the plugin never sends another Yes click.
+- Purchase success now requires both the target inventory count to increase by the requested quantity and the live Poetics balance to decrease by the exact expected total cost. A closed dialog or a function returning success alone is never counted as a purchase.
+- The manual Gear action and the Poetics threshold now call the same production multi-vendor workflow. No test-only purchase state machine remains.
+- CI success verifies compilation and package integrity only. Live in-game validation is still required to prove that FFXIV accepts the native Yes click and that both currency and inventory deltas match.
+
+## [0.0.43] - 2026-12-15 (Testing)
+
+- Fixed Currency Exchange page readiness detection for checked-gear workflows. After refreshing the live offer list, the exact target Item ID now takes precedence over the radio component's `IsSelected` flag; if the target row is present, the page is treated as ready and the purchase engine can start without another synthetic tab click.
+- This addresses the v0.0.42 video trace where the Accessories page displayed eight offers and matched target Item ID 8930, but the vendor opener remained in its "waiting for the live offer list to refresh" state while the automatic purchase engine stayed idle.
+- The native Yes-button event dispatch from v0.0.42 is retained unchanged. This release still requires in-game validation of the complete purchase and inventory increase.
+
+## [0.0.42] - 2026-12-15 (Testing)
+
+- Fixed the synthetic native click payload: v0.0.41 copied the registered `AtkEvent` but incorrectly cleared `NextEvent`, `StateFlags` and `ReturnFlags` before calling the addon's `ReceiveEvent`. These are native event fields and must remain intact for the addon's own click handler.
+- The shared dispatcher now passes an unmodified copy of the exact registered `ButtonClick` event to its owning listener, matching active Dalamud plugin implementations. It still validates the specific enabled component, addon listener, event type, non-global state and unique event registration.
+- Added detailed diagnostics for the registered event chain (event type, addon-listener match, global flag and parameter), selected node, component type, event parameter and state/return flags. This distinguishes a missing/ambiguous click registration from a dispatched click whose game action is not acknowledged.
+- Applied the same unmodified-event dispatch to Currency Exchange Armor / Accessories radio buttons and the native SelectYesno Yes button.
+- Keeps the v0.0.41 fixes: the purchase state machine does not require the NPC to remain targeted after a request, and it reopens the same vendor's exchange after a verified purchase when more queued items remain.
+- Exact item ID/name/currency/total-price checks, zero-price rejection, Poetics reserve checks and post-purchase inventory verification remain in place. Purchase callbacks are not automatically resent.
+- User confirmed manual mouse-clicking the same native confirmation successfully completes the purchase while plugin automation did not. This is direct evidence that the failure is in the plugin's synthetic click path, not the game transaction. v0.0.42 addresses the event-payload mutation; live validation remains required.
+
+## [0.0.41] - 2026-12-15 (Testing)
+
+## [0.0.39] - 2026-12-15 (Testing)
+
+- Fixed the Currency Exchange confirmation parser to use the real item-bearing `AddonSelectYesno` layout: 16 AtkValues (the generic yes/no layout has 12), not the previously assumed 22.
+- Validates the item-bearing marker at value 12, Item ID at value 14 and item name at value 15. Accepts the documented `Item ID + 500,000` collectible encoding only when the localized item name also matches the expected gear.
+- Reads visible prompt text from the native `PromptText` node and supports the English Currency Exchange wording `Allagan tomestones of poetics` when the Item sheet's currency name is singular `Allagan Tomestone of Poetics`.
+- Fixes the Yes-button dispatch: no longer requires the event type to be exactly `ButtonClick` or mutates a copied AtkEvent. It dispatches the event registered on the actual button node; if that fails, it uses native `SelectYesno.FireCallbackInt(0)` only after item, currency and exact cost checks all pass.
+- Applies the same registered-event dispatch improvement to the Currency Exchange Armor / Accessories radio tabs, which can use event kinds other than `ButtonClick`.
+- Preserves zero-price rejection, exact expected-price comparison, reserve checks and inventory-increase verification. A failed/mismatched confirmation is never auto-accepted.
+- CI success verifies compilation and package integrity only. The user's live test must still verify that the 345-Poetics Armor prompt auto-confirms and inventory increases, then test Accessories separately.
+
+## [0.0.38] - 2026-12-15 (Testing)
+
+- Fixed the Currency Exchange page-resolution stall by reading both supported `ShopExchangeCurrency` AtkValue layouts: standard offsets `1066/456/1310` and the client variant shifted two values earlier `1064/454/1308`.
+- The reader compares both candidate offer sets, prioritizes the exact expected Item ID, and scores remaining rows using live game item data and supported Poetics gear mappings. The selected layout's matching callback row index is retained for purchase.
+- Currency Exchange status and Dalamud logs now report selected layout, expected Item ID, matching result, and scanned Item IDs/names/costs/callback rows.
+- Vendor page-opening timeouts now include target Item ID and parsed live offers. Automatic purchasing stops with explicit diagnostics if a Currency Exchange target cannot be resolved; it no longer silently skips the item.
+- Developer Tools now displays Vendor interaction, Purchase engine and Live shop reader states while the global checked-gear workflow runs.
+- The v0.0.37 SelectYesno item/name/currency/price validation and zero-cost purchase guard remain in place.
+- CI success verifies compilation and package integrity only. The user's current no-purchase scenario must be retested in-game to verify that the correct layout is selected and the transaction is completed.
+
+## [0.0.37] - 2026-12-15 (Testing)
+
+- Fixed the Currency Exchange purchase callback to use the game's observed argument types: `Int 0`, `UInt callback row`, `Int quantity`, with `close=true`. This replaces the previous UInt quantity and non-closing callback that could produce an invalid zero-cost confirmation.
+- Added explicit zero-price and duplicate-row rejection to live Currency Exchange scanning and purchase requests. Suspicious zero-cost listings are not submitted.
+- Added support for the actual Poetics Currency Exchange `SelectYesno` confirmation flow. Before clicking Yes, the plugin validates the 22-value dialog, expected item ID, localized item name, Poetics currency name and exact total cost against the live offer and requested quantity.
+- A confirmation displaying zero Poetics, a different item, an unreadable prompt or a mismatched total is left untouched; the purchase state stops safely rather than confirming it.
+- Button dispatch now requires the registered ButtonClick event to belong to the exact addon receiving it, including tab changes and confirmation buttons.
+- Automatic purchases, Developer Mode one-item tests and the cross-vendor selected-gear workflow share the same verified confirmation path. Inventory increase is still required before a purchase is reported successful.
+- CI success verifies compilation and package integrity only; the corrected live Currency Exchange callback and in-game purchase still require user testing.
+
+## [0.0.36] - 2026-12-15 (Testing)
+
+- Moved the global checked-gear multi-vendor test into the Developer Tools window, directly below the Developer Mode checkbox, with a prominent "TEST ALL CHECKED GEAR — ALL VENDORS" action.
+- Displays the full gear-plan item/vendor counts, real-currency warning and live cross-vendor progress in the Developer Tools window; the action changes to a stop button while a workflow is running.
+- Retains the Gear-tab entry point as a second location. The existing single-item saved-profile test and current-page live-offer tests remain available below.
+- No purchase logic changed from v0.0.35. The multi-vendor workflow still uses real Poetics, respects the reserve, skips owned items and verifies inventory after purchase.
+- CI success verifies compilation and package integrity; live-client interaction still needs the user's in-game test.
+
+## [0.0.35] - 2026-12-15 (Testing)
+
+- Implemented threshold-triggered gear exchange: after the current duty exits and no next duty is queued, the farming loop stops and the plugin builds a route from every enabled, missing item in the global Gear checklist.
+- Added a cross-vendor workflow for Lv.50/60/70/80/90. It changes the selected built-in vendor, uses Lifestream and VNAV to reach the NPC, opens the correct Poetics shop, purchases the selected missing items, switches Weapons / Armor / Accessories or InclusionShop categories as required, and verifies each inventory increase.
+- Added a Gear-tab Developer Mode action to run the same checked-gear exchange workflow immediately, without waiting for the Poetics threshold. The test still spends real Poetics, respects the configured reserve, and skips items already owned.
+- Added workflow progress, per-vendor results, and a stop control. Conflicting single-item tests and farming starts are blocked while a cross-vendor exchange is active.
+- The farming loop remains stopped after the exchange workflow finishes; the user must manually restart farming.
+- CI success verifies compilation and package integrity only. The full multi-vendor workflow and Developer Mode selected-gear test still require live in-game validation on the user's client.
+
+## [0.0.34] - 2026-12-15 (Testing)
+
+- Fixed the vendor-opening path when a built-in vendor profile has no enabled purchase item: the plugin now resolves a representative augmented Poetics item for that vendor level solely to choose the shop route and open the NPC shop. The representative item is not added to the plan and is never purchased.
+- Vendor navigation now selects the nearest matching **targetable** Event NPC, preventing an untargetable duplicate/alternate object from being chosen for the approach.
+- Explicit vendor interactions now ignore target-mode filters, bypass the camera line-of-sight raycast after range validation, and retry up to four times while no vendor dialogue is open.
+- Added interaction diagnostics for the hard-target result and native interaction return value. Live NPC/shop behavior still requires in-game confirmation on the user's client.
+
+## [0.0.33] - 2026-12-15 (Testing)
+
+- Hardened vendor-dialogue selection: levels 60/70/80/90 must match the exact requested item level and job/weapon route; legacy or ambiguous menu entries are rejected instead of falling back to a possibly incorrect offer.
+- Retained Auriana's level-50 DoW/DoM route where the native menu has no separate item-level variants.
+- Includes the five preconfigured Poetics gear vendors: Auriana (Lv.50 Ironworks, Mor Dhona), Hismena (Lv.60 Shire, Idyllshire), Enna (Lv.70 Scaevan, Rhalgr's Reach), Aymark (Lv.80 Cryptlurker, Eulmore), and Cihanti (Lv.90 Credendum, Radz-at-Han).
+- Clarified the UI and documentation: normal automatic purchases and Developer Mode one-item tests click the native Exchange button once, then verify the inventory increase.
+- CI build and package checks are required for this release. Hismena, Enna, Aymark and Cihanti still require live in-game validation on the user's client; a successful build does not count as an in-game test.
+
+## [0.0.32] - 2026-12-15 (Testing)
+
+- Vendor dialogue selection now matches the requested equipment's exact ItemLevel as well as its shop role.
+- Hismena's legacy iLvl 240 options can no longer be mistaken for augmented Shire iLvl 270; Enna's iLvl 370 cannot be mistaken for Scaevan iLvl 400; Aymark's iLvl 500 cannot be mistaken for Cryptlurker iLvl 530; Cihanti's iLvl 630 cannot be mistaken for Credendum iLvl 660.
+- Weapon items at levels 60/70/80/90 select the separate level-specific Weapons Poetics shop route; armor/accessories select the exact DoW or DoM route and then use the appropriate Currency Exchange page.
+- Auriana's level 50 route retains the single DoW/DoM menu behavior.
+- Retains v0.0.31 automatic Currency Exchange tab selection, Weapons -> Armor -> Accessories queue ordering, native Exchange button click, and inventory verification for Developer Tools tests and normal automatic purchases.
+
+## [0.0.31] - 2026-12-15 (Testing)
+
+- Developer Tools one-item tests now run a confirmation/verification state machine: capture the inventory baseline, request the native exchange dialog, click the actual native Exchange button through its registered UI event, and wait for the requested inventory increase.
+- The native purchase confirmation is no longer left waiting for a manual click during a Developer Mode test. Tests remain one item at a time and are guarded against duplicate requests, concurrent normal purchasing, insufficient Poetics, stale offers, and missing inventory verification.
+- Added automatic Currency Exchange page selection using the game's registered radio-button nodes: Weapons is the default page, Armor uses node 9, and Accessories uses node 10.
+- Normal purchase queues are ordered Weapons -> Armor -> Accessories so the default page is handled first and the shared Currency Exchange UI only moves through the required subsequent tabs.
+- All five built-in vendors now use one profile-aware initial item selection path, ordered by shop page and Item ID: Auriana (Ironworks), Hismena (Shire), Enna (Scaevan), Aymark (Cryptlurker), and Cihanti (Credendum).
+- NPC dialogue routing chooses DoW or DoM from the selected equipment's job-category data and fails closed if a multi-option menu cannot be uniquely matched; it no longer picks the first Poetics option blindly.
+- Verified the five vendor NPC Base IDs and their level-specific Poetics SpecialShop row links against game data. Live in-game validation for levels 60/70/80/90 is still required.
+
+## [0.0.30] - 2026-12-15 (Testing)
+
+- Added support for the separate `ShopExchangeCurrency` addon used by Poetics vendors such as Auriana. The previous reader only watched `InclusionShop`, so the visible Currency Exchange window was incorrectly reported as closed.
+- Reads live Currency Exchange offers, item IDs, costs, row indexes and current currency balance using the Currency Exchange AtkValues layout.
+- Manual Developer Tools tests now submit the Currency Exchange callback shape `(0, rowIndex, quantity)`; InclusionShop continues using its own `(14, rowIndex, quantity)` callback.
+- Vendor shop opener now recognizes Currency Exchange and reports when the requested item is on another category tab. Select Weapons, Armor or Accessories in-game, then scan the current offers.
+- Retains v0.0.29 always-accessible Developer Tools and broader manual testing for live Poetics equipment offers. Normal automatic purchasing remains restricted to the curated supported gear series; automatic Currency Exchange tab switching is not yet implemented.
+
+## [0.0.29] - 2026-12-15 (Testing)
+
+- The Developer Tools window can now be opened at all times from the Exchange tab; it is no longer hidden until Developer Mode has been enabled.
+- Added a Developer Mode toggle inside the Developer Tools window itself. Test controls display a clear explanation while locked.
+- Manual live-offer tests now accept any equipment item currently visible in a built-in Poetics vendor's live Item Exchange page, including accessories not yet included in the curated gear planner Item ID list.
+- Live-offer test purchases remain restricted to built-in Poetics vendors and equipment. They open the game's native purchase confirmation for the user to review and confirm manually.
+- The normal gear search, saved purchase lists and automatic purchasing remain restricted to the curated supported Poetics gear sets; the broader allowance applies only to explicit Developer Mode live-offer tests.
+- Retains v0.0.28 safe player-side vendor approach and actual NPC interaction-range checks.
+
+## [0.0.28] - 2026-12-15 (Testing)
+
+- Fixed the v0.0.27 false-positive direct-interaction condition: being visible on screen no longer counts as being within NPC interaction range.
+- Direct NPC interaction is attempted only within 4.0 yalms. The shop opener independently enforces the same range and reports the current distance when too far away.
+- When farther away, VNAV now targets a short approach point 2.0 yalms from the NPC on the player's current side of the vendor counter, with a 0.4-yalm stop range, instead of routing to the NPC's actual position behind the counter.
+- The final approach can be refined up to three times if a VNAV path ends but the NPC is still outside interaction range; it stops with an explicit message rather than routing around the back of the stall.
+- The Developer Mode navigation diagnostic now uses the same front-side approach controller instead of pathing directly to the NPC's coordinates.
+- Once the player is within direct-interaction range, the plugin interacts with the live NPC, opens the Poetics exchange, selects the exact InclusionShop category/subcategory and continues the existing verified purchase flow.
+
+## [0.0.27] - 2026-12-15 (Testing)
+
+- Vendor travel now attempts direct interaction immediately when the live NPC is on screen or within direct interaction range.
+- VNAV is stopped as soon as the NPC becomes visible; the controller no longer insists on reaching the exact NPC position behind a vendor stall/counter.
+- Direct interaction bypasses the line-of-sight check first, with a retry if the dialogue menu does not appear.
+- Added live InclusionShop agent inspection using AgentInclusionShop data to find the exact category and subcategory containing each requested Item ID.
+- Automatic purchase now switches categories and subcategories per saved item instead of skipping every item not on the currently visible page.
+- Once the selected vendor's requested item page is open, normal mode automatically starts the saved Poetics purchase queue; Developer Mode retains manual purchase tests.
+- Every purchase still goes through the game's native confirmation and an inventory-count verification before the queue proceeds.
+- Auriana's travel anchor remains the user's nearby world position converted to Mor Dhona map coordinates (22.76207, 6.73461).
+
+## [0.0.26] - 2026-12-15 (Testing)
+
+- Adds an Open selected vendor's Poetics shop action to the Exchange tab and Developer Tools.
+- Interacts with the selected built-in vendor NPC when within range, then reads the live SelectString/SelectIconString menu and selects the Poetics exchange option for the first enabled missing gear item.
+- Chooses DoW, DoM, Other or Special Arms based on the selected equipment slot and job category.
+- Retries interaction without line-of-sight checking if the first NPC interaction does not open a menu.
+- Waits for the native InclusionShop window and live listing data before allowing the existing purchase tests.
+- Keeps the native purchase confirmation safety step; this change does not bypass the game's confirmation dialog.
+- Sets Auriana's travel anchor to the nearby player world position supplied by the user (63.04196, 31.288046, -737.54913), converted with Mor Dhona Map 25 to (22.76207, 6.73461). This is used to choose the nearest aetheryte; the final VNAV approach still targets Auriana's live NPC object.
+
+## [0.0.25] - 2026-12-15 (Testing)
+
+- Restricts the gear planner and Exchange search to the five supported augmented Poetics gear series: Ironworks, Shire, Scaevan, Cryptlurker and Credendum.
+- Uses Allagan Tomestones of Poetics (currency item ID 28) as the only supported exchange currency.
+- Rejects non-Poetics gear when adding items, requesting developer purchases, or running automatic purchases.
+- Cleans saved profiles on load: retains valid Poetics gear, migrates it to the correct built-in vendor profile, and removes unsupported gear, other-currency entries and custom/obsolete vendor profiles.
+- Removes custom vendor/profile UI so the Exchange workflow stays focused on the built-in Poetics vendors.
+
+## [0.0.24] - 2026-12-15 (Testing)
+
+- Replaced unreliable Aetheryte.Level position extraction with MapMarker-based position lookup, keyed by the aetheryte's DataKey row ID.
+- Uses MapMarker DataType 3/4 and the referenced Map SizeFactor/offsets to derive reliable world positions for nearest-aetheryte selection.
+- Adds diagnostic counts for valid and resolved aetherytes in territory 963, so missing data is visible in the log.
+- Retains Lifestream travel and VNAV approach to the actual live vendor NPC.
+
+## [0.0.23] - 2026-12-15 (Testing)
+
+- Fixed nearest-aetheryte discovery: resolve Aetheryte.Level through Lumina's non-generic RowRef.TryGetValue<Level>() instead of looking for the generic ValueNullable property by reflection.
+- Prevents valid standard aetherytes from being silently discarded, including Radz-at-Han in territory 963.
+- Retains the v0.0.22 Lifestream transfer and live-NPC VNAV approach flow.
+
+## [0.0.22] - 2026-12-15 (Testing)
+
+- Added one-click travel to the selected built-in Poetics vendor using Lifestream to reach the nearest aetheryte in the destination territory.
+- After arriving, locates the actual live Event NPC by Base ID and uses VNAV to approach within interaction range instead of pathing to approximate map coordinates.
+- Waits for the destination navmesh and NPC object, and detects arrival, movement failure, timeout, logout, profile changes and manual stop.
+- Added normal Exchange-tab controls to start and stop vendor travel.
+- Updated the plugin version label, startup log and install manifest to v0.0.22.
+
 ## [0.0.21] - 2026-12-15 (Testing)
 
 - Prefer the five built-in Poetics vendor profiles over older manually recorded profiles when the same known NPC is targeted.

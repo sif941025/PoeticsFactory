@@ -3,6 +3,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
 using Dalamud.Plugin.Services;
 using Dalamud.Utility;
+using Lumina.Excel;
 using Lumina.Excel.Sheets;
 
 namespace PoeticsFactory;
@@ -159,14 +160,18 @@ internal sealed class LifestreamTravelService
         }
 
         // Reverse the same Map sheet transform used by Dalamud's MapLinkPayload.
-        // Public vendor coordinates are shown to one decimal place, so add the
-        // standard +0.05 correction before converting back to game world coordinates.
+        // Public preset coordinates rounded to one decimal need the standard +0.05
+        // correction. Precise anchors (such as Auriana's world position supplied by
+        // the user) retain their fractional coordinate and must not receive that offset.
         var scale = Convert.ToSingle(map.SizeFactor) / 100f;
-        var x = MapCoordinateToWorld(mapX + 0.05f, scale, Convert.ToSingle(map.OffsetX));
-        var z = MapCoordinateToWorld(mapY + 0.05f, scale, Convert.ToSingle(map.OffsetY));
+        var x = MapCoordinateToWorld(mapX + DisplayRoundingCorrection(mapX), scale, Convert.ToSingle(map.OffsetX));
+        var z = MapCoordinateToWorld(mapY + DisplayRoundingCorrection(mapY), scale, Convert.ToSingle(map.OffsetY));
         position = new Vector3(x, 0, z);
         return true;
     }
+
+    private static float DisplayRoundingCorrection(float coordinate) =>
+        MathF.Abs((coordinate * 10f) - MathF.Round(coordinate * 10f)) < 0.0001f ? 0.05f : 0f;
 
     private static float MapCoordinateToWorld(float coordinate, float scale, float offset)
     {
@@ -179,52 +184,65 @@ internal sealed class LifestreamTravelService
         if (loaded)
             return;
 
+        // Aetheryte.Level does not provide a reliable world-position source across current
+        // Lumina sheet schemas. Use the game's MapMarker sheet instead: DataType 3/4 rows
+        // are keyed to Aetheryte row IDs and contain the exact aetheryte marker coordinates.
+        // This is the same data path used by Aetheric Flow (Dalamud API 15).
+        var markerPositions = new Dictionary<uint, (float X, float Y)>();
+        foreach (var marker in dataManager.GetSubrowExcelSheet<MapMarker>().SelectMany(subrows => subrows))
+        {
+            if (marker.DataType is 3 or 4)
+                markerPositions.TryAdd(marker.DataKey.RowId, (marker.X, marker.Y));
+        }
+
         var rows = new List<AetheryteLocation>();
+        var territory963Candidates = 0;
+        var territory963Added = 0;
+
         foreach (var row in dataManager.GetExcelSheet<Aetheryte>())
         {
-            if (!row.IsAetheryte || row.Territory.RowId == 0)
+            if (!row.IsAetheryte || row.Invisible || row.Territory.RowId == 0)
                 continue;
 
-            var position = ReadLevelPosition(row);
-            if (position == null)
+            if (row.Territory.RowId == 963)
+                territory963Candidates++;
+
+            if (!markerPositions.TryGetValue(row.RowId, out var marker))
                 continue;
 
+            var map = row.Map.ValueNullable;
+            if (map == null || map.Value.SizeFactor == 0)
+                continue;
+
+            var sizeFactor = Convert.ToSingle(map.Value.SizeFactor);
+            var mapX = MarkerToMapCoordinate(marker.X, sizeFactor);
+            var mapY = MarkerToMapCoordinate(marker.Y, sizeFactor);
+            var scale = sizeFactor / 100f;
+
+            // Convert exact MapMarker coordinates back to world space. This allows the
+            // existing 3D nearest-position selector to work for both built-in map positions
+            // and manually recorded custom vendor world positions.
+            var worldX = MapCoordinateToWorld(mapX, scale, Convert.ToSingle(map.Value.OffsetX));
+            var worldZ = MapCoordinateToWorld(mapY, scale, Convert.ToSingle(map.Value.OffsetY));
             var name = row.PlaceName.ValueNullable?.Name.ExtractText() ?? $"Aetheryte {row.RowId}";
-            rows.Add(new AetheryteLocation(row.RowId, row.Territory.RowId, name, position.Value));
+
+            rows.Add(new AetheryteLocation(
+                row.RowId, row.Territory.RowId, name, new Vector3(worldX, 0, worldZ)));
+
+            if (row.Territory.RowId == 963)
+                territory963Added++;
         }
 
         aetherytes = rows;
         loaded = true;
-        log.Information("Loaded {Count} aetherytes with world positions for nearest-vendor travel.", rows.Count);
+
+        log.Information(
+            "Loaded {Count} teleportable aetheryte positions from MapMarker data. Territory 963: {CandidateCount} candidates, {ResolvedCount} with known positions.",
+            rows.Count, territory963Candidates, territory963Added);
     }
 
-    private static Vector3? ReadLevelPosition(Aetheryte row)
-    {
-        try
-        {
-            foreach (var levelRef in row.Level)
-            {
-                var level = levelRef.GetType().GetProperty("ValueNullable")?.GetValue(levelRef);
-                if (level == null)
-                    continue;
-
-                var type = level.GetType();
-                var x = type.GetProperty("X")?.GetValue(level);
-                var y = type.GetProperty("Y")?.GetValue(level);
-                var z = type.GetProperty("Z")?.GetValue(level);
-                if (x == null || y == null || z == null)
-                    continue;
-
-                return new Vector3(Convert.ToSingle(x), Convert.ToSingle(y), Convert.ToSingle(z));
-            }
-        }
-        catch
-        {
-            // A missing level position only excludes this aetheryte from nearest-position selection.
-        }
-
-        return null;
-    }
+    private static float MarkerToMapCoordinate(float marker, float sizeFactor) =>
+        (marker * 41f / 2048f / sizeFactor * 100f) + 1f;
 
     private sealed record AetheryteLocation(uint Id, uint TerritoryId, string Name, Vector3 Position);
 }

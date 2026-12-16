@@ -55,6 +55,25 @@ internal sealed class GameDataCatalog
         return items.FirstOrDefault(x => x.ItemId == itemId);
     }
 
+    /// <summary>
+    /// Returns a representative augmented Poetics item for a vendor level. This is used
+    /// only to open the vendor's menu when the user has not saved an enabled purchase item
+    /// for that level; it is never inserted into the purchase plan.
+    /// </summary>
+    public GameItemRecord? FindRepresentativePoeticsGear(int equipLevel)
+    {
+        EnsureLoaded();
+        var candidates = items
+            .Where(x => x.EquipLevel == equipLevel && PoeticsVendorCatalog.IsSupportedPoeticsGear(x))
+            .ToArray();
+
+        return candidates
+            .Where(x => x.Slots.Contains("Body"))
+            .OrderBy(x => x.ItemId)
+            .FirstOrDefault()
+            ?? candidates.OrderBy(x => x.ItemId).FirstOrDefault();
+    }
+
     public IReadOnlyList<GameItemRecord> SearchItems(
         string query,
         int equipmentLevel = 0,

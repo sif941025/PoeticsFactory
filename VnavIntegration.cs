@@ -119,7 +119,7 @@ internal sealed class VnavIntegration
 
             ownsMovement = true;
             stopWhenPathfindCompletes = false;
-            Status = "Pathfinding and moving to Boss";
+            Status = "Pathfinding and moving to destination";
             message = $"VNAV pathfinding started (stop range {range:F1}y).";
             return true;
         }
@@ -127,7 +127,7 @@ internal sealed class VnavIntegration
         {
             message = $"vnavmesh IPC failed: {ex.Message}";
             Status = message;
-            log.Warning(ex, "Could not start VNAV boss approach.");
+            log.Warning(ex, "Could not start VNAV movement.");
             return false;
         }
     }

@@ -27,13 +27,21 @@ internal sealed record PoeticsVendorPreset(
 
 internal static class PoeticsVendorCatalog
 {
+    public const uint CurrencyItemId = 28; // Allagan Tomestones of Poetics
+
+    public static bool IsSupportedPoeticsGear(GameItemRecord? item) =>
+        item is { IsEquipment: true, IsPoeticsSeries: true } && FindForItem(item) != null;
+
     // Primary Tomestone of Poetics exchange NPCs for the five standard gear families.
     // The game exchange tables confirm these vendors sell the corresponding weapons,
     // armor and accessories; the Token Exchange NPCs are not required for these items.
     private static readonly PoeticsVendorPreset[] Presets =
     [
+        // Precise map anchor derived from the user's nearby player position:
+        // world (63.04196, 31.288046, -737.54913) on Mor Dhona Map 25
+        // resolves to map (22.76207, 6.73461), roughly one yalm from Auriana.
         new("poetics-50-auriana", 50, "Ironworks", PoeticsVendorRole.Any,
-            "Auriana", 1008119, [], 156, 25, 22.7f, 6.7f, "Mor Dhona"),
+            "Auriana", 1008119, [], 156, 25, 22.76207f, 6.73461f, "Mor Dhona"),
 
         new("poetics-60-hismena", 60, "Shire", PoeticsVendorRole.Any,
             "Hismena", 1012228, [], 478, 257, 5.7f, 5.2f, "Idyllshire"),

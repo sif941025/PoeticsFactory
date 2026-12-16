@@ -28,7 +28,6 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ExchangeProfileManager exchangeProfiles;
     private readonly DutyAutomationController automation;
     private readonly MainWindow mainWindow;
-    private readonly DeveloperWindow developerWindow;
     private DateTime nextDependencyRefreshUtc = DateTime.MinValue;
 
     public string Name => "Poetics Factory";
@@ -60,7 +59,6 @@ public sealed class Plugin : IDalamudPlugin
         configuration.PoeticsReserve = Math.Clamp(configuration.PoeticsReserve, 0, 2000);
         configuration.RequeueDelaySeconds = Math.Clamp(configuration.RequeueDelaySeconds, 1, 120);
         configuration.ExitDelaySeconds = Math.Clamp(configuration.ExitDelaySeconds, 0, 300);
-        configuration.CommandDelaySeconds = Math.Clamp(configuration.CommandDelaySeconds, 0, 120);
 
         if (configuration.Version < 2)
         {
@@ -83,7 +81,6 @@ public sealed class Plugin : IDalamudPlugin
 
         if (configuration.Version < 6)
         {
-            configuration.DeveloperModeEnabled = false;
             configuration.SelectedGearLevel = 90;
             configuration.SelectedGearSlot = "All";
             configuration.GearSearchQuery ??= string.Empty;
@@ -113,9 +110,12 @@ public sealed class Plugin : IDalamudPlugin
         var travelService = new LifestreamTravelService(pluginInterface, dataManager, log);
         gameDataCatalog = new GameDataCatalog(dataManager, log);
         inclusionShopReader = new InclusionShopReader(gameGui, log, gameDataCatalog);
+        var vendorShopOpener = new VendorShopOpener(clientState, objectTable, gameGui, log, gameDataCatalog, inclusionShopReader);
+        var vendorNavigation = new VendorNavigationController(
+            clientState, objectTable, travelService, dependencies, vendorShopOpener, log);
         exchangeProfiles = new ExchangeProfileManager(
             configuration, clientState, targetManager, log, SaveConfiguration,
-            gameDataCatalog, inclusionShopReader, poeticsBalance, travelService);
+            gameDataCatalog, inclusionShopReader, poeticsBalance, travelService, dependencies, vendorNavigation, vendorShopOpener);
         var commendation = new AutoCommendation(sigScanner, partyList, objectTable, clientState, log, Print);
         automation = new DutyAutomationController(
             dependencies,
@@ -130,13 +130,11 @@ public sealed class Plugin : IDalamudPlugin
             stylist,
             partyList,
             poeticsBalance,
+            exchangeProfiles,
             SaveConfiguration);
 
-        developerWindow = new DeveloperWindow(exchangeProfiles);
-        mainWindow = new MainWindow(configuration, dependencies, automation, poeticsBalance, stylist, exchangeProfiles, SaveConfiguration,
-            () => developerWindow.IsOpen = true);
+        mainWindow = new MainWindow(configuration, dependencies, automation, poeticsBalance, stylist, exchangeProfiles, SaveConfiguration);
         windowSystem.AddWindow(mainWindow);
-        windowSystem.AddWindow(developerWindow);
 
         commandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
@@ -147,7 +145,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.21 loaded. NPC Duty Support, Party Duty Finder, Stylist integration, and live Poetics balance are available.");
+        log.Information("Poetics Factory v0.0.44 loaded. NPC Duty Support, Party Duty Finder, Stylist integration, and live Poetics balance are available.");
     }
 
     private void DrawUI()
@@ -163,7 +161,10 @@ public sealed class Plugin : IDalamudPlugin
         poeticsBalance.Update(clientState.IsLoggedIn);
         exchangeProfiles.RefreshInventory(clientState.IsLoggedIn);
         exchangeProfiles.RefreshExchangeShop();
+        exchangeProfiles.TickVendorTravel();
+        exchangeProfiles.TickVendorShopOpener();
         exchangeProfiles.TickAutomaticPurchase();
+        exchangeProfiles.TickGearExchangeWorkflow();
         stylist.Update();
         dependencies.TickVnav();
         automation.Update();
@@ -256,6 +257,8 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.OpenConfigUi -= OpenMainUi;
         commandManager.RemoveHandler(CommandName);
         automation.Stop("Plugin unloaded.");
+        exchangeProfiles.StopVendorTravel();
+        exchangeProfiles.StopVendorShopOpener();
         dependencies.Dispose();
         log.Information("Poetics Factory unloaded.");
     }

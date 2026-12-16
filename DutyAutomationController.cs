@@ -32,6 +32,7 @@ internal sealed unsafe class DutyAutomationController
     private readonly StylistIntegration stylist;
     private readonly IPartyList partyList;
     private readonly PoeticsBalanceReader poeticsBalance;
+    private readonly ExchangeProfileManager exchangeProfiles;
 
     private bool enabled;
     private FarmingMode activeMode;
@@ -141,6 +142,7 @@ internal sealed unsafe class DutyAutomationController
         StylistIntegration stylist,
         IPartyList partyList,
         PoeticsBalanceReader poeticsBalance,
+        ExchangeProfileManager exchangeProfiles,
         Action saveConfiguration)
     {
         this.dependencies = dependencies;
@@ -155,11 +157,18 @@ internal sealed unsafe class DutyAutomationController
         this.stylist = stylist;
         this.partyList = partyList;
         this.poeticsBalance = poeticsBalance;
+        this.exchangeProfiles = exchangeProfiles;
         this.saveConfiguration = saveConfiguration;
     }
 
     public bool Start(FarmingMode mode)
     {
+        if (exchangeProfiles.IsGearWorkflowRunning)
+        {
+            Status = "Cannot start farming while the selected-gear exchange workflow is running.";
+            return false;
+        }
+
         if (enabled)
         {
             Status = "Automation is already running.";
@@ -375,7 +384,7 @@ internal sealed unsafe class DutyAutomationController
 
         if (stopAfterCurrentDuty && !inDuty && !wasInDuty && queueState == ContentsFinderQueueState.None)
         {
-            Stop("Poetics threshold reached. Farming stopped before another duty.");
+            StopFarmingAndStartGearExchange("Poetics purchase trigger reached. Farming stopped before another duty.");
             return;
         }
         if (inDuty)
@@ -426,7 +435,7 @@ internal sealed unsafe class DutyAutomationController
             StopBossApproachAndHoldForNextDuty();
             if (stopAfterCurrentDuty)
             {
-                Stop("Poetics threshold reached. Current duty finished; farming will not re-queue.");
+                StopFarmingAndStartGearExchange("Poetics purchase trigger reached. Current duty finished; farming will not re-queue.");
                 return;
             }
             npcFlowStartedUtc = now;
@@ -537,6 +546,21 @@ internal sealed unsafe class DutyAutomationController
         }
 
         QueuePortaDecumana(now);
+    }
+
+    private void StopFarmingAndStartGearExchange(string reason)
+    {
+        Stop(reason);
+
+        if (!exchangeProfiles.StartGearExchangeWorkflow(out var message))
+        {
+            Status = $"{reason} Automatic gear exchange was not started: {message}";
+            log.Warning("Poetics trigger reached, but the multi-vendor gear exchange workflow did not start: {Reason}", message);
+            return;
+        }
+
+        Status = $"{reason} {message}";
+        log.Information("Poetics trigger reached; started the selected multi-vendor gear exchange workflow.");
     }
 
     private void QueueNpcSupport(DateTime now)
