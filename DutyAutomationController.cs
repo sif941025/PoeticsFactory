@@ -18,6 +18,18 @@ namespace PoeticsFactory;
 
 internal sealed unsafe class DutyAutomationController
 {
+    private enum IntelligentLevelingPhase
+    {
+        Idle,
+        WaitingForDutyExit,
+        Exchanging,
+        FarmingPoetics,
+        Repairing,
+        Equipping,
+        Verifying,
+        Failed
+    }
+
     private const uint PortaDecumanaContentId = 830;
     private const uint PortaDecumanaTerritoryId = 348;
     private const byte PartyMemberInCutsceneFlag = 0x10;
@@ -38,6 +50,7 @@ internal sealed unsafe class DutyAutomationController
     private readonly IPartyList partyList;
     private readonly PoeticsBalanceReader poeticsBalance;
     private readonly ExchangeProfileManager exchangeProfiles;
+    private readonly LevelingDutyRequirementCatalog levelingDutyRequirements;
 
     private bool enabled;
     private FarmingMode activeMode;
@@ -59,6 +72,20 @@ internal sealed unsafe class DutyAutomationController
     private bool automaticLevelingExchangeStarted;
     private int automaticLevelingTargetGearLevel;
     private DateTime nextAutomaticLevelingPollUtc = DateTime.MinValue;
+    private IntelligentLevelingPhase intelligentLevelingPhase;
+    private LevelingDutyRequirement? intelligentTargetDuty;
+    private IReadOnlyList<GearUpgradeStep> intelligentGearPlan = [];
+    private int intelligentEquipCursor;
+    private int intelligentEquipAttemptsForCurrentStep;
+    private DateTime intelligentNextActionUtc = DateTime.MinValue;
+    private DateTime intelligentPhaseStartedUtc = DateTime.MinValue;
+    private int intelligentFarmTargetPoetics;
+    private FarmingMode intelligentFarmMode;
+    private bool intelligentFarmTargetReached;
+    private bool intelligentRepairInProgress;
+    private int intelligentRepairInitialDurability;
+    private DateTime intelligentRepairStartedUtc = DateTime.MinValue;
+    private bool stoppingIntelligentFarmInternally;
     private FarmingMode resumeFarmingMode;
     private bool commenceClicked;
     private DateTime lastQueueRequestUtc = DateTime.MinValue;
@@ -86,7 +113,12 @@ internal sealed unsafe class DutyAutomationController
     public string Status { get; private set; } = "Stopped";
     public string AutoDutyGearStatus { get; private set; } = "Enable the AutoDuty Leveling confirmation to use this integration.";
     public bool AutoDutyGearExchangeActive => autoDutyPausedForGearExchange;
-    public bool CanResumeAutoDuty => autoDutyPausedForGearExchange && !exchangeProfiles.IsGearWorkflowRunning && !stylist.IsUpdatePending;
+    public bool CanResumeAutoDuty =>
+        autoDutyPausedForGearExchange &&
+        !enabled &&
+        !exchangeProfiles.IsGearWorkflowRunning &&
+        !stylist.IsUpdatePending &&
+        intelligentLevelingPhase is IntelligentLevelingPhase.Idle or IntelligentLevelingPhase.Failed;
     public string AutomaticLevelingStatus { get; private set; } = "Automatic Leveling is disabled.";
 
     public bool AutoAcceptDutyPop
@@ -161,6 +193,7 @@ internal sealed unsafe class DutyAutomationController
         IPartyList partyList,
         PoeticsBalanceReader poeticsBalance,
         ExchangeProfileManager exchangeProfiles,
+        LevelingDutyRequirementCatalog levelingDutyRequirements,
         IDalamudPluginInterface pluginInterface,
         ICommandManager commandManager,
         Action saveConfiguration)
@@ -180,6 +213,7 @@ internal sealed unsafe class DutyAutomationController
         this.partyList = partyList;
         this.poeticsBalance = poeticsBalance;
         this.exchangeProfiles = exchangeProfiles;
+        this.levelingDutyRequirements = levelingDutyRequirements;
         this.saveConfiguration = saveConfiguration;
     }
 
@@ -260,6 +294,12 @@ internal sealed unsafe class DutyAutomationController
 
     public bool ResumeAutoDutyAfterGearExchange()
     {
+        if (enabled)
+        {
+            AutoDutyGearStatus = "Stop the current Poetics Factory farming loop before resuming AutoDuty.";
+            return false;
+        }
+
         if (!autoDutyPausedForGearExchange)
         {
             AutoDutyGearStatus = "AutoDuty is not paused by the Poetics Factory gear exchange.";
@@ -300,6 +340,13 @@ internal sealed unsafe class DutyAutomationController
             automaticLevelingTargetGearLevel = 0;
             autoDutyPausedForGearExchange = false;
             autoDutyStylistRefreshRequested = false;
+            intelligentLevelingPhase = IntelligentLevelingPhase.Idle;
+            intelligentTargetDuty = null;
+            intelligentGearPlan = [];
+            intelligentEquipCursor = 0;
+            intelligentFarmTargetPoetics = 0;
+            intelligentFarmTargetReached = false;
+            intelligentRepairInProgress = false;
             AutoDutyGearStatus = "AutoDuty resumed. Its Leveling mode remains controlled by AutoDuty.";
             log.Information("Resumed AutoDuty after the Poetics gear exchange.");
             return true;
@@ -314,6 +361,9 @@ internal sealed unsafe class DutyAutomationController
 
     private void UpdateAutoDutyGearExchange()
     {
+        if (intelligentLevelingPhase != IntelligentLevelingPhase.Idle)
+            return;
+
         if (!autoDutyPausedForGearExchange || exchangeProfiles.IsGearWorkflowRunning)
             return;
 
@@ -370,88 +420,91 @@ internal sealed unsafe class DutyAutomationController
 
     private void UpdateAutomaticLeveling()
     {
-        if (!configuration.AutomaticLevelingEnabled && !automaticLevelingPauseRequested)
+        var phaseActive = intelligentLevelingPhase != IntelligentLevelingPhase.Idle;
+        if (!phaseActive && !configuration.AutomaticLevelingEnabled)
             return;
 
-        if (!configuration.AutoDutyLevelingModeConfirmed)
-        {
-            AutomaticLevelingStatus = "Confirm that AutoDuty is actively running in Leveling mode before enabling automatic gear checks.";
+        if (intelligentLevelingPhase == IntelligentLevelingPhase.Failed)
             return;
-        }
 
         if (!clientState.IsLoggedIn)
         {
-            AutomaticLevelingStatus = "Waiting for character login.";
+            AutomaticLevelingStatus = phaseActive
+                ? "Waiting for character login. AutoDuty remains paused until the intelligent workflow can continue."
+                : "Waiting for character login.";
             return;
         }
 
         var now = DateTime.UtcNow;
-        if (now < nextAutomaticLevelingPollUtc)
-            return;
-        nextAutomaticLevelingPollUtc = now.AddSeconds(2);
-
-        var player = objectTable.LocalPlayer;
-        if (player == null)
+        if (intelligentLevelingPhase == IntelligentLevelingPhase.Idle)
         {
-            AutomaticLevelingStatus = "Waiting for local player data.";
-            return;
-        }
-
-        var level = (int)player.Level;
-        var gearLevel = level >= 90 ? 90 : level >= 80 ? 80 : level >= 70 ? 70 : level >= 60 ? 60 : level >= 50 ? 50 : 0;
-        if (gearLevel == 0)
-        {
-            AutomaticLevelingStatus = $"Character level {level}: Poetics gear milestones begin at level 50.";
-            return;
-        }
-
-        var jobId = player.ClassJob.RowId;
-        var activeJob = exchangeProfiles.Jobs.FirstOrDefault(job => job.Id == jobId);
-        if (activeJob == null)
-        {
-            AutomaticLevelingStatus = $"The active combat job (ID {jobId}) is not available in the Gear planner catalogue.";
-            return;
-        }
-
-        var jobAbbreviation = activeJob.Abbreviation;
-        if (configuration.SelectedGearJobId != jobId)
-        {
-            AutomaticLevelingStatus = $"Current job ID {jobId} does not match the Gear planner job ID {configuration.SelectedGearJobId}. Select the current job in the Gear tab.";
-            return;
-        }
-
-        if (configuration.AutomaticLevelingLastCompletedJobId != jobId)
-        {
-            configuration.AutomaticLevelingLastCompletedJobId = jobId;
-            configuration.AutomaticLevelingLastCompletedGearLevel = 0;
-            saveConfiguration();
-        }
-
-        if (gearLevel <= configuration.AutomaticLevelingLastCompletedGearLevel &&
-            automaticLevelingTargetGearLevel == 0)
-        {
-            AutomaticLevelingStatus = $"Level {level}: the level {gearLevel} gear milestone has already been processed.";
-            return;
-        }
-
-        if (automaticLevelingTargetGearLevel == 0)
-        {
-            if (!exchangeProfiles.HasSelectedGearForLevel(gearLevel, jobAbbreviation))
+            if (!configuration.AutoDutyLevelingModeConfirmed)
             {
-                AutomaticLevelingStatus = $"Level {level}: no level {gearLevel} Poetics gear is selected. Select the desired {gearLevel} gear in the Gear planner; selections are retained per level.";
+                AutomaticLevelingStatus = "Confirm in this plugin that AutoDuty is actively running in Leveling mode. The mode itself cannot be queried through AutoDuty's public IPC.";
                 return;
             }
 
-            if (!exchangeProfiles.HasMissingGearForLevel(gearLevel, jobAbbreviation))
+            if (now < nextAutomaticLevelingPollUtc)
+                return;
+            nextAutomaticLevelingPollUtc = now.AddSeconds(3);
+
+            var player = objectTable.LocalPlayer;
+            if (player == null)
             {
-                AutomaticLevelingStatus = $"Level {level}: all selected level {gearLevel} gear is already in inventory. No purchase is needed; confirm the gear is equipped before continuing. Equipped item level is not yet inspected by this version.";
+                AutomaticLevelingStatus = "Waiting for local player data.";
+                return;
+            }
+
+            var characterLevel = (int)player.Level;
+            var jobId = player.ClassJob.RowId;
+            var activeJob = exchangeProfiles.Jobs.FirstOrDefault(job => job.Id == jobId);
+            if (activeJob == null)
+            {
+                AutomaticLevelingStatus = $"The active combat job (ID {jobId}) is not available in the game-data catalogue.";
+                return;
+            }
+
+            var targetDuty = levelingDutyRequirements.FindHighestLevelEligibleDuty(characterLevel);
+            if (targetDuty == null)
+            {
+                AutomaticLevelingStatus = $"Job Lv.{characterLevel} ({activeJob.Name}): no supported AutoDuty Leveling duty requirement is available.";
+                return;
+            }
+
+            var currentAverageItemLevel = exchangeProfiles.CurrentAverageItemLevel;
+            if (currentAverageItemLevel <= 0)
+            {
+                AutomaticLevelingStatus = "Waiting for the game to report the currently equipped average item level.";
+                return;
+            }
+
+            if (currentAverageItemLevel >= targetDuty.RequiredItemLevel)
+            {
+                AutomaticLevelingStatus =
+                    $"{activeJob.Name} Lv.{characterLevel} · {targetDuty.Name}: average iLvl {currentAverageItemLevel} meets the duty requirement ({targetDuty.RequiredItemLevel}). AutoDuty continues without an exchange.";
+                return;
+            }
+
+            if (characterLevel < 50)
+            {
+                AutomaticLevelingStatus =
+                    $"{targetDuty.Name} requires iLvl {targetDuty.RequiredItemLevel}, but Poetics gear upgrades begin at equip level 50. AutoDuty remains in control.";
+                return;
+            }
+
+            var plan = exchangeProfiles.BuildMinimalGearUpgradePlan(
+                characterLevel, activeJob.Abbreviation, targetDuty.RequiredItemLevel);
+            if (plan.Count == 0)
+            {
+                AutomaticLevelingStatus =
+                    $"{targetDuty.Name} requires iLvl {targetDuty.RequiredItemLevel}; current average is {currentAverageItemLevel}. No supported Poetics gear subset can close this gap at the current job level, so AutoDuty is left running.";
                 return;
             }
 
             if (enabled || resumeAfterGearExchange || autoDutyPausedForGearExchange ||
                 exchangeProfiles.IsGearWorkflowRunning)
             {
-                AutomaticLevelingStatus = "Waiting for other Poetics Factory automation to finish.";
+                AutomaticLevelingStatus = "Waiting for another Poetics Factory workflow to finish before controlling AutoDuty.";
                 return;
             }
 
@@ -460,75 +513,444 @@ internal sealed unsafe class DutyAutomationController
                 var isLooping = pluginInterface.GetIpcSubscriber<bool>("AutoDuty.IsLooping");
                 if (!isLooping.HasFunction || !isLooping.InvokeFunc())
                 {
-                    AutomaticLevelingStatus = "AutoDuty is not currently looping. Start AutoDuty Leveling, then automatic gear checks can proceed.";
+                    AutomaticLevelingStatus = "AutoDuty is not currently looping. Start its Leveling mode first; Poetics Factory will not start or change that mode for you.";
                     return;
                 }
 
                 commandManager.ProcessCommand("/ad pause");
-                automaticLevelingPauseRequested = true;
-                automaticLevelingTargetGearLevel = gearLevel;
-                AutoDutyGearStatus = $"AutoDuty pause requested for the level {gearLevel} gear milestone.";
-                AutomaticLevelingStatus = $"Level {level}: AutoDuty pause requested. Waiting for the current duty and queue to clear.";
-                log.Information("Automatic Leveling reached gear milestone {GearLevel}; requested AutoDuty pause.", gearLevel);
+                intelligentTargetDuty = targetDuty;
+                intelligentGearPlan = plan;
+                intelligentEquipCursor = 0;
+                intelligentEquipAttemptsForCurrentStep = 0;
+                intelligentNextActionUtc = DateTime.MinValue;
+                intelligentPhaseStartedUtc = now;
+                intelligentLevelingPhase = IntelligentLevelingPhase.WaitingForDutyExit;
+                autoDutyPausedForGearExchange = true;
+                AutoDutyGearStatus = $"AutoDuty pause requested for {targetDuty.Name}.";
+                AutomaticLevelingStatus =
+                    $"AutoDuty pause requested. Waiting for the current duty and queue to clear before upgrading {plan.Count} slot(s) for {targetDuty.Name} (iLvl {targetDuty.RequiredItemLevel}).";
+                log.Information(
+                    "Intelligent Leveling paused AutoDuty for {DutyName}: job level {CharacterLevel}, average iLvl {CurrentItemLevel}, required iLvl {RequiredItemLevel}, planned slots {SlotCount}.",
+                    targetDuty.Name, characterLevel, currentAverageItemLevel, targetDuty.RequiredItemLevel, plan.Count);
             }
             catch (Exception ex)
             {
-                AutomaticLevelingStatus = "Could not pause AutoDuty. Automatic gear exchange was not started.";
-                log.Warning(ex, "Automatic Leveling could not dispatch /ad pause.");
-                return;
+                AutomaticLevelingStatus = "Could not pause AutoDuty. No intelligent gear workflow was started.";
+                log.Warning(ex, "Intelligent Leveling could not dispatch /ad pause.");
             }
-        }
 
-        if (!automaticLevelingPauseRequested || automaticLevelingTargetGearLevel == 0)
-            return;
-
-        if (condition[ConditionFlag.BoundByDuty] || condition[ConditionFlag.BetweenAreas])
-        {
-            AutomaticLevelingStatus = $"AutoDuty is paused for level {automaticLevelingTargetGearLevel} gear. Waiting until outside the duty and area transition.";
             return;
         }
 
-        var contentsFinder = ContentsFinder.Instance();
-        if (contentsFinder == null || contentsFinder->QueueInfo.QueueState != ContentsFinderQueueState.None)
+        switch (intelligentLevelingPhase)
         {
-            AutomaticLevelingStatus = $"AutoDuty is paused for level {automaticLevelingTargetGearLevel} gear. Waiting for the duty queue to clear.";
-            return;
-        }
-
-        if (automaticLevelingExchangeStarted)
-        {
-            if (exchangeProfiles.IsGearWorkflowRunning)
-                AutomaticLevelingStatus = $"Exchanging level {automaticLevelingTargetGearLevel} gear. {exchangeProfiles.GearWorkflowStatus}";
-            else if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.Failed)
-                AutomaticLevelingStatus = $"Level {automaticLevelingTargetGearLevel} exchange failed; AutoDuty remains paused. {exchangeProfiles.GearWorkflowStatus}";
-            else if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.Completed)
-                AutomaticLevelingStatus = $"Level {automaticLevelingTargetGearLevel} exchange completed. {AutoDutyGearStatus}";
-            return;
-        }
-
-        if (exchangeProfiles.IsGearWorkflowRunning)
-            return;
-
-        autoDutyPausedForGearExchange = true;
-        if (!exchangeProfiles.StartGearExchangeWorkflow(out var message, automaticLevelingTargetGearLevel, jobAbbreviation))
-        {
-            automaticLevelingExchangeStarted = true;
-            if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.NoWork)
+            case IntelligentLevelingPhase.WaitingForDutyExit:
             {
-                AutomaticLevelingStatus = $"No missing level {automaticLevelingTargetGearLevel} gear remains. Resuming AutoDuty.";
-                ResumeAutoDutyAfterGearExchange();
+                var contentsFinder = ContentsFinder.Instance();
+                var queueState = contentsFinder == null
+                    ? ContentsFinderQueueState.None
+                    : contentsFinder->QueueInfo.QueueState;
+                if (condition[ConditionFlag.BoundByDuty] ||
+                    condition[ConditionFlag.BetweenAreas] ||
+                    queueState != ContentsFinderQueueState.None)
+                {
+                    AutomaticLevelingStatus = $"AutoDuty is paused for {intelligentTargetDuty?.Name ?? "the next leveling duty"}. Waiting for the duty and queue to clear.";
+                    return;
+                }
+
+                StartIntelligentGearExchange();
                 return;
             }
 
-            AutoDutyGearStatus = $"AutoDuty is paused, but the level {automaticLevelingTargetGearLevel} gear exchange could not start: {message}";
-            AutomaticLevelingStatus = AutoDutyGearStatus;
-            log.Warning("Automatic Leveling gear exchange did not start: {Reason}", message);
+            case IntelligentLevelingPhase.Exchanging:
+            {
+                if (exchangeProfiles.IsGearWorkflowRunning)
+                {
+                    AutomaticLevelingStatus =
+                        $"Exchanging the minimum required gear for {intelligentTargetDuty?.Name}. {exchangeProfiles.GearWorkflowStatus}";
+                    return;
+                }
+
+                if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.Failed)
+                {
+                    if (exchangeProfiles.RequiredCurrencyShortfall > 0)
+                    {
+                        StartIntelligentPoeticsFarm();
+                        return;
+                    }
+
+                    FailIntelligentLeveling(
+                        $"Intelligent gear exchange failed; AutoDuty remains paused. {exchangeProfiles.GearWorkflowStatus}");
+                    return;
+                }
+
+                if (exchangeProfiles.WorkflowOutcome is ExchangeProfileManager.GearWorkflowOutcome.Completed
+                    or ExchangeProfileManager.GearWorkflowOutcome.NoWork)
+                {
+                    intelligentLevelingPhase = IntelligentLevelingPhase.Equipping;
+                    intelligentPhaseStartedUtc = now;
+                    intelligentNextActionUtc = now;
+                    intelligentEquipCursor = 0;
+                    intelligentEquipAttemptsForCurrentStep = 0;
+                    AutomaticLevelingStatus = "Exchange phase finished. Automatically equipping the selected upgrades and checking the real average iLvl.";
+                    AutoDutyGearStatus = AutomaticLevelingStatus;
+                    return;
+                }
+
+                return;
+            }
+
+            case IntelligentLevelingPhase.FarmingPoetics:
+                if (!enabled)
+                    FailIntelligentLeveling("The Poetics farming loop stopped before reaching the required currency amount. AutoDuty remains paused.");
+                return;
+
+            case IntelligentLevelingPhase.Repairing:
+            {
+                var durability = GetLowestEquippedDurabilityPercent();
+                if (now - intelligentRepairStartedUtc < TimeSpan.FromSeconds(2))
+                {
+                    AutomaticLevelingStatus = $"AutoDuty repair started at {intelligentRepairInitialDurability}% durability. Waiting for gear repair.";
+                    return;
+                }
+
+                if (durability >= 99)
+                {
+                    intelligentRepairInProgress = false;
+                    intelligentLevelingPhase = IntelligentLevelingPhase.FarmingPoetics;
+                    intelligentPhaseStartedUtc = now;
+                    if (!Start(intelligentFarmMode))
+                    {
+                        FailIntelligentLeveling($"Repair completed, but The Porta Decumana farming loop could not resume: {Status}");
+                        return;
+                    }
+
+                    AutomaticLevelingStatus = $"Gear durability restored to {durability}%. Resumed The Porta Decumana farming.";
+                    return;
+                }
+
+                if (now - intelligentRepairStartedUtc > TimeSpan.FromMinutes(10))
+                {
+                    FailIntelligentLeveling($"AutoDuty repair did not reach 99% durability within 10 minutes (currently {durability}%). Check AutoDuty's repair settings and remain paused.");
+                    return;
+                }
+
+                AutomaticLevelingStatus = durability < 0
+                    ? "AutoDuty repair is running. Waiting for equipped durability data."
+                    : $"AutoDuty repair is running — lowest equipped durability {durability}%.";
+                return;
+            }
+
+            case IntelligentLevelingPhase.Equipping:
+            {
+                if (intelligentEquipCursor >= intelligentGearPlan.Count)
+                {
+                    intelligentLevelingPhase = IntelligentLevelingPhase.Verifying;
+                    intelligentPhaseStartedUtc = now;
+                    intelligentNextActionUtc = now.AddSeconds(2);
+                    AutomaticLevelingStatus = "All planned equip actions were issued. Waiting for the game to recalculate average item level.";
+                    return;
+                }
+
+                var step = intelligentGearPlan[intelligentEquipCursor];
+                if (exchangeProfiles.IsGearUpgradeEquipped(step))
+                {
+                    intelligentEquipCursor++;
+                    intelligentEquipAttemptsForCurrentStep = 0;
+                    intelligentNextActionUtc = now.AddMilliseconds(300);
+                    AutomaticLevelingStatus = $"Equipped {intelligentEquipCursor}/{intelligentGearPlan.Count} planned item(s).";
+                    return;
+                }
+
+                if (now < intelligentNextActionUtc)
+                    return;
+
+                exchangeProfiles.RefreshInventory(clientState.IsLoggedIn, force: true);
+                if (intelligentEquipAttemptsForCurrentStep >= 3)
+                {
+                    FailIntelligentLeveling(
+                        $"Could not verify equip of Item ID {step.ItemId} in {step.SheetSlotName}. AutoDuty remains paused; inspect the item and gearset.");
+                    return;
+                }
+
+                if (!exchangeProfiles.TryEquipGearUpgrade(step, out var equipMessage))
+                {
+                    if (now - intelligentPhaseStartedUtc > TimeSpan.FromSeconds(45))
+                        FailIntelligentLeveling($"Automatic equip failed: {equipMessage} AutoDuty remains paused.");
+                    else
+                        AutomaticLevelingStatus = $"Waiting for planned item {step.ItemId} to appear in inventory. {equipMessage}";
+                    return;
+                }
+
+                intelligentEquipAttemptsForCurrentStep++;
+                intelligentNextActionUtc = now.AddSeconds(2);
+                AutomaticLevelingStatus =
+                    $"Equipping {intelligentEquipCursor + 1}/{intelligentGearPlan.Count}: {step.SheetSlotName}, iLvl {step.TargetItemLevel}. Waiting for the game to confirm the slot change.";
+                return;
+            }
+
+            case IntelligentLevelingPhase.Verifying:
+            {
+                if (now < intelligentNextActionUtc)
+                    return;
+
+                var player = objectTable.LocalPlayer;
+                var currentLevel = player == null ? 0 : (int)player.Level;
+                var activeJob = player == null
+                    ? null
+                    : exchangeProfiles.Jobs.FirstOrDefault(job => job.Id == player.ClassJob.RowId);
+                if (activeJob == null)
+                {
+                    FailIntelligentLeveling("Could not identify the active job during final iLvl verification. AutoDuty remains paused.");
+                    return;
+                }
+
+                var latestDuty = levelingDutyRequirements.FindHighestLevelEligibleDuty(currentLevel);
+                if (latestDuty != null)
+                    intelligentTargetDuty = latestDuty;
+
+                var actualAverage = exchangeProfiles.CurrentAverageItemLevel;
+                var requiredAverage = intelligentTargetDuty?.RequiredItemLevel ?? 0;
+                if (actualAverage >= requiredAverage && requiredAverage > 0)
+                {
+                    ResumeAutoDutyAfterIntelligentLeveling(
+                        $"Verified average iLvl {actualAverage} meets {intelligentTargetDuty!.Name}'s requirement ({requiredAverage}).");
+                    return;
+                }
+
+                var nextPlan = exchangeProfiles.BuildMinimalGearUpgradePlan(
+                    currentLevel, activeJob.Abbreviation, requiredAverage);
+                if (nextPlan.Count == 0)
+                {
+                    FailIntelligentLeveling(
+                        $"After equipping, average iLvl is {actualAverage}, still below {intelligentTargetDuty?.Name}'s requirement ({requiredAverage}); no further supported Poetics upgrade is available. AutoDuty remains paused.");
+                    return;
+                }
+
+                intelligentGearPlan = nextPlan;
+                intelligentEquipCursor = 0;
+                intelligentEquipAttemptsForCurrentStep = 0;
+                intelligentPhaseStartedUtc = now;
+                AutomaticLevelingStatus =
+                    $"Actual average iLvl is {actualAverage}, still below {intelligentTargetDuty?.Name} ({requiredAverage}). Recalculating the smallest additional upgrade plan.";
+                StartIntelligentGearExchange();
+                return;
+            }
+
+            case IntelligentLevelingPhase.Idle:
+            case IntelligentLevelingPhase.Failed:
+            default:
+                return;
+        }
+    }
+
+    private void StartIntelligentGearExchange()
+    {
+        if (intelligentTargetDuty == null || intelligentGearPlan.Count == 0)
+        {
+            FailIntelligentLeveling("The intelligent gear plan is empty. AutoDuty remains paused for review.");
             return;
         }
 
-        automaticLevelingExchangeStarted = true;
-        AutomaticLevelingStatus = $"Level {automaticLevelingTargetGearLevel} gear exchange started. {exchangeProfiles.GearWorkflowStatus}";
-        AutoDutyGearStatus = AutomaticLevelingStatus;
+        if (exchangeProfiles.StartIntelligentGearExchangeWorkflow(intelligentGearPlan, out var message))
+        {
+            intelligentLevelingPhase = IntelligentLevelingPhase.Exchanging;
+            intelligentPhaseStartedUtc = DateTime.UtcNow;
+            AutomaticLevelingStatus = $"Automatic Poetics exchange started for {intelligentGearPlan.Count} required slot upgrade(s). {message}";
+            AutoDutyGearStatus = AutomaticLevelingStatus;
+            return;
+        }
+
+        if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.NoWork)
+        {
+            intelligentLevelingPhase = IntelligentLevelingPhase.Equipping;
+            intelligentPhaseStartedUtc = DateTime.UtcNow;
+            intelligentNextActionUtc = DateTime.UtcNow;
+            intelligentEquipCursor = 0;
+            intelligentEquipAttemptsForCurrentStep = 0;
+            AutomaticLevelingStatus = "All required upgrades are already owned. Equipping them without buying duplicates.";
+            return;
+        }
+
+        if (exchangeProfiles.RequiredCurrencyShortfall > 0)
+        {
+            StartIntelligentPoeticsFarm();
+            return;
+        }
+
+        FailIntelligentLeveling($"Could not start the intelligent multi-vendor exchange: {message}");
+    }
+
+    private void StartIntelligentPoeticsFarm()
+    {
+        poeticsBalance.Update(clientState.IsLoggedIn, force: true);
+        if (!poeticsBalance.Current.HasValue)
+        {
+            FailIntelligentLeveling("Poetics balance could not be read. Automatic farming was not started; AutoDuty remains paused.");
+            return;
+        }
+
+        var current = (int)poeticsBalance.Current.Value;
+        var shortfall = exchangeProfiles.RequiredCurrencyShortfall;
+        if (shortfall <= 0)
+        {
+            FailIntelligentLeveling("The exchange stopped without a verified currency shortfall. AutoDuty remains paused for review.");
+            return;
+        }
+
+        var target = (int)Math.Min(2000L, (long)current + shortfall);
+        if (target <= current)
+        {
+            FailIntelligentLeveling("Poetics is already at the 2,000 cap, but the vendor still reports insufficient spendable currency. Review the reserve or exchange price.");
+            return;
+        }
+
+        intelligentFarmTargetPoetics = target;
+        intelligentFarmMode = configuration.SelectedFarmingMode;
+        intelligentFarmTargetReached = false;
+        intelligentRepairInProgress = false;
+        stopAfterCurrentDuty = false;
+        intelligentLevelingPhase = IntelligentLevelingPhase.FarmingPoetics;
+
+        AutomaticLevelingStatus =
+            $"Insufficient Poetics. Automatically farming The Porta Decumana ({(intelligentFarmMode == FarmingMode.NpcSupport ? "NPC Duty Support" : "Party Duty Finder"})}): current {current}, target {target} after reserve.";
+        Status = AutomaticLevelingStatus;
+        log.Information(
+            "Intelligent Leveling is farming The Porta Decumana for Poetics. Current {Current}, shortfall {Shortfall}, target {Target}, mode {Mode}.",
+            current, shortfall, target, intelligentFarmMode);
+
+        if (!Start(intelligentFarmMode))
+            FailIntelligentLeveling($"Could not start The Porta Decumana Poetics farming loop: {Status}");
+    }
+
+    private void FinishIntelligentPoeticsFarmAndExchange(string reason)
+    {
+        if (enabled)
+        {
+            stoppingIntelligentFarmInternally = true;
+            Stop(reason);
+            stoppingIntelligentFarmInternally = false;
+        }
+
+        intelligentFarmTargetReached = true;
+        intelligentFarmTargetPoetics = 0;
+        stopAfterCurrentDuty = false;
+        intelligentRepairInProgress = false;
+        intelligentLevelingPhase = IntelligentLevelingPhase.WaitingForDutyExit;
+        intelligentPhaseStartedUtc = DateTime.UtcNow;
+        AutomaticLevelingStatus = $"{reason} Restarting the verified multi-vendor exchange.";
+        StartIntelligentGearExchange();
+    }
+
+    private bool TryStartIntelligentRepair(DateTime now)
+    {
+        var threshold = Math.Clamp(configuration.IntelligentLevelingRepairThresholdPercent, 0, 99);
+        if (threshold <= 0)
+            return false;
+
+        var durability = GetLowestEquippedDurabilityPercent();
+        if (durability < 0 || durability > threshold)
+            return false;
+
+        if (!commandManager.Commands.Keys.Any(key =>
+                string.Equals(key, "/ad", StringComparison.OrdinalIgnoreCase)))
+        {
+            FailIntelligentLeveling("AutoDuty's /ad command is unavailable, so automatic repair cannot start. AutoDuty remains paused.");
+            return true;
+        }
+
+        stoppingIntelligentFarmInternally = true;
+        Stop($"Pausing The Porta Decumana loop for automatic repair ({durability}% durability).");
+        stoppingIntelligentFarmInternally = false;
+
+        intelligentRepairInitialDurability = durability;
+        intelligentRepairStartedUtc = now;
+        intelligentRepairInProgress = true;
+        intelligentLevelingPhase = IntelligentLevelingPhase.Repairing;
+        try
+        {
+            commandManager.ProcessCommand("/ad repair");
+            AutomaticLevelingStatus =
+                $"Durability reached {durability}% (repair trigger {threshold}%). Requested AutoDuty's own repair helper; farming will resume after durability verification.";
+            log.Information(
+                "Intelligent Leveling paused Porta Decumana farming at {Durability}% durability and dispatched /ad repair.",
+                durability);
+        }
+        catch (Exception ex)
+        {
+            FailIntelligentLeveling("Could not start AutoDuty repair. AutoDuty remains paused.");
+            log.Warning(ex, "Intelligent Leveling could not dispatch /ad repair.");
+        }
+
+        return true;
+    }
+
+    private int GetLowestEquippedDurabilityPercent()
+    {
+        var inventory = InventoryManager.Instance();
+        if (inventory == null)
+            return -1;
+
+        var equipped = inventory->GetInventoryContainer(InventoryType.EquippedItems);
+        if (equipped == null || !equipped->IsLoaded)
+            return -1;
+
+        var minimum = 100f;
+        var found = false;
+        for (ushort slot = 0; slot < equipped->Size; slot++)
+        {
+            var item = equipped->Items[slot];
+            if (item.ItemId == 0)
+                continue;
+
+            found = true;
+            minimum = Math.Min(minimum, item.Condition / 300f);
+        }
+
+        return found ? Math.Clamp((int)MathF.Floor(minimum), 0, 100) : -1;
+    }
+
+    private void ResumeAutoDutyAfterIntelligentLeveling(string reason)
+    {
+        try
+        {
+            commandManager.ProcessCommand("/ad resume");
+            autoDutyPausedForGearExchange = false;
+            automaticLevelingPauseRequested = false;
+            automaticLevelingExchangeStarted = false;
+            automaticLevelingTargetGearLevel = 0;
+            autoDutyStylistRefreshRequested = false;
+            intelligentLevelingPhase = IntelligentLevelingPhase.Idle;
+            intelligentTargetDuty = null;
+            intelligentGearPlan = [];
+            intelligentEquipCursor = 0;
+            intelligentFarmTargetPoetics = 0;
+            intelligentFarmTargetReached = false;
+            intelligentRepairInProgress = false;
+            AutoDutyGearStatus = "AutoDuty resumed after verified Intelligent Leveling gear upgrades.";
+            AutomaticLevelingStatus = reason;
+            log.Information("Resumed AutoDuty after Intelligent Leveling verification: {Reason}", reason);
+        }
+        catch (Exception ex)
+        {
+            FailIntelligentLeveling("Gear verification passed, but AutoDuty could not be resumed. Use /ad resume after checking the AutoDuty window.");
+            log.Warning(ex, "Could not resume AutoDuty after Intelligent Leveling.");
+        }
+    }
+
+    private void FailIntelligentLeveling(string reason)
+    {
+        if (enabled)
+        {
+            stoppingIntelligentFarmInternally = true;
+            Stop(reason);
+            stoppingIntelligentFarmInternally = false;
+        }
+
+        intelligentLevelingPhase = IntelligentLevelingPhase.Failed;
+        AutoDutyGearStatus = reason;
+        AutomaticLevelingStatus = reason;
+        log.Warning("Intelligent Leveling stopped and AutoDuty remains paused: {Reason}", reason);
     }
 
     public bool Start(FarmingMode mode)
@@ -685,8 +1107,16 @@ internal sealed unsafe class DutyAutomationController
 
     public void Stop(string reason)
     {
-        // An explicit user stop always cancels a pending automatic post-exchange resume.
+        // An explicit stop during intelligent Poetics farming must not silently resume AutoDuty.
         resumeAfterGearExchange = false;
+        if (!stoppingIntelligentFarmInternally &&
+            intelligentLevelingPhase == IntelligentLevelingPhase.FarmingPoetics)
+        {
+            intelligentLevelingPhase = IntelligentLevelingPhase.Failed;
+            AutomaticLevelingStatus = $"Poetics farming stopped: {reason} AutoDuty remains paused.";
+            AutoDutyGearStatus = AutomaticLevelingStatus;
+        }
+
         if (!enabled)
         {
             Status = reason;
@@ -829,8 +1259,24 @@ internal sealed unsafe class DutyAutomationController
 
         var inDuty = condition[ConditionFlag.BoundByDuty] || queueState == ContentsFinderQueueState.InContent;
 
-        // Re-arm only after the verified exchange lowers Poetics below the threshold.
-        if (thresholdTriggerSuppressed && configuration.PoeticsPurchaseThreshold > 0 &&
+        var intelligentFarmActive = intelligentLevelingPhase == IntelligentLevelingPhase.FarmingPoetics;
+        if (intelligentFarmActive &&
+            intelligentFarmTargetPoetics > 0 &&
+            poeticsBalance.Current.HasValue &&
+            poeticsBalance.Current.Value >= intelligentFarmTargetPoetics &&
+            !stopAfterCurrentDuty)
+        {
+            stopAfterCurrentDuty = true;
+            intelligentFarmTargetReached = true;
+            AutomaticLevelingStatus =
+                $"Poetics farming target reached ({poeticsBalance.Current.Value}/{intelligentFarmTargetPoetics}). Finishing the current duty before exchanging.";
+            log.Information(
+                "Intelligent Leveling Poetics target reached at {Current}/{Target}; no further Porta Decumana run will be queued.",
+                poeticsBalance.Current.Value, intelligentFarmTargetPoetics);
+        }
+
+        // Re-arm only after the verified manual Poetics threshold exchange lowers the balance.
+        if (!intelligentFarmActive && thresholdTriggerSuppressed && configuration.PoeticsPurchaseThreshold > 0 &&
             poeticsBalance.Current.HasValue &&
             poeticsBalance.Current.Value < configuration.PoeticsPurchaseThreshold)
         {
@@ -840,7 +1286,7 @@ internal sealed unsafe class DutyAutomationController
         }
 
         // Finish only the duty already queued/in progress after reaching the configured Poetics trigger.
-        if (!stopAfterCurrentDuty && !thresholdTriggerSuppressed &&
+        if (!intelligentFarmActive && !stopAfterCurrentDuty && !thresholdTriggerSuppressed &&
             configuration.PoeticsPurchaseThreshold > 0 &&
             poeticsBalance.Current.HasValue &&
             poeticsBalance.Current.Value >= configuration.PoeticsPurchaseThreshold)
@@ -853,9 +1299,19 @@ internal sealed unsafe class DutyAutomationController
 
         if (stopAfterCurrentDuty && !inDuty && !wasInDuty && queueState == ContentsFinderQueueState.None)
         {
-            StopFarmingAndStartGearExchange("Poetics purchase trigger reached. Farming stopped before another duty.");
+            if (intelligentFarmActive)
+                FinishIntelligentPoeticsFarmAndExchange("Poetics target reached. The Porta Decumana loop stopped before another duty.");
+            else
+                StopFarmingAndStartGearExchange("Poetics purchase trigger reached. Farming stopped before another duty.");
             return;
         }
+
+        // The farm loop pauses between duties to repair instead of queueing with worn gear.
+        if (intelligentFarmActive && !inDuty && !wasInDuty &&
+            queueState == ContentsFinderQueueState.None && !stopAfterCurrentDuty &&
+            TryStartIntelligentRepair(now))
+            return;
+
         if (inDuty)
         {
             if (!wasInDuty)
@@ -904,7 +1360,10 @@ internal sealed unsafe class DutyAutomationController
             StopBossApproachAndHoldForNextDuty();
             if (stopAfterCurrentDuty)
             {
-                StopFarmingAndStartGearExchange("Poetics purchase trigger reached. Current duty finished; farming will not re-queue.");
+                if (intelligentLevelingPhase == IntelligentLevelingPhase.FarmingPoetics)
+                    FinishIntelligentPoeticsFarmAndExchange("Poetics target reached. The current Porta Decumana run finished.");
+                else
+                    StopFarmingAndStartGearExchange("Poetics purchase trigger reached. Current duty finished; farming will not re-queue.");
                 return;
             }
             npcFlowStartedUtc = now;
