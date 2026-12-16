@@ -6,9 +6,9 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.48` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.49` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
-**v0.0.48 automatic farming resume:** after the Poetics threshold is reached, the current duty finishes, all checked missing gear is exchanged across the required vendors, and the previously selected NPC Support or Party Duty Finder farming mode starts again only after the exchange workflow reports completion. If there is nothing missing, farming resumes without repeating the threshold trigger. If exchange fails or is cancelled, farming remains paused rather than silently skipping purchases. The verified v0.0.47 purchase flow is retained.
+**v0.0.49 workflow-state hardening:** the threshold controller now uses explicit exchange outcomes (running, completed, no work, or failed) to decide whether to resume farming. It no longer depends on wording in the status message. The v0.0.48 resume loop and v0.0.47 purchase flow remain intact; live game validation is still pending.
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
@@ -21,7 +21,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.48` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.49` |
 
 ## Features
 
@@ -124,7 +124,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941
 
 Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
 
-**目前測試版本：** `v0.0.48` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+**目前測試版本：** `v0.0.49` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
 
 ### 功能
 
