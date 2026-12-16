@@ -2,7 +2,7 @@
 
 Status reflects the v0.0.54 handoff as of 2026-12-16. Reconcile against current source, PR and live test evidence before changing status.
 
-## Immediate — validate v0.0.54
+## Immediate — reconcile and validate v0.0.56
 
 - [ ] Test Enna NPC resolution and VNAV approach; collect diagnostics on failure.
 - [ ] Test Hismena DoM route for shared magic-class gear, especially Item ID 16381.
@@ -12,6 +12,12 @@ Status reflects the v0.0.54 handoff as of 2026-12-16. Reconcile against current 
 - [ ] Verify every purchase using exact Poetics decrease and inventory increase.
 - [ ] Test AutoDuty pause and safe resume after fully completed exchange.
 - [ ] Confirm AutoDuty remains paused after skipped/failed exchange.
+
+## v0.0.56 version / documentation alignment
+- [ ] Confirm `testing-v0.0.56` GitHub Release exists and contains the expected ZIP.
+- [ ] Find the v0.0.56 Actions run and verify build, package, tag and release steps.
+- [ ] Reconcile `PoeticsFactory.csproj` 0.0.56 with README/CHANGELOG still showing 0.0.55 on the candidate branch.
+- [ ] Update canonical `AI_LOG.md` with the current branch, commit, PR, release and in-game test state.
 
 ## Automatic Leveling validation
 
