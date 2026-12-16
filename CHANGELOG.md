@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.0.55] - 2026-12-16 (Development)
+
+- Replace level 50/60/70/80/90 milestone checks with a duty-driven Intelligent Leveling controller. It reads the active job's character level and the game's actual equipped average iLvl, then compares them with the minimum job level and minimum item level of AutoDuty's highest level-eligible leveling duty.
+- Add a minimal-upgrade planner that filters Poetics gear by required equip level and active combat job, scores item-level improvement per equipment slot (including two-handed weapon weighting), and selects only enough upgrades to cross the required average iLvl.
+- Add temporary per-run purchase targets that do not change the user's saved Gear planner checkbox selections or quantities. Existing vendor navigation, native purchase confirmation, currency deduction checks and inventory delivery verification remain in use.
+- Automatically equip planned items from the inventory / Armoury Chest, verify each target slot, then re-read the game's average iLvl. Replan and repeat when the new average still does not meet the current duty requirement.
+- When Poetics are insufficient, pause AutoDuty and farm The Porta Decumana (Lv.50) through the existing NPC Duty Support or Party Duty Finder loop until the calculated currency shortfall is covered.
+- During Intelligent Leveling Poetics farming, inspect lowest equipped durability between duties and call AutoDuty's `/ad repair` helper at the configurable threshold (default 50%). Resume farming only after equipped durability reaches at least 99%.
+- Add configuration version 10 and clarify the distinction between character level, gear equip level, item level and average item level.
+- Automated build/CI and in-game validation are still required before treating this development branch as a tested release.
+
 ## [0.0.54] - 2026-12-16 (Testing)
 
 - Fix Hismena DoM vendor routing for Poetics equipment shared with base magic classes. Thaumaturge (THM), Arcanist (ACN), Conjurer (CNJ), and Blue Mage (BLU) are included, preventing Augmented Shire Philosopher's Thighboots (Item ID 16381) from being sent to the DoW exchange page.
