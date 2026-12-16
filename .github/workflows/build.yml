@@ -61,7 +61,7 @@ jobs:
             throw "Plugin manifest not found at $manifest"
           }
           $manifestData = Get-Content $manifest -Raw | ConvertFrom-Json
-          if ($manifestData.AssemblyVersion -ne '0.0.51.0') {
+          if ($manifestData.AssemblyVersion -ne '0.0.52.0') {
             throw "Manifest AssemblyVersion mismatch: $($manifestData.AssemblyVersion)"
           }
           if (-not (Test-Path 'bin/Release/PoeticsFactory.dll')) {
@@ -72,7 +72,7 @@ jobs:
       - name: Upload testing plugin package
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.51
+          name: PoeticsFactory-v0.0.52
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
@@ -80,18 +80,18 @@ jobs:
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop')
         shell: pwsh
         run: |
-          git tag --force poetics-v0.0.51 $env:GITHUB_SHA
-          git push origin --force refs/tags/poetics-v0.0.51
+          git tag --force poetics-v0.0.52 $env:GITHUB_SHA
+          git push origin --force refs/tags/poetics-v0.0.52
 
       - name: Create GitHub Release and upload plugin package
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: poetics-v0.0.51
-          name: Poetics Factory v0.0.51
+          tag_name: poetics-v0.0.52
+          name: Poetics Factory v0.0.52
           target_commitish: ${{ github.sha }}
           body: |
-            Poetics Factory v0.0.51 testing release.
+            Poetics Factory v0.0.52 testing release.
 
             - Duty Support start detection recognizes Porta Decumana's TerritoryType when the current ContentFinderCondition ID is unset; multiplayer duties remain blocked.
 
@@ -129,8 +129,9 @@ jobs:
             - Currency Exchange callback fix: FireCallback's boolean return is diagnostic only. Continue to inspect the live item-bearing SelectYesno dialog, then validate the expected item ID, localized name, currency and exact total cost before dispatching the native Yes event.
             - Native ButtonClick dispatch continues to validate the owning addon's registered event, preserve the full AtkEvent, and pass initialized AtkEventData through ReceiveEvent. Automation runs on IFramework.Update; UiBuilder.Draw only renders the plugin window.
             - Navigation timeouts, stop control, logout and profile-change safeguards.
-            - Start farming during a verified solo run of The Porta Decumana; multiplayer duties and all other in-progress duties remain blocked.
-            - Bulk-select or clear gear in the current filtered list.
+            - Continue farming inside The Porta Decumana when there are zero or one detected human players; multiplayer duties and all other in-progress duties remain blocked.
+            - Group combat jobs by role and add a global clear that spans every saved job, gear level, slot and vendor.
+            - Add an opt-in AutoDuty gear exchange bridge. It requires an active AutoDuty Leveling loop outside a duty/queue, pauses AD during exchange, and resumes only after Stylist reports a completed gearset update or the player confirms manual equipment.
             - Set a remaining quantity for each gear item; verified inventory delivery updates it automatically.
             - Default owned-gear protection skips duplicate copies (one normal item, two rings); disable it to request extras.
           files: poetics-factory-latest.zip
