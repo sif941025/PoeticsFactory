@@ -141,7 +141,7 @@ public sealed class Plugin : IDalamudPlugin
         poeticsBalance = new PoeticsBalanceReader(log);
         var travelService = new LifestreamTravelService(pluginInterface, dataManager, log);
         gameDataCatalog = new GameDataCatalog(dataManager, log);
-        var levelingDutyRequirements = new LevelingDutyRequirementCatalog(dataManager);
+        var levelingDutyRequirements = new LevelingDutyRequirementCatalog(dataManager, pluginInterface);
         inclusionShopReader = new InclusionShopReader(gameGui, log, gameDataCatalog);
         var vendorShopOpener = new VendorShopOpener(clientState, objectTable, gameGui, log, gameDataCatalog, inclusionShopReader);
         var vendorNavigation = new VendorNavigationController(
