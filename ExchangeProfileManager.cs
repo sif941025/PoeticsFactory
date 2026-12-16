@@ -189,15 +189,49 @@ internal sealed unsafe class ExchangeProfileManager
             (RaptureGearsetModule.GearsetItemIndex.RingRight, "FingerR")
         };
 
+        // Rebuild the same 12-slot weighted sum used by AutoDuty's InventoryHelper
+        // (13 physical indices including the zero-item-level soul crystal; a two-handed
+        // main hand receives one extra weight). Refuse to plan if sheet data cannot
+        // reproduce the game's live CurrentItemLevel exactly.
+        var currentSlotItemLevels = new Dictionary<int, int>();
+        var currentWeightedItemLevelTotal = 0;
+        foreach (var (gearsetSlot, _) in slots)
+        {
+            var slotIndex = (int)gearsetSlot;
+            if (slotIndex < 0 || slotIndex >= equipped->Size)
+                return [];
+
+            var currentItemId = NormalizeItemId(equipped->Items[slotIndex].ItemId);
+            var currentSlotItemLevel = 0;
+            if (currentItemId != 0)
+            {
+                var currentItem = catalog.FindItem(currentItemId);
+                if (currentItem == null)
+                    return [];
+
+                currentSlotItemLevel = currentItem.ItemLevel;
+            }
+
+            currentSlotItemLevels[slotIndex] = currentSlotItemLevel;
+            var weight = gearsetSlot == RaptureGearsetModule.GearsetItemIndex.MainHand && !hasOffHand
+                ? 2
+                : 1;
+            currentWeightedItemLevelTotal += currentSlotItemLevel * weight;
+        }
+
+        if (currentWeightedItemLevelTotal / 12 != currentAverage)
+        {
+            log.Warning(
+                "Cannot safely plan Intelligent Leveling gear: equipped slot data calculates average iLvl {Calculated}, but the game reports {GameAverage}.",
+                currentWeightedItemLevelTotal / 12, currentAverage);
+            return [];
+        }
+
         var possibleUpgrades = new List<(GearUpgradeStep Step, int WeightedGain)>();
         foreach (var (gearsetSlot, sheetSlot) in slots)
         {
             var slotIndex = (int)gearsetSlot;
-            if (slotIndex < 0 || slotIndex >= equipped->Size)
-                continue;
-
-            var currentItemId = NormalizeItemId(equipped->Items[slotIndex].ItemId);
-            var currentSlotItemLevel = catalog.FindItem(currentItemId)?.ItemLevel ?? 0;
+            var currentSlotItemLevel = currentSlotItemLevels[slotIndex];
             var best = candidates
                 .Where(item => item.Slots.Contains(sheetSlot))
                 .Where(item => item.ItemLevel > currentSlotItemLevel)
@@ -216,9 +250,9 @@ internal sealed unsafe class ExchangeProfileManager
                 gain));
         }
 
-        // CurrentItemLevel is the game's displayed integer average. The twelve weighted
-        // slots mirror two-handed main-hand weighting when no offhand is equipped.
-        var requiredWeightedGain = (requiredAverageItemLevel - currentAverage) * 12;
+        var requiredWeightedGain = (requiredAverageItemLevel * 12) - currentWeightedItemLevelTotal;
+        if (requiredWeightedGain <= 0)
+            return [];
         var selected = new List<GearUpgradeStep>();
         var accumulatedGain = 0;
         foreach (var candidate in possibleUpgrades
@@ -294,6 +328,9 @@ internal sealed unsafe class ExchangeProfileManager
                     InventoryType.EquippedItems,
                     (ushort)step.TargetGearsetSlotIndex,
                     true);
+                var gearsetModule = RaptureGearsetModule.Instance();
+                if (gearsetModule != null && gearsetModule->CurrentGearsetIndex >= 0)
+                    gearsetModule->UpdateGearset(gearsetModule->CurrentGearsetIndex);
                 message = $"Equip request sent: item {step.ItemId} → {step.SheetSlotName}.";
                 return true;
             }
