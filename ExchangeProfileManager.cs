@@ -126,19 +126,32 @@ internal sealed class ExchangeProfileManager
 
     public bool CanPlanItem(GameItemRecord item) => PoeticsVendorCatalog.IsSupportedPoeticsGear(item);
 
-    public bool HasSelectedGearForLevel(int gearLevel) => Profiles
-        .Where(profile => profile.IsBuiltInPreset &&
-                          profile.GearLevel == gearLevel &&
-                          profile.CurrencyItemId == PoeticsVendorCatalog.CurrencyItemId)
-        .SelectMany(profile => profile.Items)
-        .Any(entry => entry.Enabled && IsSupportedPoeticsEntry(entry));
+    public bool HasSelectedGearForLevel(int gearLevel, string jobAbbreviation)
+    {
+        var allowedItemIds = SearchItems(string.Empty, gearLevel, jobAbbreviation, limit: 100)
+            .Select(item => item.ItemId)
+            .ToHashSet();
+        return Profiles
+            .Where(profile => profile.IsBuiltInPreset &&
+                              profile.GearLevel == gearLevel &&
+                              profile.CurrencyItemId == PoeticsVendorCatalog.CurrencyItemId)
+            .SelectMany(profile => profile.Items)
+            .Any(entry => entry.Enabled && allowedItemIds.Contains(entry.ItemId) && IsSupportedPoeticsEntry(entry));
+    }
 
-    public bool HasMissingGearForLevel(int gearLevel) => Profiles
-        .Where(profile => profile.IsBuiltInPreset &&
-                          profile.GearLevel == gearLevel &&
-                          profile.CurrencyItemId == PoeticsVendorCatalog.CurrencyItemId)
-        .SelectMany(profile => profile.Items)
-        .Any(entry => entry.Enabled && IsSupportedPoeticsEntry(entry) && GetMissingCount(entry) > 0);
+    public bool HasMissingGearForLevel(int gearLevel, string jobAbbreviation)
+    {
+        var allowedItemIds = SearchItems(string.Empty, gearLevel, jobAbbreviation, limit: 100)
+            .Select(item => item.ItemId)
+            .ToHashSet();
+        return Profiles
+            .Where(profile => profile.IsBuiltInPreset &&
+                              profile.GearLevel == gearLevel &&
+                              profile.CurrencyItemId == PoeticsVendorCatalog.CurrencyItemId)
+            .SelectMany(profile => profile.Items)
+            .Any(entry => entry.Enabled && allowedItemIds.Contains(entry.ItemId) &&
+                          IsSupportedPoeticsEntry(entry) && GetMissingCount(entry) > 0);
+    }
 
     public string GetVendorSummary(GameItemRecord item)
     {
@@ -1028,7 +1041,7 @@ internal sealed class ExchangeProfileManager
     /// Starts the production multi-vendor exchange for every checked Poetics item still
     /// missing. Used by both the Poetics threshold and the manual Gear action.
     /// </summary>
-    public bool StartGearExchangeWorkflow(out string message, int? gearLevelFilter = null)
+    public bool StartGearExchangeWorkflow(out string message, int? gearLevelFilter = null, string jobAbbreviationFilter = "")
     {
         message = string.Empty;
         WorkflowOutcome = GearWorkflowOutcome.NotStarted;
@@ -1068,12 +1081,19 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
+        var allowedItemIds = string.IsNullOrWhiteSpace(jobAbbreviationFilter)
+            ? null
+            : SearchItems(string.Empty, gearLevelFilter ?? 0, jobAbbreviationFilter, limit: 100)
+                .Select(item => item.ItemId)
+                .ToHashSet();
+
         gearWorkflowVendorIds = Profiles
             .Where(profile => profile.IsBuiltInPreset &&
                               profile.CurrencyItemId == PoeticsVendorCatalog.CurrencyItemId &&
                               (!gearLevelFilter.HasValue || profile.GearLevel == gearLevelFilter.Value) &&
                               profile.Items.Any(entry =>
                                   entry.Enabled &&
+                                  (allowedItemIds == null || allowedItemIds.Contains(entry.ItemId)) &&
                                   IsSupportedPoeticsEntry(entry) &&
                                   GetMissingCount(entry) > 0))
             .OrderBy(profile => profile.GearLevel)
