@@ -598,3 +598,11 @@
 - Checked current AutoDuty source. Its public IPC includes IsLooping/Start/Stop state controls, and /ad pause and /ad resume commands are present; the current public API does not expose a Leveling mode getter/setter. The bridge therefore requires an in-app confirmation that AutoDuty is actively looping in Leveling mode, resets that confirmation at plugin load, and cannot independently verify the selected AD mode. User must choose Leveling inside AutoDuty first.
 - Staging branch: staging/poetics-v0.0.52-gear-solo-autoduty; current source head after the build-workflow and configuration-migration updates: c541d57b14539a9e2fcdb326ca72e83e9e8fd5ec.
 - Project, manifest, UI, README, changelog and build/release workflow are staged at v0.0.52. CI build/package/release validation has not run yet. Live validation of solo continuation, all-page clearing, AD pause/exchange/gearset/resume and purchase safety remains pending.
+
+### 2026-12-16 09:43 Asia/Taipei — v0.0.52 build, release and manifest verification
+
+- Final staging review found that clearing by Item ID could miss duplicate saved entries in different vendor profiles. Changed the global clear to disable every saved profile entry directly and save once if anything changed. Active branch head: c50f82f75bb063141e8171450875b4af50140f82.
+- Build/package/release workflow run 49694845067 (run 493) succeeded on the final head, including .NET 10 build, manifest/DLL version check, package upload, tag move and GitHub Release upload.
+- Testing release: https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.52. ZIP: https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.52/poetics-factory-latest.zip (128,245 bytes; SHA-256 7d36afee655b002f8aa7d4491f397bde7d0d94427311ce1fd44b9c50558f53bf).
+- GuildhestLooper pluginmaster.json now points Install / Update / Testing to the v0.0.52 package, assembly versions and testing channel are 0.0.52.0. Timestamp refresh commit 46852b8d27c04d57232d1a3746fa2d583b0b99f9; mirror verification run 49695083747 (run 86) succeeded.
+- Updated PR #9 to head c50f82f75bb063141e8171450875b4af50140f82; it remains Open / Draft / not merged. CI confirms build and packaging only. The user's live tests of solo NPC continuation, global clear, gear purchases, AutoDuty Leveling pause/exchange/resume and gearset refresh are still pending.
