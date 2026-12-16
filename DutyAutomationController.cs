@@ -406,6 +406,14 @@ internal sealed unsafe class DutyAutomationController
         }
 
         var jobId = player.ClassJob.RowId;
+        var activeJob = exchangeProfiles.Jobs.FirstOrDefault(job => job.Id == jobId);
+        if (activeJob == null)
+        {
+            AutomaticLevelingStatus = $"The active combat job (ID {jobId}) is not available in the Gear planner catalogue.";
+            return;
+        }
+
+        var jobAbbreviation = activeJob.Abbreviation;
         if (configuration.SelectedGearJobId != jobId)
         {
             AutomaticLevelingStatus = $"Current job ID {jobId} does not match the Gear planner job ID {configuration.SelectedGearJobId}. Select the current job in the Gear tab.";
@@ -428,13 +436,13 @@ internal sealed unsafe class DutyAutomationController
 
         if (automaticLevelingTargetGearLevel == 0)
         {
-            if (!exchangeProfiles.HasSelectedGearForLevel(gearLevel))
+            if (!exchangeProfiles.HasSelectedGearForLevel(gearLevel, jobAbbreviation))
             {
                 AutomaticLevelingStatus = $"Level {level}: no level {gearLevel} Poetics gear is selected. Select the desired {gearLevel} gear in the Gear planner; selections are retained per level.";
                 return;
             }
 
-            if (!exchangeProfiles.HasMissingGearForLevel(gearLevel))
+            if (!exchangeProfiles.HasMissingGearForLevel(gearLevel, jobAbbreviation))
             {
                 AutomaticLevelingStatus = $"Level {level}: all selected level {gearLevel} gear is already in inventory. No purchase is needed; confirm the gear is equipped before continuing. Equipped item level is not yet inspected by this version.";
                 return;
@@ -502,7 +510,7 @@ internal sealed unsafe class DutyAutomationController
             return;
 
         autoDutyPausedForGearExchange = true;
-        if (!exchangeProfiles.StartGearExchangeWorkflow(out var message, automaticLevelingTargetGearLevel))
+        if (!exchangeProfiles.StartGearExchangeWorkflow(out var message, automaticLevelingTargetGearLevel, jobAbbreviation))
         {
             automaticLevelingExchangeStarted = true;
             if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.NoWork)
