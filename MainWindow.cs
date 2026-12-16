@@ -68,7 +68,7 @@ internal sealed class MainWindow : Window
     {
         ImGui.TextColored(AccentColor, "POETICS FACTORY");
         ImGui.SameLine();
-        ImGui.TextDisabled("v0.0.49  |  TESTING");
+        ImGui.TextDisabled("v0.0.50  |  TESTING");
         ImGui.Text("Tomestone farming and exchange manager");
         ImGui.Separator();
     }
@@ -360,6 +360,14 @@ internal sealed class MainWindow : Window
         }
 
         ImGui.TextDisabled($"Item names are read from the game's {exchangeProfiles.LanguageCode} data tables. Item IDs remain internal.");
+
+        var protectOwnedGear = configuration.ProtectOwnedGear;
+        if (ImGui.Checkbox("Limit already owned gear (one copy; rings up to two)", ref protectOwnedGear))
+        {
+            configuration.ProtectOwnedGear = protectOwnedGear;
+            saveConfiguration();
+        }
+        ImGui.TextDisabled("The quantity field shows items still to acquire. Turn this protection off to request extra copies.");
         if (selectedJob == null)
         {
             ImGui.TextColored(WarningColor, "The current client job sheet did not return a combat job list.");
@@ -390,6 +398,21 @@ internal sealed class MainWindow : Window
 
             var candidates = gearCandidateCache;
 
+            ImGui.TextDisabled($"{candidates.Length} item(s) match the current filters.");
+            ImGui.BeginDisabled(candidates.Length == 0);
+            if (ImGui.Button("Select all shown"))
+            {
+                exchangeProfiles.AddOrSelectItems(candidates.Select(item => item.ItemId), out var message);
+                gearSelectionFeedback = message;
+            }
+            ImGui.SameLine();
+            if (ImGui.Button("Clear shown selections"))
+            {
+                var cleared = exchangeProfiles.SetProfileItemsEnabled(candidates.Select(item => item.ItemId), false);
+                gearSelectionFeedback = $"Cleared {cleared} selection(s) from the current filtered list.";
+            }
+            ImGui.EndDisabled();
+
             if (ImGui.BeginChild("##GearPlanCandidates", new Vector2(0, 250), true))
             {
                 if (candidates.Count == 0)
@@ -410,10 +433,8 @@ internal sealed class MainWindow : Window
                     {
                         if (checkedState)
                         {
-                            if (exchangeProfiles.AddOrSelectItem(item.ItemId, out var message))
-                                gearSelectionFeedback = message;
-                            else
-                                gearSelectionFeedback = message;
+                            exchangeProfiles.AddOrSelectItem(item.ItemId, out var message);
+                            gearSelectionFeedback = message;
                         }
                         else
                         {
@@ -421,7 +442,21 @@ internal sealed class MainWindow : Window
                             gearSelectionFeedback = $"Disabled {item.Name} in the selected gear plan.";
                         }
                     }
+
+                    var existingEntry = exchangeProfiles.FindProfileItem(item.ItemId);
+                    var remainingQuantity = existingEntry == null ? 1 : exchangeProfiles.GetMissingCount(existingEntry);
+                    var ownedQuantity = exchangeProfiles.GetOwnedCount(item.ItemId);
                     ImGui.SameLine();
+                    ImGui.TextDisabled("To acquire");
+                    ImGui.SameLine();
+                    ImGui.SetNextItemWidth(72);
+                    ImGui.BeginDisabled(existingEntry?.Enabled != true);
+                    if (ImGui.InputInt("##RemainingQuantity", ref remainingQuantity) && existingEntry != null)
+                        exchangeProfiles.SetRemainingQuantity(existingEntry, remainingQuantity);
+                    ImGui.EndDisabled();
+                    ImGui.SameLine();
+                    ImGui.TextDisabled($"Owned {ownedQuantity}");
+
                     ImGui.TextDisabled($"iLvl {item.ItemLevel} · Req. Lv.{item.EquipLevel} · {string.Join("/", item.Slots)}");
                     ImGui.SameLine();
                     ImGui.TextDisabled($"→ {exchangeProfiles.GetVendorSummary(item)}");
@@ -440,7 +475,7 @@ internal sealed class MainWindow : Window
         }
 
         ImGui.TextDisabled($"Saved gear plan: {exchangeProfiles.PlannedItemCount} item(s) across {exchangeProfiles.PlannedVendorCount} vendor location(s).");
-        ImGui.TextWrapped("Equipment targets are always one per item. Each selection is automatically assigned to the built-in NPC profile that sells that gear series. Item IDs remain internal.");
+        ImGui.TextWrapped("Each selection is assigned to its built-in Poetics vendor. Verified purchases reduce the remaining quantity as your inventory updates. With protection enabled, normal gear is limited to one owned copy and rings to two.");
 
         ImGui.Spacing();
         DrawSection("Selected gear exchange", "When the Poetics trigger is reached, farming stops after the current duty and the plugin travels to every vendor needed for the checked items. It switches Weapons, Armor and Accessories pages automatically, purchases missing gear and verifies inventory.");
@@ -608,7 +643,7 @@ internal sealed class MainWindow : Window
         }
 
         ImGui.Spacing();
-        DrawSection("Purchase list", "Choose the quantity you want to own. Equipment is restricted to one copy. Costs update from the currently open Item Exchange page.");
+        DrawSection("Purchase list", "For gear, set the remaining quantity to acquire. The owned-gear protection is controlled in the Gear planner.");
 
         ImGui.Spacing();
         var totalPoetics = exchangeProfiles.GetTotalRequiredCurrency(selectedProfile, 28);
@@ -630,8 +665,10 @@ internal sealed class MainWindow : Window
             var item = exchangeProfiles.FindItem(entry.ItemId);
             if (item?.IsEquipment == true)
             {
-                entry.TargetQuantity = 1;
-                ImGui.TextDisabled("Equipment quantity: 1 (fixed)");
+                var remainingQuantity = exchangeProfiles.GetMissingCount(entry);
+                ImGui.SetNextItemWidth(150);
+                if (ImGui.InputInt("Remaining to acquire", ref remainingQuantity))
+                    exchangeProfiles.SetRemainingQuantity(entry, remainingQuantity);
             }
             else
             {
