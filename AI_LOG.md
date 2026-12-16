@@ -1,5 +1,19 @@
 # AI_LOG — Poetics Factory 專案持續交接紀錄
 
+## Latest distribution state — v0.0.56 Testing (2026-12-16; mirror manifest rechecked)
+
+- **Current stable channel:** v0.0.52. `GuildhestLooper/main/pluginmaster.json` keeps `AssemblyVersion=0.0.52.0` and Install/Update URLs on the v0.0.52 ZIP.
+- **Current Testing channel:** v0.0.56. The same manifest declares `TestingAssemblyVersion=0.0.56.0` and `DownloadLinkTesting` to `testing-v0.0.56/poetics-factory-latest.zip`.
+- **Versioned source candidate:** `feature/intelligent-leveling-duty-ilvl-controller`; its `PoeticsFactory.csproj` declares Version / AssemblyVersion `0.0.56 / 0.0.56.0`.
+- **Documentation mismatch:** that branch's README and CHANGELOG still show v0.0.55. The v0.0.55 changelog describes the duty-driven Intelligent Leveling controller (actual equipped average iLvl vs highest level-eligible AutoDuty leveling duty, minimal Poetics gear upgrade selection, equip-and-recheck, Porta Decumana shortfall farming, and AutoDuty repair integration). The mirror manifest's v0.0.56 TestingChangelog describes a UI refresh: AutoDuty / Intelligent Leveling is the first tab, simplified header/dependency status, tooltip explanations, and expandable groups for repair, automation, manual exchange, Stylist and party messages.
+- The mirror manifest says Windows build/package validation passed for v0.0.56, but this session has not independently identified the exact v0.0.56 Actions run or verified the release asset checksum. Do not invent either.
+- **Live in-game validation remains required.** Test the v0.0.56 UI and Intelligent Leveling workflow in FFXIV, including AutoDuty pause/resume, iLvl gating, minimal gear selection/equipping, Poetics shortfall farming and repair behavior.
+- The previously documented v0.0.54 branch/PR #12 and Actions run are historical, not the latest Testing channel. Recheck the candidate branch HEAD, PR and Actions before further code changes.
+- This section supersedes the older v0.0.54 "Latest active development state" header below. Historical entries are retained as history.
+
+---
+
+
 ## Latest active development state — v0.0.54 Enna navigation and multi-item exchange fixes (2026-12-16; build and Release passed; in-game validation pending)
 
 - Current source branch: `fix/vendor-navigation-and-multi-purchase-v0.0.54`.
