@@ -528,6 +528,29 @@ internal sealed class MainWindow : Window
         }
 
         ImGui.Spacing();
+        DrawSection("AutoDuty Leveling integration", "AutoDuty must already be running in its Leveling mode. Poetics Factory cannot read or change that mode; this confirmation is required before using the bridge.");
+        var autoDutyLevelingConfirmed = configuration.AutoDutyLevelingModeConfirmed;
+        if (ImGui.Checkbox("AutoDuty is running in Leveling mode", ref autoDutyLevelingConfirmed))
+        {
+            configuration.AutoDutyLevelingModeConfirmed = autoDutyLevelingConfirmed;
+            saveConfiguration();
+        }
+        ImGui.TextWrapped("Start only while outside a duty and with no duty queue active. The bridge pauses AutoDuty, exchanges the checked gear, then waits for you to equip the items before you resume. If Stylist gearset refresh is enabled and reports a completed update, AutoDuty resumes automatically.");
+        ImGui.TextWrapped(automation.AutoDutyGearStatus);
+        ImGui.BeginDisabled(!configuration.AutoDutyLevelingModeConfirmed || automation.IsRunning || !exchangeProfiles.IsLoggedIn || automation.AutoDutyGearExchangeActive);
+        if (ImGui.Button("Pause AutoDuty and exchange gear", new Vector2(300, 32)))
+        {
+            automation.StartAutoDutyGearExchange();
+        }
+        ImGui.EndDisabled();
+        ImGui.BeginDisabled(!automation.CanResumeAutoDuty);
+        if (ImGui.Button("Resume AutoDuty", new Vector2(220, 30)))
+        {
+            automation.ResumeAutoDutyAfterGearExchange();
+        }
+        ImGui.EndDisabled();
+
+        ImGui.Spacing();
         DrawSection("Stylist integration", "Optional gear manager integration with NightmareXIV Stylist.");
         var autoStylist = configuration.AutoRefreshGearsetsWithStylist;
         if (ImGui.Checkbox("Update all gearsets with Stylist before starting a farming loop", ref autoStylist))
