@@ -812,8 +812,11 @@ internal sealed unsafe class DutyAutomationController
         stopAfterCurrentDuty = false;
         intelligentLevelingPhase = IntelligentLevelingPhase.FarmingPoetics;
 
+        var intelligentFarmModeName = intelligentFarmMode == FarmingMode.NpcSupport
+            ? "NPC Duty Support"
+            : "Party Duty Finder";
         AutomaticLevelingStatus =
-            $"Insufficient Poetics. Automatically farming The Porta Decumana ({(intelligentFarmMode == FarmingMode.NpcSupport ? "NPC Duty Support" : "Party Duty Finder"})}): current {current}, target {target} after reserve.";
+            $"Insufficient Poetics. Automatically farming The Porta Decumana ({intelligentFarmModeName}): current {current}, target {target} after reserve.";
         Status = AutomaticLevelingStatus;
         log.Information(
             "Intelligent Leveling is farming The Porta Decumana for Poetics. Current {Current}, shortfall {Shortfall}, target {Target}, mode {Mode}.",
