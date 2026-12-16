@@ -58,6 +58,7 @@ public sealed class Plugin : IDalamudPlugin
         this.dutyState = dutyState;
 
         configuration = pluginInterface.GetPluginConfig() as PluginConfiguration ?? new PluginConfiguration();
+        configuration.AutoDutyLevelingModeConfirmed = false; // Reconfirm this runtime mode on every plugin load.
         configuration.PoeticsPurchaseThreshold = Math.Clamp(configuration.PoeticsPurchaseThreshold, 0, 2000);
         configuration.PoeticsReserve = Math.Clamp(configuration.PoeticsReserve, 0, 2000);
         configuration.RequeueDelaySeconds = Math.Clamp(configuration.RequeueDelaySeconds, 1, 120);
