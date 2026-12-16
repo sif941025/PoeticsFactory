@@ -1014,7 +1014,7 @@ internal sealed class ExchangeProfileManager
     /// Starts the production multi-vendor exchange for every checked Poetics item still
     /// missing. Used by both the Poetics threshold and the manual Gear action.
     /// </summary>
-    public bool StartGearExchangeWorkflow(out string message)
+    public bool StartGearExchangeWorkflow(out string message, int? gearLevelFilter = null)
     {
         message = string.Empty;
         WorkflowOutcome = GearWorkflowOutcome.NotStarted;
@@ -1057,6 +1057,7 @@ internal sealed class ExchangeProfileManager
         gearWorkflowVendorIds = Profiles
             .Where(profile => profile.IsBuiltInPreset &&
                               profile.CurrencyItemId == PoeticsVendorCatalog.CurrencyItemId &&
+                              (!gearLevelFilter.HasValue || profile.GearLevel == gearLevelFilter.Value) &&
                               profile.Items.Any(entry =>
                                   entry.Enabled &&
                                   IsSupportedPoeticsEntry(entry) &&
