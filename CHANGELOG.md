@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.49] - 2026-12-16 (Testing)
+
+- Replaced threshold-resume checks against user-facing status strings with explicit multi-vendor workflow outcomes: running, completed, no work, and failed.
+- Threshold farming resumes only for the explicit completed or no-work outcomes; failures and cancellations continue to leave farming paused.
+- Preserved the v0.0.48 farming loop and the v0.0.47 verified purchase core.
+- CI build/package success still does not prove the live farm → threshold → multi-vendor exchange → resume loop; in-game validation remains required.
+
 ## [0.0.48] - 2026-12-15 (Testing)
 
 - Fixed the missing continuation after a threshold-triggered multi-vendor gear exchange: the farming controller preserves the previously selected NPC Duty Support or Party Duty Finder mode, releases combat/TextAdvance/VNAV control during vendor travel, and resumes the same mode only after the exchange manager reports that every required vendor has completed.
