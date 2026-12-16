@@ -63,6 +63,7 @@ public sealed class Plugin : IDalamudPlugin
         configuration.PoeticsReserve = Math.Clamp(configuration.PoeticsReserve, 0, 2000);
         configuration.RequeueDelaySeconds = Math.Clamp(configuration.RequeueDelaySeconds, 1, 120);
         configuration.ExitDelaySeconds = Math.Clamp(configuration.ExitDelaySeconds, 0, 300);
+        configuration.IntelligentLevelingRepairThresholdPercent = Math.Clamp(configuration.IntelligentLevelingRepairThresholdPercent, 0, 99);
 
         if (configuration.Version < 2)
         {
@@ -116,6 +117,14 @@ public sealed class Plugin : IDalamudPlugin
             SaveConfiguration();
         }
 
+        if (configuration.Version < 10)
+        {
+            configuration.IntelligentLevelingRepairThresholdPercent =
+                Math.Clamp(configuration.IntelligentLevelingRepairThresholdPercent, 0, 99);
+            configuration.Version = 10;
+            SaveConfiguration();
+        }
+
         // Reconfirm this runtime mode on every plugin load.
         configuration.AutoDutyLevelingModeConfirmed = false;
 
@@ -132,6 +141,7 @@ public sealed class Plugin : IDalamudPlugin
         poeticsBalance = new PoeticsBalanceReader(log);
         var travelService = new LifestreamTravelService(pluginInterface, dataManager, log);
         gameDataCatalog = new GameDataCatalog(dataManager, log);
+        var levelingDutyRequirements = new LevelingDutyRequirementCatalog(dataManager);
         inclusionShopReader = new InclusionShopReader(gameGui, log, gameDataCatalog);
         var vendorShopOpener = new VendorShopOpener(clientState, objectTable, gameGui, log, gameDataCatalog, inclusionShopReader);
         var vendorNavigation = new VendorNavigationController(
@@ -154,6 +164,7 @@ public sealed class Plugin : IDalamudPlugin
             partyList,
             poeticsBalance,
             exchangeProfiles,
+            levelingDutyRequirements,
             pluginInterface,
             commandManager,
             SaveConfiguration);
@@ -171,7 +182,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.54 loaded. Native ButtonClick dispatch uses the validated listener and initialized AtkEventData payload; automation runs on IFramework.Update.");
+        log.Information("Poetics Factory v0.0.55 loaded. Intelligent Leveling checks AutoDuty duty iLvl requirements, calculates minimal Poetics upgrades, verifies equipment, and reuses AutoDuty repair during Porta Decumana farming.");
     }
 
     /// <summary>
@@ -215,7 +226,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         try
         {
-            configuration.Version = 7;
+            configuration.Version = 10;
             pluginInterface.SavePluginConfig(configuration);
         }
         catch (Exception ex)
