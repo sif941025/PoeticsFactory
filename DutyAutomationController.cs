@@ -1,8 +1,10 @@
 using System.Numerics;
 using Dalamud.Game.ClientState.Conditions;
+using Dalamud.Game.Command;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Party;
 using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Enums;
 using FFXIVClientStructs.FFXIV.Client.Game;
@@ -21,6 +23,8 @@ internal sealed unsafe class DutyAutomationController
     private const byte PartyMemberInCutsceneFlag = 0x10;
     private static readonly TimeSpan PhaseMinimumWait = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan CutsceneClearGrace = TimeSpan.FromSeconds(1.5);
+    private readonly IDalamudPluginInterface pluginInterface;
+    private readonly ICommandManager commandManager;
     private readonly DependencyMonitor dependencies;
     private readonly PluginConfiguration configuration;
     private readonly ICondition condition;
@@ -49,6 +53,8 @@ internal sealed unsafe class DutyAutomationController
     private bool stopAfterCurrentDuty;
     private bool thresholdTriggerSuppressed;
     private bool resumeAfterGearExchange;
+    private bool autoDutyPausedForGearExchange;
+    private bool autoDutyStylistRefreshRequested;
     private FarmingMode resumeFarmingMode;
     private bool commenceClicked;
     private DateTime lastQueueRequestUtc = DateTime.MinValue;
@@ -74,6 +80,9 @@ internal sealed unsafe class DutyAutomationController
 
     public bool IsRunning => enabled;
     public string Status { get; private set; } = "Stopped";
+    public string AutoDutyGearStatus { get; private set; } = "Enable the AutoDuty Leveling confirmation to use this integration.";
+    public bool AutoDutyGearExchangeActive => autoDutyPausedForGearExchange;
+    public bool CanResumeAutoDuty => autoDutyPausedForGearExchange && !exchangeProfiles.IsGearWorkflowRunning && !stylist.IsUpdatePending;
 
     public bool AutoAcceptDutyPop
     {
@@ -147,8 +156,12 @@ internal sealed unsafe class DutyAutomationController
         IPartyList partyList,
         PoeticsBalanceReader poeticsBalance,
         ExchangeProfileManager exchangeProfiles,
+        IDalamudPluginInterface pluginInterface,
+        ICommandManager commandManager,
         Action saveConfiguration)
     {
+        this.pluginInterface = pluginInterface;
+        this.commandManager = commandManager;
         this.dependencies = dependencies;
         this.configuration = configuration;
         this.condition = condition;
@@ -163,6 +176,174 @@ internal sealed unsafe class DutyAutomationController
         this.poeticsBalance = poeticsBalance;
         this.exchangeProfiles = exchangeProfiles;
         this.saveConfiguration = saveConfiguration;
+    }
+
+    public bool StartAutoDutyGearExchange()
+    {
+        if (!configuration.AutoDutyLevelingModeConfirmed)
+        {
+            AutoDutyGearStatus = "Confirm that AutoDuty is actively running in Leveling mode before starting this exchange.";
+            return false;
+        }
+
+        if (!clientState.IsLoggedIn)
+        {
+            AutoDutyGearStatus = "Log in before starting the AutoDuty gear exchange.";
+            return false;
+        }
+
+        if (enabled || resumeAfterGearExchange || autoDutyPausedForGearExchange ||
+            exchangeProfiles.IsGearWorkflowRunning)
+        {
+            AutoDutyGearStatus = "Another farming or gear exchange workflow is already active.";
+            return false;
+        }
+
+        if (condition[ConditionFlag.BoundByDuty])
+        {
+            AutoDutyGearStatus = "Finish the current duty before starting the AutoDuty gear exchange.";
+            return false;
+        }
+
+        var gameMain = GameMain.Instance();
+        if (gameMain == null || gameMain->QueueInfo->QueueState != ContentsFinderQueueState.None)
+        {
+            AutoDutyGearStatus = "AutoDuty or Duty Finder still has an active queue. Wait until you are outside the duty queue.";
+            return false;
+        }
+
+        try
+        {
+            var isLooping = pluginInterface.GetIpcSubscriber<bool>("AutoDuty.IsLooping");
+            if (!isLooping.HasFunction || !isLooping.InvokeFunc())
+            {
+                AutoDutyGearStatus = "AutoDuty is not running a loop. Start AutoDuty in Leveling mode first.";
+                return false;
+            }
+        }
+        catch (Exception ex)
+        {
+            AutoDutyGearStatus = "AutoDuty status IPC is unavailable. Check that AutoDuty is enabled and loaded.";
+            log.Warning(ex, "Could not read AutoDuty.IsLooping before the gear exchange.");
+            return false;
+        }
+
+        try
+        {
+            commandManager.ProcessCommand("/ad pause");
+        }
+        catch (Exception ex)
+        {
+            AutoDutyGearStatus = "Could not pause AutoDuty. No gear exchange was started.";
+            log.Warning(ex, "Could not dispatch /ad pause before the AutoDuty gear exchange.");
+            return false;
+        }
+
+        autoDutyPausedForGearExchange = true;
+        autoDutyStylistRefreshRequested = false;
+        if (!exchangeProfiles.StartGearExchangeWorkflow(out var message))
+        {
+            AutoDutyGearStatus = $"AutoDuty was paused, but the gear exchange did not start: {message}";
+            ResumeAutoDutyAfterGearExchange();
+            return false;
+        }
+
+        AutoDutyGearStatus = "AutoDuty paused. Exchanging the checked gear across the required Poetics vendors.";
+        log.Information("Paused AutoDuty outside duty and started the selected Poetics gear exchange.");
+        return true;
+    }
+
+    public bool ResumeAutoDutyAfterGearExchange()
+    {
+        if (!autoDutyPausedForGearExchange)
+        {
+            AutoDutyGearStatus = "AutoDuty is not paused by the Poetics Factory gear exchange.";
+            return false;
+        }
+
+        if (exchangeProfiles.IsGearWorkflowRunning)
+        {
+            AutoDutyGearStatus = "Wait for the gear exchange to finish before resuming AutoDuty.";
+            return false;
+        }
+
+        if (stylist.IsUpdatePending)
+        {
+            AutoDutyGearStatus = "Wait for Stylist to finish updating gearsets before resuming AutoDuty.";
+            return false;
+        }
+
+        try
+        {
+            commandManager.ProcessCommand("/ad resume");
+            autoDutyPausedForGearExchange = false;
+            autoDutyStylistRefreshRequested = false;
+            AutoDutyGearStatus = "AutoDuty resumed. Its Leveling mode remains controlled by AutoDuty.";
+            log.Information("Resumed AutoDuty after the Poetics gear exchange.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            AutoDutyGearStatus = "Could not resume AutoDuty. Use /ad resume after checking the AutoDuty window.";
+            log.Warning(ex, "Could not dispatch /ad resume after the Poetics gear exchange.");
+            return false;
+        }
+    }
+
+    private void UpdateAutoDutyGearExchange()
+    {
+        if (!autoDutyPausedForGearExchange || exchangeProfiles.IsGearWorkflowRunning)
+            return;
+
+        if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.NoWork)
+        {
+            AutoDutyGearStatus = "No missing checked gear needed a purchase. Resuming AutoDuty.";
+            ResumeAutoDutyAfterGearExchange();
+            return;
+        }
+
+        if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.Failed)
+        {
+            AutoDutyGearStatus = $"Gear exchange failed. Review the exchange status, then resume AutoDuty when ready. {exchangeProfiles.GearWorkflowStatus}";
+            return;
+        }
+
+        if (exchangeProfiles.WorkflowOutcome != ExchangeProfileManager.GearWorkflowOutcome.Completed)
+            return;
+
+        if (!configuration.AutoRefreshGearsetsWithStylist)
+        {
+            AutoDutyGearStatus = "Gear exchange completed. Equip the new items, then resume AutoDuty.";
+            return;
+        }
+
+        if (!autoDutyStylistRefreshRequested)
+        {
+            if (!stylist.TryBeginUpdateAll(out var message))
+            {
+                AutoDutyGearStatus = $"Gear exchange completed. Equip the new items manually, then resume AutoDuty. {message}";
+                return;
+            }
+
+            autoDutyStylistRefreshRequested = true;
+            AutoDutyGearStatus = stylist.Status;
+            return;
+        }
+
+        if (stylist.IsUpdatePending)
+        {
+            AutoDutyGearStatus = stylist.Status;
+            return;
+        }
+
+        if (stylist.Status.Contains("finished updating gearsets", StringComparison.OrdinalIgnoreCase))
+        {
+            AutoDutyGearStatus = "Stylist refreshed the gearsets. Resuming AutoDuty Leveling.";
+            ResumeAutoDutyAfterGearExchange();
+            return;
+        }
+
+        AutoDutyGearStatus = $"Check the gearsets, then resume AutoDuty when ready. {stylist.Status}";
     }
 
     public bool Start(FarmingMode mode)
@@ -358,6 +539,8 @@ internal sealed unsafe class DutyAutomationController
 
     public void Update()
     {
+        UpdateAutoDutyGearExchange();
+
         // Continue monitoring the exchange after farming has released its game controls.
         if (resumeAfterGearExchange)
         {
