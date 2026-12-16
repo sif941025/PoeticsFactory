@@ -17,6 +17,7 @@ namespace PoeticsFactory;
 internal sealed unsafe class DutyAutomationController
 {
     private const uint PortaDecumanaContentId = 830;
+    private const uint PortaDecumanaTerritoryId = 348;
     private const byte PartyMemberInCutsceneFlag = 0x10;
     private static readonly TimeSpan PhaseMinimumWait = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan CutsceneClearGrace = TimeSpan.FromSeconds(1.5);
@@ -200,11 +201,15 @@ internal sealed unsafe class DutyAutomationController
         var queueState = contentsFinder == null ? ContentsFinderQueueState.None : contentsFinder->QueueInfo.QueueState;
         var gameMain = GameMain.Instance();
         var currentContentId = gameMain == null ? 0 : gameMain->CurrentContentFinderConditionId;
+        var currentTerritoryId = clientState.TerritoryType;
         var inDuty = condition[ConditionFlag.BoundByDuty] || queueState == ContentsFinderQueueState.InContent;
         var humanPartyCount = partyList.Count(member => member.ContentId != 0);
+        var isPortaDecumana =
+            currentContentId == PortaDecumanaContentId ||
+            currentTerritoryId == PortaDecumanaTerritoryId;
         var continuingSoloPortaDecumana =
             inDuty &&
-            currentContentId == PortaDecumanaContentId &&
+            isPortaDecumana &&
             humanPartyCount == 1;
 
         if (inDuty && !continuingSoloPortaDecumana)
@@ -212,6 +217,9 @@ internal sealed unsafe class DutyAutomationController
             Status = humanPartyCount > 1
                 ? "Cannot start inside a multiplayer duty. Finish or leave the duty first."
                 : "In-duty start is available only in a verified solo run of The Porta Decumana.";
+            log.Information(
+                "Blocked in-duty farming start. ContentFinderCondition {ContentId}; TerritoryType {TerritoryId}; human party members {HumanPartyCount}.",
+                currentContentId, currentTerritoryId, humanPartyCount);
             return false;
         }
 
