@@ -878,6 +878,7 @@ internal sealed class ExchangeProfileManager
                 return;
             }
 
+            var item = catalog.FindItem(itemId);
             var listing = FindShopListing(itemId);
             if (listing == null)
             {
