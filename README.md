@@ -6,9 +6,9 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.47` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.52` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
-**v0.0.47 Currency Exchange callback fix:** `FireCallback()` returning `false` no longer aborts a purchase request. The callback result is logged for diagnostics; the purchase state machine instead waits for the live item-bearing confirmation dialog, validates the item ID, localized name, Poetics currency and exact total cost, then dispatches the registered native Yes event. A purchase is counted only after both the Poetics deduction and inventory increase are verified. The v0.0.46 native event validation and `IFramework.Update` execution context are retained.
+**v0.0.52 testing update:** the Gear planner now clears selections across every saved job and gear page, groups jobs by role, fixes solo NPC-duty continuation when the party list omits the local player, and adds an opt-in AutoDuty Leveling gear-exchange bridge. The bridge requires AutoDuty to be actively looping in Leveling mode; after verified purchases it waits for Stylist gearset refresh or manual equipment confirmation before resuming. Live in-game validation is still pending.
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
@@ -21,7 +21,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.47` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.52` |
 
 ## Features
 
@@ -30,11 +30,12 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - Provides farming thresholds and reserve settings.
 - Includes the five primary Poetics gear vendors and map positions: Auriana (Ironworks), Hismena (Shire), Enna (Scaevan), Aymark (Cryptlurker) and Cihanti (Credendum). Standard gear planning requires no manual NPC recording.
 - Searches item names from the active game data language (Japanese, English, German or French) and keeps Item IDs internal.
-- Plans Poetics equipment globally by combat job (excluding limited jobs such as Blue Mage), equipment level (50/60/70/80/90), item level and slot; each checked item is automatically assigned to the correct built-in vendor.
+- Plans Poetics equipment globally by combat job (excluding limited jobs such as Blue Mage), with jobs grouped by role, equipment level (50/60/70/80/90), item level and slot; each checked item is automatically assigned to the correct built-in vendor.
 - Fixes equipment target quantity to one; non-equipment items can use custom target quantities.
 - Scans the currently open Item Exchange page, matches live offers to selected items, and calculates inventory gaps and currency costs.
 - Starts a multi-vendor gear exchange automatically when the configured Poetics trigger is reached: it finishes the current duty, stops re-queueing, visits each built-in vendor needed by the checked gear list, switches Weapons / Armor / Accessories tabs, purchases missing items and verifies inventory.
 - Provides one production entry point for an immediate selected-gear exchange across all required vendors, as well as the configured Poetics threshold trigger.
+- Adds an opt-in AutoDuty Leveling bridge: outside any duty or queue, it pauses an active AutoDuty loop, exchanges selected gear, then resumes automatically only after Stylist reports a completed gearset update; otherwise the player equips the items and resumes manually. The user must enable AutoDuty's Leveling mode first; its current public API does not expose that setting.
 - Removes the separate Developer Tools window and single-item/live-offer test controls. Purchase actions replay the native event registered on the actual button, require the UI addon to be fully loaded, and verify both the Poetics deduction and delivered inventory item before reporting success.
 - Uses cutscene-aware VNAV approach and hands movement back to BossMod.
 - Supports role-based commendation in Party mode.
@@ -77,11 +78,13 @@ Both SIF Shifts plugins use the same custom repository URL.
 
 ## Built-in vendor routing
 
-The Gear tab is a global checklist. It assigns each augmented item to the correct preconfigured primary vendor automatically. The Exchange tab lists those five vendor profiles; when the player targets one of the known NPCs and opens its Item Exchange window, the matching profile is selected automatically. Custom vendor recording remains optional for non-standard exchanges.
+The Gear tab is a global checklist with bulk selection for the current filters, a clear-all action across every saved job/level/slot/vendor, per-item remaining quantities, and default protection against buying gear already owned. Normal gear is limited to one owned copy and rings to two; turn off protection to request extras. Each selected item is assigned to its built-in vendor automatically. The Exchange tab lists those five vendor profiles; when the player targets a known NPC and opens its Item Exchange window, the matching profile is selected automatically.
 
-When the configured Poetics trigger is reached, the farming controller completes the current duty and stops re-queueing. The exchange controller then visits each required vendor (Lv.50–90), purchases the checked items that are still missing, switches the relevant shop pages and verifies both the Poetics deduction and inventory delivery. The Gear tab also provides a production action to start the same selected-gear exchange immediately. The farming loop remains stopped after exchange completion.
+When the configured Poetics trigger is reached, the farming controller completes the current duty and stops re-queueing. The exchange controller then visits each required vendor (Lv.50–90), purchases the checked items that are still missing, switches the relevant shop pages and verifies both the Poetics deduction and inventory delivery. The Gear tab also provides a production action to start the same selected-gear exchange immediately. The previously selected farming mode resumes automatically after the complete exchange workflow is verified.
 
-The vendor map positions also support nearest-aetheryte lookup through Lifestream. When the Poetics trigger is reached, the plugin finishes the current duty, stops the farming loop, then automatically travels to the required vendors and exchanges the checked items. Farming remains stopped after the exchange completes; restarting the farming loop is a manual action.
+The vendor map positions also support nearest-aetheryte lookup through Lifestream. When the Poetics trigger is reached, the plugin finishes the current duty, stops the farming loop, then automatically travels to the required vendors and exchanges the checked items. After all required vendor exchanges are verified, the previous farming mode resumes automatically. If an exchange fails or is cancelled, farming remains paused and reports the reason.
+
+When starting inside an ongoing duty, the plugin allows continuation after verifying The Porta Decumana and no more than one human player; this also handles Duty Support lists that omit the local player. Multiplayer duties remain blocked. A blocked status displays the detected content ID, territory ID and human-player count. In-game validation of this path and the new purchase-count protections is still required.
 
 ## Runtime integrations
 
@@ -89,7 +92,7 @@ The vendor map positions also support nearest-aetheryte lookup through Lifestrea
 - **vnavmesh** — navigation service.
 - **TextAdvance** — external-control IPC temporarily enables dialogue skipping and cutscene skip confirmation while the farming loop is active, then releases control. Other settings remain user-configured.
 - **NightmareXIV Stylist** — optional gearset refresh. It only refreshes using items already available to the character.
-- **AutoDuty** — not a dependency.
+- **AutoDuty** — optional gear-exchange bridge; the user must select Leveling mode in AutoDuty. Poetics Factory cannot read or toggle that mode through AutoDuty's current public API.
 
 ## Limitations and testing status
 
@@ -97,7 +100,7 @@ The vendor map positions also support nearest-aetheryte lookup through Lifestrea
 - Currency Exchange purchases use the native item-bearing SelectYesno data (item ID and item name fields). Before confirming, the plugin verifies the requested item ID (including the client's +500,000 encoded form), localized item name, Poetics currency wording (including English singular/plural) and exact total cost, then replays the native event registered on the actual Yes button through the owning Addon's ReceiveEvent. The prompt must be fully loaded before this is attempted. The automatic state machine no longer depends on the NPC remaining targeted after a request. If the game closes the parent shop after a confirmed purchase, the plugin reopens that vendor's exchange before processing the next queued item. A zero-cost or mismatched prompt is left untouched, and purchase requests are never resent automatically.
 - The planner identifies augmented Poetics gear through stable game Item IDs and uses the current client language only for display. Unaugmented legacy pieces are not offered as direct Poetics shop purchases.
 - Stylist does not purchase missing items.
-- CI build/package success is not the same as live-client validation. Duty registration, cutscene detection, VNAV-to-BossMod hand-off, TextAdvance control ownership and Stylist hand-off still require in-game testing.
+- CI build/package success is not the same as live-client validation. Duty registration, solo-duty continuation, the AutoDuty pause/exchange/resume bridge, cutscene detection, VNAV-to-BossMod hand-off, TextAdvance control ownership and Stylist hand-off still require in-game testing.
 
 ## Build from source
 
@@ -124,23 +127,25 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941
 
 Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
 
-**目前測試版本：** `v0.0.47` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+**目前測試版本：** `v0.0.52` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
 
 ### 功能
 
 - 透過 Party Duty Finder 或 NPC Duty Support 執行終末神殿。
 - 顯示即時詩學點數。
 - 提供農場門檻、保留數量與裝備策略設定。
+- Gear 頁可跨所有職業、等級、欄位及商人一次清除勾選，職業下拉選單依職能分組。
 - 支援過場判斷、VNAV 接近 Boss，再交由 BossMod 接手移動。
 - Party 模式支援職能推薦。
 - 可選擇整合 NightmareXIV Stylist 更新裝備套裝。
+- 新增 AutoDuty 練等整合：需先在 AD 開啟並運行 Leveling 模式。副本外、且沒有排隊時，Poetics Factory 可暫停 AD、兌換已勾選裝備；Stylist 確認已更新套裝後會自動恢復 AD，否則需手動換裝後按「Resume AutoDuty」。
 - 提供 `/pf`、`/pf status`、`/pf start npc`、`/pf start party`、`/pf stop` 指令。
 
 ### 內建詩學商人與裝備規劃
 
 Gear 頁籤是一份全局裝備清單，不需要手動記錄或選擇 NPC。插件內建五個主要詩學裝備商人：Lv.50 Auriana（Ironworks／Mor Dhona）、Lv.60 Hismena（Shire／Idyllshire）、Lv.70 Enna（Scaevan／Rhalgr's Reach）、Lv.80 Aymark（Cryptlurker／Eulmore）、Lv.90 Cihanti（Credendum／Radz-at-Han）。勾選裝備時，會依裝備系列、需求等級與 Item ID 自動分配到正確商人。
 
-內建商人座標可供 Lifestream 查找最近乙太之光；「詩學門檻 → 離開副本 → 傳送 → VNAV 接近 NPC → 兌換 → 恢復刷本」完整自動流程尚未實作。
+內建商人座標可供 Lifestream 查找最近乙太之光；詩學門檻觸發或手動啟動後，插件會完成離開副本、傳送、VNAV 接近 NPC、跨商人兌換及恢復流程。
 
 ### 相依插件
 
@@ -148,13 +153,13 @@ Gear 頁籤是一份全局裝備清單，不需要手動記錄或選擇 NPC。�
 - **vnavmesh**：尋路服務。
 - **TextAdvance**：透過 External Control IPC，在農場流程執行期間暫時啟用對話跳過與過場確認，停止後釋放控制權；其他設定仍由使用者自行管理。
 - **NightmareXIV Stylist**：選用的裝備套裝更新功能。
-- **AutoDuty**：不是必要相依插件。
+- **AutoDuty**：選用的整合插件。必須先在 AutoDuty 選擇練等模式；目前公開介面無法讀取或切換此模式。整合功能會在副本外暫停 AD，兌換裝備後等待 Stylist 更新套裝或使用者確認已手動換裝，再恢復 AD。
 
 ### 目前已實作的兌換功能
 
 - 五個內建詩學商人均有預設 NPC Base ID、所在區域與導航位置；可從 Exchange 頁選擇商人，使用 Lifestream 前往最近乙太之光，再由 VNAV 接近 NPC 前方的互動位置。只會在實際互動距離內與 NPC 互動。
 - 使用當前遊戲客戶端語言的遊戲資料搜尋物品名稱（日／英／德／法）；Item ID 僅供程式內部比對，不需要使用者輸入。
-- Gear 頁籤可依戰鬥職業、裝備等級 50／60／70／80／90 與裝備欄位篩選，勾選要加入兌換清單的項目。
+- Gear 頁籤可依職能分組的戰鬥職業、裝備等級 50／60／70／80／90 與裝備欄位篩選，勾選要加入兌換清單的項目；「清除全部選擇」會清空所有職業、等級、欄位及商人的勾選。
 - 裝備目標數量固定為 1；非裝備道具可自訂目標持有數量。
 - 讀取目前開啟的 Item Exchange 頁面，將清單中的商品與選取的 Item 對應，計算缺少數量及目前兌換貨幣成本。
 - 當詩學數量達到「Start purchase at Poetics」門檻時，會先完成目前副本並停止下一輪排隊，再依勾選清單自動前往需要的詩學商人，逐站開啟交易介面、切換分頁、兌換尚未持有的裝備並驗證背包數量。

@@ -58,6 +58,7 @@ public sealed class Plugin : IDalamudPlugin
         this.dutyState = dutyState;
 
         configuration = pluginInterface.GetPluginConfig() as PluginConfiguration ?? new PluginConfiguration();
+        configuration.AutoDutyLevelingModeConfirmed = false; // Reconfirm this runtime mode on every plugin load.
         configuration.PoeticsPurchaseThreshold = Math.Clamp(configuration.PoeticsPurchaseThreshold, 0, 2000);
         configuration.PoeticsReserve = Math.Clamp(configuration.PoeticsReserve, 0, 2000);
         configuration.RequeueDelaySeconds = Math.Clamp(configuration.RequeueDelaySeconds, 1, 120);
@@ -99,6 +100,17 @@ public sealed class Plugin : IDalamudPlugin
             SaveConfiguration();
         }
 
+        if (configuration.Version < 8)
+        {
+            // v0.0.52 requires a fresh confirmation before controlling an AutoDuty loop.
+            configuration.AutoDutyLevelingModeConfirmed = false;
+            configuration.Version = 8;
+            SaveConfiguration();
+        }
+
+        // Reconfirm this runtime mode on every plugin load.
+        configuration.AutoDutyLevelingModeConfirmed = false;
+
         // Blue Mage (ClassJob row 36) is not supported by the standard Poetics gear planner.
         if (configuration.SelectedGearJobId == 36)
         {
@@ -134,6 +146,8 @@ public sealed class Plugin : IDalamudPlugin
             partyList,
             poeticsBalance,
             exchangeProfiles,
+            pluginInterface,
+            commandManager,
             SaveConfiguration);
 
         mainWindow = new MainWindow(configuration, dependencies, automation, poeticsBalance, stylist, exchangeProfiles, SaveConfiguration);
@@ -149,7 +163,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.46 loaded. Native ButtonClick dispatch uses the validated listener and initialized AtkEventData payload; automation runs on IFramework.Update.");
+        log.Information("Poetics Factory v0.0.52 loaded. Native ButtonClick dispatch uses the validated listener and initialized AtkEventData payload; automation runs on IFramework.Update.");
     }
 
     /// <summary>

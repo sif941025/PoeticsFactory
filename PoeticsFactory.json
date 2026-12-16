@@ -2,12 +2,12 @@
   "Author": "SIF Shifts",
   "Name": "Poetics Factory",
   "InternalName": "PoeticsFactory",
-  "AssemblyVersion": "0.0.47.0",
-  "Description": "Poetics-only gear exchange for all five built-in vendor levels with strict item-level routing, automatic vendor/page selection, validated native ButtonClick dispatch, diagnostic-only Currency Exchange callback return handling, item-verified native confirmation and inventory verification. Game automation runs on IFramework.Update; UiBuilder.Draw only renders the plugin window.",
+  "AssemblyVersion": "0.0.52.0",
+  "Description": "Poetics farming and gear exchange with Duty Support solo continuation, role-sorted gear planning, global selection clearing, quantities and owned-gear protection.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "RepoUrl": "https://github.com/sif941025/PoeticsFactory",
-  "Punchline": "Poetics farming with preconfigured gear vendors and live currency tracking.",
+  "Punchline": "Poetics farming, gear planning and optional AutoDuty Leveling exchange support.",
   "Tags": [
     "utility",
     "duty"

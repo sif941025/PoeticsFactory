@@ -1,5 +1,46 @@
 # Changelog
 
+## [0.0.52] - 2026-12-16 (Testing)
+
+- Add a global Gear planner action that clears selected items across every saved job, gear level, slot and vendor while preserving per-item target quantities.
+- Group combat jobs by tank, healer, melee DPS, physical ranged DPS and magical ranged DPS.
+- Fix solo Duty Support continuation when the game reports zero human party-list entries; multiplayer and other duties remain blocked.
+- Show the detected ContentFinderCondition ID, TerritoryType ID and human-player count in the blocked status for diagnosis.
+- Add an opt-in AutoDuty gear-exchange bridge using AutoDuty's public `/ad pause` and `/ad resume` commands and its `IsLooping` IPC. It only starts outside a duty and an active queue; the player must confirm AutoDuty is actively looping in Leveling mode because the current public IPC cannot read or switch that mode.
+- After verified gear purchases, AutoDuty stays paused until Stylist reports a completed gearset refresh or the player equips items and presses Resume AutoDuty.
+
+## [0.0.51] - 2026-12-16 (Testing)
+
+- Fix solo Duty Support start detection: accept The Porta Decumana's TerritoryType ID when the current ContentFinderCondition ID is unset.
+- Keep the one-human-player requirement; multiplayer and all other in-progress duties remain blocked.
+- Add an in-duty diagnostic log with content ID, territory ID and human party count for future troubleshooting.
+- Retain the v0.0.50 bulk gear selection, per-item remaining quantities and owned-gear protection.
+- Live in-game confirmation of the Duty Support fallback remains pending.
+
+## [0.0.50] - 2026-12-16 (Testing)
+
+- Allow starting the farming loop during a verified solo run of The Porta Decumana; multiplayer duties and other in-progress duties remain blocked.
+- Add select-all and clear-selection actions for the current Gear planner filters.
+- Add a remaining-to-acquire quantity for each gear item. Verified inventory delivery reduces the remaining count automatically.
+- Add default owned-gear protection: one copy for normal gear and up to two copies for rings. Players can turn it off and request extra copies.
+- Preserve saved equipment targets during profile migration so quantities are not reset.
+- CI build/package validation does not replace in-game validation of solo-duty continuation, quantities, bulk actions, duplicate protection and ring handling.
+
+## [0.0.49] - 2026-12-16 (Testing)
+
+- Replaced threshold-resume checks against user-facing status strings with explicit multi-vendor workflow outcomes: running, completed, no work, and failed.
+- Threshold farming resumes only for the explicit completed or no-work outcomes; failures and cancellations continue to leave farming paused.
+- Preserved the v0.0.48 farming loop and the v0.0.47 verified purchase core.
+- CI build/package success still does not prove the live farm → threshold → multi-vendor exchange → resume loop; in-game validation remains required.
+
+## [0.0.48] - 2026-12-15 (Testing)
+
+- Fixed the missing continuation after a threshold-triggered multi-vendor gear exchange: the farming controller preserves the previously selected NPC Duty Support or Party Duty Finder mode, releases combat/TextAdvance/VNAV control during vendor travel, and resumes the same mode only after the exchange manager reports that every required vendor has completed.
+- A threshold run with no checked missing gear is treated as a successful no-op and automatically resumes farming.
+- If the exchange cannot start, fails at a vendor, or is manually cancelled, farming remains paused and reports the exchange state; it does not silently resume with unchecked/unpurchased gear.
+- Added a threshold latch: after triggering, the threshold is not triggered again until the live Poetics balance falls below the configured threshold. This prevents an empty exchange from causing a farm/exchange loop after every duty.
+- Preserved v0.0.47's validated Currency Exchange request, native confirmation, exact Poetics deduction and inventory-increase verification.
+
 ## [0.0.47] - 2026-12-15 (Testing)
 
 - Fixed the Currency Exchange purchase-request gate seen in the user's in-game capture: the game opened the exact item-bearing purchase confirmation while `FireCallback()` returned `false`, but v0.0.46 treated that boolean as a definitive rejection and exited before the automatic confirmation state could run.

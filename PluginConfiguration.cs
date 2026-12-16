@@ -6,7 +6,7 @@ internal enum FarmingMode { NpcSupport = 0, PartyFinder = 1 }
 
 internal sealed class PluginConfiguration : IPluginConfiguration
 {
-    public int Version { get; set; } = 7;
+    public int Version { get; set; } = 8;
     public FarmingMode SelectedFarmingMode { get; set; } = FarmingMode.NpcSupport;
     public bool AutoAcceptDutyPop { get; set; } = true;
     public bool AutoRefreshGearsetsWithStylist { get; set; } = false;
@@ -26,6 +26,8 @@ internal sealed class PluginConfiguration : IPluginConfiguration
     public int SelectedGearLevel { get; set; } = 90;
     public string SelectedGearSlot { get; set; } = "All";
     public string GearSearchQuery { get; set; } = string.Empty;
+    public bool ProtectOwnedGear { get; set; } = true;
+    public bool AutoDutyLevelingModeConfirmed { get; set; }
     public string ExchangeItemSearchQuery { get; set; } = string.Empty;
     public bool RiskAcknowledged { get; set; }
 }
