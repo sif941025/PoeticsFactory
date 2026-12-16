@@ -7,7 +7,7 @@ internal enum GearPurchaseStrategy { LevelingUpgrade = 0, Collection = 1 }
 
 internal sealed class PluginConfiguration : IPluginConfiguration
 {
-    public int Version { get; set; } = 6;
+    public int Version { get; set; } = 7;
     public FarmingMode SelectedFarmingMode { get; set; } = FarmingMode.NpcSupport;
     public bool AutoAcceptDutyPop { get; set; } = true;
     public bool AutoRefreshGearsetsWithStylist { get; set; } = false;

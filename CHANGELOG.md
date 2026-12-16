@@ -1,5 +1,56 @@
 # Changelog
 
+## [0.0.21] - 2026-12-15 (Testing)
+
+- Prefer the five built-in Poetics vendor profiles over older manually recorded profiles when the same known NPC is targeted.
+- Preserve and migrate existing saved augmented Poetics gear selections into the built-in vendor profiles without requiring users to reselect items.
+
+## [0.0.20] - 2026-12-15 (Testing)
+
+- Added built-in Poetics vendor locations for Ironworks, Shire, Scaevan, Cryptlurker and Credendum equipment.
+- Preconfigured the five primary Tomestone of Poetics exchange NPCs: Auriana, Hismena, Enna, Aymark and Cihanti. Each sells the matching standard gear family, including weapons, armor and accessories.
+- Gear selections no longer require a manually recorded NPC; each item is routed to the correct built-in vendor profile by gear family and level.
+- Added a stable game Item ID catalog for augmented Poetics gear so vendor routing works independently of the client display language; unaugmented legacy gear is excluded from direct-purchase candidates.
+- Added built-in map positions and runtime conversion to world coordinates for nearest-aetheryte lookup through Lifestream.
+- Preserved manually recorded custom vendor profiles for non-standard exchange items.
+
+## [0.0.19] - 2026-12-15 (Testing)
+
+- Prevents gear checkbox flicker when no vendor profile is selected by disabling selection and showing the required action.
+- Keeps add/remove feedback visible instead of losing it on the next UI frame.
+- Makes the complete item-name label clickable.
+
+## [0.0.18] - 2026-12-15 (Testing)
+
+- Keeps gear search results stable while adding or disabling selected equipment.
+- Uses stable per-item checkbox IDs and displays item names independently of the checkbox control.
+- Unchecking an item disables it in the saved gear plan instead of deleting the profile entry.
+
+## [0.0.17] - 2026-12-15 (Testing)
+
+- Fixed gear planner selection so the item name is part of the clickable checkbox label.
+- Displays feedback when an item is added to or removed from the selected vendor profile.
+- Groups gear search results by item level, highest item level first.
+
+## [0.0.16] - 2026-12-15 (Testing)
+
+- Removed Blue Mage from the standard combat-job gear planner because it is a limited job and does not use the normal Poetics gear progression.
+- Added equipment item-level (iLvl) display alongside required character level in gear search results and item suggestions.
+- Added a dedicated Developer Tools window, accessible when Developer Mode is enabled.
+- Added developer execution controls to scan the live Item Exchange window, refresh game item data, test saved gear/profile entries, and request single-item live-offer confirmations.
+- Developer exchange tests continue to use the game's native confirmation dialog and require manual in-game confirmation.
+
+# Changelog
+
+## [0.0.15] - 2026-12-15 (Testing)
+
+- Added normal-mode automatic purchasing for enabled exchange-list items on the currently visible Item Exchange page.
+- Automatically requests and confirms the native exchange dialog, then verifies an inventory increase before proceeding to the next purchase.
+- Added safeguards for login, selected vendor identity, territory, live shop availability, currency reserve, quantity limits, timeouts and manual stop.
+- Keeps Developer Mode separate: its individual test purchases still open the native confirmation without auto-confirming.
+- Fixed configuration saves to retain schema version 6.
+
+
 ## [0.0.14] - 2026-12-15 (Testing)
 
 - Removed NPC approach waypoint capture, VNAV navigation and VNAV stop-range controls from exchange profiles. Users walk to the vendor and open its exchange window themselves.

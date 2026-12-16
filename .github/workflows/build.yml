@@ -1,0 +1,102 @@
+name: Build Poetics Factory
+
+on:
+  push:
+    branches:
+      - main
+      - feature/automatic-exchange-purchasing
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Dalamud API 15 development assemblies
+        shell: pwsh
+        run: |
+          $dalamudDir = Join-Path $env:APPDATA 'XIVLauncher\addon\Hooks\dev'
+          New-Item -ItemType Directory -Force -Path $dalamudDir | Out-Null
+          Invoke-WebRequest -Uri 'https://goatcorp.github.io/dalamud-distrib/latest.zip' -OutFile 'dalamud-dev.zip'
+          Expand-Archive -Path 'dalamud-dev.zip' -DestinationPath $dalamudDir -Force
+          Remove-Item 'dalamud-dev.zip'
+          if (-not (Test-Path (Join-Path $dalamudDir 'Dalamud.dll'))) {
+            throw "Dalamud.dll was not found in $dalamudDir after extracting the official distribution."
+          }
+
+      - name: Restore and build
+        run: dotnet build PoeticsFactory.csproj --configuration Release
+
+      - name: Verify packaged plugin
+        shell: pwsh
+        run: |
+          $package = 'bin/Release/PoeticsFactory/latest.zip'
+          if (-not (Test-Path $package)) {
+            throw "DalamudPackager output not found at $package"
+          }
+          $manifest = 'bin/Release/PoeticsFactory/PoeticsFactory.json'
+          if (-not (Test-Path $manifest)) {
+            throw "Plugin manifest not found at $manifest"
+          }
+          $manifestData = Get-Content $manifest -Raw | ConvertFrom-Json
+          if ($manifestData.AssemblyVersion -ne '0.0.21.0') {
+            throw "Manifest AssemblyVersion mismatch: $($manifestData.AssemblyVersion)"
+          }
+          if (-not (Test-Path 'bin/Release/PoeticsFactory.dll')) {
+            throw "Build output DLL not found at bin/Release/PoeticsFactory.dll."
+          }
+          Copy-Item $package 'poetics-factory-latest.zip' -Force
+
+      - name: Upload testing plugin package
+        uses: actions/upload-artifact@v4
+        with:
+          name: PoeticsFactory-v0.0.21
+          path: poetics-factory-latest.zip
+          if-no-files-found: error
+
+      - name: Move testing tag to this commit
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/automatic-exchange-purchasing'
+        shell: pwsh
+        run: |
+          git tag --force poetics-v0.0.21 $env:GITHUB_SHA
+          git push origin --force refs/tags/poetics-v0.0.21
+
+      - name: Create GitHub Release and upload plugin package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/automatic-exchange-purchasing'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: poetics-v0.0.21
+          name: Poetics Factory v0.0.21
+          target_commitish: ${{ github.sha }}
+          body: |
+            Poetics Factory v0.0.21 testing release.
+
+            - Automatic Poetics gear exchange for the currently visible Item Exchange page.
+            - Poetics threshold stops further duty re-queueing after the current duty.
+            - Preconfigured primary Poetics vendors: Auriana, Hismena, Enna, Aymark and Cihanti.
+            - Global gear checklist that routes augmented Ironworks, Shire, Scaevan, Cryptlurker and Credendum items to the correct vendor.
+            - Localized display backed by stable game Item IDs.
+            - Built-in vendor map coordinates and nearest-aetheryte lookup through Lifestream.
+            - Gear planner, item-level display, and developer testing tools.
+          files: poetics-factory-latest.zip
+          overwrite_files: true
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true

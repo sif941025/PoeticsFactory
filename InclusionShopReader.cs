@@ -148,6 +148,7 @@ internal sealed class InclusionShopReader
                     return false;
                 }
 
+                // InclusionShop's selection callback is event 14 with the listing index and quantity.
                 var values = stackalloc AtkValue[3];
                 values[0] = new AtkValue { Type = AtkValueType.Int, Int = 14 };
                 values[1] = new AtkValue { Type = AtkValueType.UInt, UInt = (uint)listing.Index };
@@ -165,6 +166,41 @@ internal sealed class InclusionShopReader
             message = "Could not open the native Item Exchange confirmation.";
             Status = message;
             log.Warning(ex, "Failed to request an Item Exchange purchase confirmation for item {ItemId}.", itemId);
+            return false;
+        }
+    }
+
+    public bool TryConfirmPurchaseDialog(out string message)
+    {
+        message = string.Empty;
+        try
+        {
+            unsafe
+            {
+                var addon = gameGui.GetAddonByName<AtkUnitBase>(ConfirmAddonName, 1);
+                if (addon == null || !addon->IsVisible || !addon->IsReady ||
+                    addon->UldManager.LoadedState != AtkLoadState.Loaded)
+                {
+                    message = "The native exchange confirmation dialog is not ready.";
+                    return false;
+                }
+
+                var values = stackalloc AtkValue[1];
+                values[0] = default;
+                values[0].Type = AtkValueType.Int;
+                values[0].Int = 0;
+                addon->FireCallback(1, values);
+                addon->Close(true);
+            }
+
+            message = "Automatically confirmed the native exchange dialog.";
+            log.Information("Automatically confirmed the native Item Exchange dialog.");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            message = "Could not confirm the native Item Exchange dialog.";
+            log.Warning(ex, "Failed to confirm the native Item Exchange dialog.");
             return false;
         }
     }

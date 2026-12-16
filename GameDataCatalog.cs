@@ -9,7 +9,8 @@ internal sealed class GameDataCatalog
 {
     private static readonly HashSet<uint> CombatJobIds =
     [
-        19, 20, 21, 22, 23, 24, 25, 27, 28, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42
+        // Blue Mage (36) is a limited job and is intentionally excluded from the standard gear planner.
+        19, 20, 21, 22, 23, 24, 25, 27, 28, 30, 31, 32, 33, 34, 35, 37, 38, 39, 40, 41, 42
     ];
 
     private static readonly string[] SlotProperties =
@@ -72,6 +73,8 @@ internal sealed class GameDataCatalog
             (string.IsNullOrEmpty(jobAbbreviation) || item.AllJobs || item.JobAbbreviations.Contains(jobAbbreviation)) &&
             (normalized.Length == 0 || item.Name.Contains(normalized, StringComparison.CurrentCultureIgnoreCase)))
             .OrderByDescending(item => item.IsPoeticsSeries)
+            // Group identical item levels together, highest item level first.
+            .ThenByDescending(item => item.ItemLevel)
             .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
             .Take(Math.Clamp(limit, 1, 100))
             .ToArray();
@@ -101,6 +104,7 @@ internal sealed class GameDataCatalog
 
                 var itemType = row.GetType();
                 var level = Convert.ToInt32(itemType.GetProperty("LevelEquip")?.GetValue(row) ?? 0);
+                var itemLevel = ReadReferenceRowId(itemType.GetProperty("LevelItem")?.GetValue(row));
                 var slotRow = ResolveExcelReference(itemType.GetProperty("EquipSlotCategory")?.GetValue(row));
                 var slots = ReadEnabledFlags(slotRow, SlotProperties);
 
@@ -111,18 +115,15 @@ internal sealed class GameDataCatalog
 
                 var seriesRow = ResolveExcelReference(itemType.GetProperty("ItemSeries")?.GetValue(row));
                 var seriesName = ReadTextProperty(seriesRow, "Name");
-                var seriesSearch = (seriesName + " " + name).ToLowerInvariant();
-                var isPoeticsSeries = new[]
-                {
-                    "ironworks", "shire", "scaevan", "cryptlurker", "credendum",
-                    "augmented ironworks", "augmented shire", "augmented scaevan",
-                    "augmented cryptlurker", "augmented credendum"
-                }.Any(seriesSearch.Contains);
+                // Stable Item IDs identify the augmented Poetics sets regardless of client language.
+                // Do not classify unaugmented legacy pieces as direct Poetics shop offers.
+                var isPoeticsSeries = PoeticsGearItemCatalog.Contains(id);
 
                 nextItems.Add(new GameItemRecord(
                     id,
                     name,
                     level,
+                    itemLevel,
                     slots,
                     jobFlags,
                     jobFlags.Contains("All"),
@@ -157,6 +158,20 @@ internal sealed class GameDataCatalog
             log.Error(ex, "Could not load localized item and job data from the game sheets.");
             throw;
         }
+    }
+
+    private static int ReadReferenceRowId(object? reference)
+    {
+        if (reference == null)
+            return 0;
+
+        var rowId = reference.GetType().GetProperty("RowId")?.GetValue(reference);
+        if (rowId != null)
+            return Convert.ToInt32(rowId);
+
+        var resolved = ResolveExcelReference(reference);
+        var resolvedRowId = resolved?.GetType().GetProperty("RowId")?.GetValue(resolved);
+        return resolvedRowId == null ? 0 : Convert.ToInt32(resolvedRowId);
     }
 
     private static object? ResolveExcelReference(object? reference)
@@ -216,6 +231,7 @@ internal sealed record GameItemRecord(
     uint ItemId,
     string Name,
     int EquipLevel,
+    int ItemLevel,
     HashSet<string> Slots,
     HashSet<string> JobAbbreviations,
     bool AllJobs,
@@ -226,6 +242,6 @@ internal sealed record GameItemRecord(
 
     public string DisplayName =>
         IsEquipment
-            ? $"{Name}  ·  Lv.{EquipLevel}  ·  {string.Join("/", Slots)}"
+            ? $"{Name}  ·  iLvl {ItemLevel}  ·  Lv.{EquipLevel}  ·  {string.Join("/", Slots)}"
             : Name;
 }

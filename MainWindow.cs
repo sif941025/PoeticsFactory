@@ -19,6 +19,10 @@ internal sealed class MainWindow : Window
     private readonly StylistIntegration stylist;
     private readonly ExchangeProfileManager exchangeProfiles;
     private readonly Action saveConfiguration;
+    private readonly Action openDeveloperWindow;
+    private string gearCandidateCacheKey = string.Empty;
+    private IReadOnlyList<GameItemRecord> gearCandidateCache = Array.Empty<GameItemRecord>();
+    private string gearSelectionFeedback = string.Empty;
 
     public MainWindow(
         PluginConfiguration configuration,
@@ -27,7 +31,8 @@ internal sealed class MainWindow : Window
         PoeticsBalanceReader poeticsBalance,
         StylistIntegration stylist,
         ExchangeProfileManager exchangeProfiles,
-        Action saveConfiguration)
+        Action saveConfiguration,
+        Action openDeveloperWindow)
         : base("Poetics Factory")
     {
         this.configuration = configuration;
@@ -37,6 +42,7 @@ internal sealed class MainWindow : Window
         this.stylist = stylist;
         this.exchangeProfiles = exchangeProfiles;
         this.saveConfiguration = saveConfiguration;
+        this.openDeveloperWindow = openDeveloperWindow;
         Size = new Vector2(760, 760);
         SizeCondition = ImGuiCond.FirstUseEver;
     }
@@ -66,7 +72,7 @@ internal sealed class MainWindow : Window
     {
         ImGui.TextColored(AccentColor, "POETICS FACTORY");
         ImGui.SameLine();
-        ImGui.TextDisabled("v0.0.14  |  TESTING");
+        ImGui.TextDisabled("v0.0.21  |  TESTING");
         ImGui.Text("Tomestone farming and exchange manager");
         ImGui.Separator();
     }
@@ -275,7 +281,7 @@ internal sealed class MainWindow : Window
         }
 
         ImGui.Spacing();
-        DrawSection("Gear collection planner", "Choose a combat job, tomestone gear level and slot. Check the exact localized item names you want to add to the selected vendor profile.");
+        DrawSection("Gear collection planner", "Choose a job, gear level and slot. Check any Poetics item; the plugin automatically saves it under the correct built-in exchange NPC for that gear series.");
 
         var jobs = exchangeProfiles.Jobs;
         var selectedJob = jobs.FirstOrDefault(x => x.Id == configuration.SelectedGearJobId);
@@ -365,12 +371,29 @@ internal sealed class MainWindow : Window
         }
         else
         {
-            var candidates = exchangeProfiles.SearchItems(
+            // Keep the candidate snapshot stable while the user changes profile selection.
+            // Rebuild only when the actual search criteria or client language changes.
+            var requestedSlot = configuration.SelectedGearSlot == "All" ? string.Empty : configuration.SelectedGearSlot;
+            var candidateKey = string.Join("|",
                 configuration.GearSearchQuery,
-                configuration.SelectedGearLevel,
+                configuration.SelectedGearLevel.ToString(CultureInfo.InvariantCulture),
                 selectedJob.Abbreviation,
-                configuration.SelectedGearSlot == "All" ? string.Empty : configuration.SelectedGearSlot,
-                32);
+                requestedSlot,
+                exchangeProfiles.LanguageCode);
+            if (!string.Equals(candidateKey, gearCandidateCacheKey, StringComparison.Ordinal))
+            {
+                gearCandidateCache = exchangeProfiles.SearchItems(
+                        configuration.GearSearchQuery,
+                        configuration.SelectedGearLevel,
+                        selectedJob.Abbreviation,
+                        requestedSlot,
+                        100)
+                    .Where(exchangeProfiles.CanPlanItem)
+                    .ToArray();
+                gearCandidateCacheKey = candidateKey;
+            }
+
+            var candidates = gearCandidateCache;
 
             if (ImGui.BeginChild("##GearPlanCandidates", new Vector2(0, 250), true))
             {
@@ -379,27 +402,34 @@ internal sealed class MainWindow : Window
                     ImGui.TextDisabled("No items match this job, level, slot and search text. Try another slot or a shorter name.");
                 }
 
+                ImGui.TextDisabled("Built-in Poetics vendors are preconfigured. No NPC recording or manual vendor selection is needed for gear planning.");
+
                 foreach (var item in candidates)
                 {
                     var existing = exchangeProfiles.FindProfileItem(item.ItemId);
                     var checkedState = existing?.Enabled == true;
                     ImGui.PushID((int)item.ItemId);
-                    if (ImGui.Checkbox("##AddGearItem", ref checkedState))
+
+                    // The item name is part of the checkbox label, so the full label is clickable.
+                    if (ImGui.Checkbox(item.Name, ref checkedState))
                     {
                         if (checkedState)
                         {
-                            if (!exchangeProfiles.AddOrSelectItem(item.ItemId, out var message))
-                                ImGui.SetTooltip(message);
+                            if (exchangeProfiles.AddOrSelectItem(item.ItemId, out var message))
+                                gearSelectionFeedback = message;
+                            else
+                                gearSelectionFeedback = message;
                         }
                         else
                         {
-                            exchangeProfiles.RemoveProfileItem(item.ItemId);
+                            exchangeProfiles.SetProfileItemEnabled(item.ItemId, false);
+                            gearSelectionFeedback = $"Disabled {item.Name} in the selected gear plan.";
                         }
                     }
                     ImGui.SameLine();
-                    ImGui.Text(item.Name);
+                    ImGui.TextDisabled($"iLvl {item.ItemLevel} · Req. Lv.{item.EquipLevel} · {string.Join("/", item.Slots)}");
                     ImGui.SameLine();
-                    ImGui.TextDisabled($"Lv.{item.EquipLevel} · {string.Join("/", item.Slots)}");
+                    ImGui.TextDisabled($"→ {exchangeProfiles.GetVendorSummary(item)}");
                     if (!string.IsNullOrWhiteSpace(item.ItemSeries))
                     {
                         ImGui.SameLine();
@@ -407,15 +437,15 @@ internal sealed class MainWindow : Window
                     }
                     ImGui.PopID();
                 }
+
+                if (!string.IsNullOrWhiteSpace(gearSelectionFeedback))
+                    ImGui.TextColored(GoodColor, gearSelectionFeedback);
                 ImGui.EndChild();
             }
         }
 
-        var selectedProfile = exchangeProfiles.SelectedProfile;
-        ImGui.TextDisabled(selectedProfile == null
-            ? "Record a vendor in the Exchange tab before building a saved gear plan."
-            : $"Selected profile: {selectedProfile.Name} · {selectedProfile.Items.Count(x => x.Enabled && x.ItemId > 0)} planned items");
-        ImGui.TextWrapped("Equipment targets are always one per item. The planner reads the current game's localized item names and uses the hidden item ID only for inventory/shop matching.");
+        ImGui.TextDisabled($"Saved gear plan: {exchangeProfiles.PlannedItemCount} item(s) across {exchangeProfiles.PlannedVendorCount} vendor location(s).");
+        ImGui.TextWrapped("Equipment targets are always one per item. Each selection is automatically assigned to the built-in NPC profile that sells that gear series. Item IDs remain internal.");
 
         ImGui.Spacing();
         DrawSection("Purchase strategy", "The selected strategy is saved independently from the currency threshold.");
@@ -452,42 +482,46 @@ internal sealed class MainWindow : Window
         private void DrawExchangeTab()
     {
         ImGui.Spacing();
-        DrawSection("Exchange profiles", "Record the NPC once. Walk to the vendor yourself, open its Item Exchange window, then let Poetics Factory match your saved item list to the live offers.");
+        DrawSection("Built-in Poetics vendors", "The standard level 50/60/70/80/90 Poetics vendors and their map positions are preloaded. Walk to the relevant NPC, open its Item Exchange window, and the plugin recognizes the vendor automatically.");
 
         var developerMode = exchangeProfiles.IsDeveloperModeEnabled;
         if (ImGui.Checkbox("Developer Mode — enable direct exchange tests", ref developerMode))
             exchangeProfiles.SetDeveloperModeEnabled(developerMode);
         if (developerMode)
         {
-            ImGui.TextColored(WarningColor, "Developer Mode is enabled. Test buttons open the game's native purchase confirmation; you must review and confirm it in-game.");
+            ImGui.TextColored(WarningColor, "Developer Mode is enabled. Test actions open the game's native purchase confirmation; you must review and confirm it in-game.");
+            if (ImGui.Button("Open Developer Tools window", new Vector2(240, 30)))
+                openDeveloperWindow();
         }
 
-        if (ImGui.Button("Record current target NPC", new Vector2(220, 30)))
+        if (ImGui.Button("Record custom vendor (optional)", new Vector2(240, 30)))
         {
             if (!exchangeProfiles.TryRecordTargetNpc(out var result))
                 ImGui.SetTooltip(result);
         }
         ImGui.SameLine();
-        ImGui.TextDisabled("Target an Event NPC vendor before recording.");
+        ImGui.TextDisabled("Standard Poetics vendors are already included.");
         ImGui.TextWrapped(exchangeProfiles.Status);
 
         var profiles = exchangeProfiles.Profiles;
         if (profiles.Count == 0)
         {
             ImGui.Spacing();
-            ImGui.TextDisabled("No exchange profiles yet. Target a vendor NPC and press Record current target NPC.");
+            ImGui.TextDisabled("Built-in vendor data could not be loaded. Check the Dalamud log.");
             DrawExchangeDeveloperPanel(developerMode);
             return;
         }
 
         ImGui.Spacing();
-        DrawSection("Saved vendors", "Profiles are stored in this character's Poetics Factory configuration.");
+        DrawSection("Vendor locations", "Built-in vendors are listed first. When you target one and open its shop, the matching vendor profile is selected automatically.");
         if (ImGui.BeginListBox("##ExchangeProfiles", new Vector2(-1, Math.Min(130, 28f * profiles.Count + 8))))
         {
             foreach (var profile in profiles)
             {
                 var selected = exchangeProfiles.SelectedProfile?.Id == profile.Id;
-                var label = $"{profile.Name}  ·  Territory {profile.TerritoryId}  ·  NPC {profile.NpcBaseId}";
+                var label = profile.IsBuiltInPreset
+                    ? $"Lv.{profile.GearLevel} · {profile.Name} · {profile.LocationName}"
+                    : $"{profile.Name}  ·  Territory {profile.TerritoryId}  ·  NPC {profile.NpcBaseId}";
                 if (ImGui.Selectable(label, selected))
                     exchangeProfiles.SelectProfile(profile.Id);
             }
@@ -502,25 +536,45 @@ internal sealed class MainWindow : Window
         }
 
         ImGui.Spacing();
-        DrawSection("Vendor profile", "No VNAV stop-range setting is used here. Walk into interaction range yourself and open the vendor's Item Exchange window.");
+        DrawSection("Vendor profile", "The location is built into the plugin. Walk into interaction range and open the vendor's Item Exchange window; no coordinate capture is needed.");
 
-        var profileName = selectedProfile.Name;
-        ImGui.SetNextItemWidth(-1);
-        if (ImGui.InputText("Profile name", ref profileName, 128))
+        if (!selectedProfile.IsBuiltInPreset)
         {
-            selectedProfile.Name = profileName;
-            exchangeProfiles.SaveChanges();
+            var profileName = selectedProfile.Name;
+            ImGui.SetNextItemWidth(-1);
+            if (ImGui.InputText("Profile name", ref profileName, 128))
+            {
+                selectedProfile.Name = profileName;
+                exchangeProfiles.SaveChanges();
+            }
+        }
+        else
+        {
+            ImGui.TextDisabled($"Built-in Poetics vendor: Level {selectedProfile.GearLevel} · {selectedProfile.LocationName}");
         }
 
         ImGui.TextDisabled($"Vendor: {selectedProfile.NpcName}  ·  Base ID: {selectedProfile.NpcBaseId}");
         ImGui.TextDisabled($"Territory: {selectedProfile.TerritoryId}");
+        if (selectedProfile.MapId > 0)
+            ImGui.TextDisabled($"Preset map position: ({selectedProfile.MapX:F1}, {selectedProfile.MapY:F1}) · {selectedProfile.MapId}");
+        else if (selectedProfile.NpcPositionX != 0 || selectedProfile.NpcPositionY != 0 || selectedProfile.NpcPositionZ != 0)
+            ImGui.TextDisabled("Custom vendor position recorded from the targeted NPC.");
+        if (exchangeProfiles.TryGetNearestVendorAetheryte(out var nearestAetheryte, out var nearestDistance, out var travelMessage))
+            ImGui.TextDisabled($"Nearest aetheryte: {nearestAetheryte} · {nearestDistance:F1} yalms from vendor");
+        else
+            ImGui.TextDisabled($"Nearest aetheryte: unavailable — {travelMessage}");
 
-        if (ImGui.Button("Remove selected profile"))
+        ImGui.BeginDisabled(selectedProfile.IsBuiltInPreset);
+        if (ImGui.Button("Remove selected custom profile"))
         {
             if (!exchangeProfiles.RemoveSelectedProfile(out var result))
                 ImGui.SetTooltip(result);
+            ImGui.EndDisabled();
             return;
         }
+        ImGui.EndDisabled();
+        if (selectedProfile.IsBuiltInPreset)
+            ImGui.TextDisabled("Built-in Poetics vendor profiles are managed by the plugin and cannot be removed.");
 
         ImGui.Spacing();
         DrawSection("Search game items", "Type a name in the language used by your game client. Select a result to add it; the internal Item ID is kept out of the normal UI.");
@@ -557,6 +611,23 @@ internal sealed class MainWindow : Window
 
         ImGui.Spacing();
         DrawSection("Purchase list", "Choose the quantity you want to own. Equipment is restricted to one copy. Costs update from the currently open Item Exchange page.");
+
+        ImGui.Spacing();
+        DrawSection("Automatic purchasing", "Automatically selects each enabled item on the currently open exchange page, confirms the native dialog, and verifies the inventory change before continuing.");
+        ImGui.BeginDisabled(developerMode || exchangeProfiles.IsAutomaticPurchaseRunning || !exchangeProfiles.IsShopOpen);
+        if (ImGui.Button("Start automatic purchasing", new Vector2(240, 30)))
+        {
+            if (!exchangeProfiles.StartAutomaticPurchase(out var result))
+                ImGui.SetTooltip(result);
+        }
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.BeginDisabled(!exchangeProfiles.IsAutomaticPurchaseRunning);
+        if (ImGui.Button("Stop purchasing", new Vector2(160, 30)))
+            exchangeProfiles.StopAutomaticPurchase("Stopped by user.");
+        ImGui.EndDisabled();
+        ImGui.TextWrapped(exchangeProfiles.AutomaticPurchaseStatus);
+        ImGui.TextDisabled("Only offers on the currently visible shop category can be purchased. If some selected items are on another category, switch to that category and start the process again.");
 
         ImGui.TextDisabled(exchangeProfiles.InventoryStatus);
         var totalPoetics = exchangeProfiles.GetTotalRequiredCurrency(selectedProfile, 28);

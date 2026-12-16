@@ -28,6 +28,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ExchangeProfileManager exchangeProfiles;
     private readonly DutyAutomationController automation;
     private readonly MainWindow mainWindow;
+    private readonly DeveloperWindow developerWindow;
     private DateTime nextDependencyRefreshUtc = DateTime.MinValue;
 
     public string Name => "Poetics Factory";
@@ -90,15 +91,31 @@ public sealed class Plugin : IDalamudPlugin
             SaveConfiguration();
         }
 
+        if (configuration.Version < 7)
+        {
+            // v0.0.20 adds built-in Poetics vendor profiles while preserving existing exchange lists.
+            configuration.ExchangeProfiles ??= [];
+            configuration.Version = 7;
+            SaveConfiguration();
+        }
+
+        // Blue Mage (ClassJob row 36) is not supported by the standard Poetics gear planner.
+        if (configuration.SelectedGearJobId == 36)
+        {
+            configuration.SelectedGearJobId = 19;
+            SaveConfiguration();
+        }
+
         dependencies = new DependencyMonitor(pluginInterface, log);
         dependencies.Refresh();
         stylist = new StylistIntegration(pluginInterface, commandManager, log);
         poeticsBalance = new PoeticsBalanceReader(log);
+        var travelService = new LifestreamTravelService(pluginInterface, dataManager, log);
         gameDataCatalog = new GameDataCatalog(dataManager, log);
         inclusionShopReader = new InclusionShopReader(gameGui, log, gameDataCatalog);
         exchangeProfiles = new ExchangeProfileManager(
             configuration, clientState, targetManager, log, SaveConfiguration,
-            gameDataCatalog, inclusionShopReader, poeticsBalance);
+            gameDataCatalog, inclusionShopReader, poeticsBalance, travelService);
         var commendation = new AutoCommendation(sigScanner, partyList, objectTable, clientState, log, Print);
         automation = new DutyAutomationController(
             dependencies,
@@ -112,10 +129,14 @@ public sealed class Plugin : IDalamudPlugin
             commendation,
             stylist,
             partyList,
+            poeticsBalance,
             SaveConfiguration);
 
-        mainWindow = new MainWindow(configuration, dependencies, automation, poeticsBalance, stylist, exchangeProfiles, SaveConfiguration);
+        developerWindow = new DeveloperWindow(exchangeProfiles);
+        mainWindow = new MainWindow(configuration, dependencies, automation, poeticsBalance, stylist, exchangeProfiles, SaveConfiguration,
+            () => developerWindow.IsOpen = true);
         windowSystem.AddWindow(mainWindow);
+        windowSystem.AddWindow(developerWindow);
 
         commandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
@@ -126,7 +147,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.14 loaded. NPC Duty Support, Party Duty Finder, Stylist integration, and live Poetics balance are available.");
+        log.Information("Poetics Factory v0.0.21 loaded. NPC Duty Support, Party Duty Finder, Stylist integration, and live Poetics balance are available.");
     }
 
     private void DrawUI()
@@ -142,6 +163,7 @@ public sealed class Plugin : IDalamudPlugin
         poeticsBalance.Update(clientState.IsLoggedIn);
         exchangeProfiles.RefreshInventory(clientState.IsLoggedIn);
         exchangeProfiles.RefreshExchangeShop();
+        exchangeProfiles.TickAutomaticPurchase();
         stylist.Update();
         dependencies.TickVnav();
         automation.Update();
@@ -154,7 +176,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         try
         {
-            configuration.Version = 4;
+            configuration.Version = 7;
             pluginInterface.SavePluginConfig(configuration);
         }
         catch (Exception ex)
