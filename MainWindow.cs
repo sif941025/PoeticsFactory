@@ -537,6 +537,21 @@ internal sealed class MainWindow : Window
         }
         ImGui.TextWrapped("Start only while outside a duty and with no duty queue active. The bridge pauses AutoDuty, exchanges the checked gear, then waits for you to equip the items before you resume. If Stylist gearset refresh is enabled and reports a completed update, AutoDuty resumes automatically.");
         ImGui.TextWrapped(automation.AutoDutyGearStatus);
+
+        ImGui.Spacing();
+        DrawSection("Automatic Leveling", "Monitors the selected combat job and pauses AutoDuty at the level 50 / 60 / 70 / 80 / 90 Poetics gear milestones.");
+        ImGui.TextWrapped("Before enabling this mode, select the desired gear pieces for each milestone in the Gear planner. Change the gear-level filter to 50, 60, 70, 80 and 90 and save each set of selections. The selections remain saved across levels. The current job in the Gear planner must match the character's active job. This version checks selected item ownership, not the equipped average item level.");
+        var automaticLevelingEnabled = configuration.AutomaticLevelingEnabled;
+        ImGui.BeginDisabled(!configuration.AutoDutyLevelingModeConfirmed);
+        if (ImGui.Checkbox("Enable Automatic Leveling gear checks", ref automaticLevelingEnabled))
+        {
+            configuration.AutomaticLevelingEnabled = automaticLevelingEnabled;
+            saveConfiguration();
+        }
+        ImGui.EndDisabled();
+        ImGui.TextWrapped(automation.AutomaticLevelingStatus);
+        ImGui.TextDisabled($"Last completed gear milestone: {(configuration.AutomaticLevelingLastCompletedGearLevel == 0 ? "None" : $"Level {configuration.AutomaticLevelingLastCompletedGearLevel}")}.");
+        ImGui.TextWrapped("Automatic Leveling pauses AutoDuty when a selected milestone has missing gear, waits for the current duty and queue to clear, then runs the existing verified multi-vendor purchase workflow for that gear level only. It does not inspect equipped average item level or automatically farm missing Poetics yet; if the balance is insufficient, the exchange remains paused for review. Enable Stylist gearset refresh for automatic re-equipping and resume.");
         ImGui.BeginDisabled(!configuration.AutoDutyLevelingModeConfirmed || automation.IsRunning || !exchangeProfiles.IsLoggedIn || automation.AutoDutyGearExchangeActive);
         if (ImGui.Button("Pause AutoDuty and exchange gear", new Vector2(300, 32)))
         {

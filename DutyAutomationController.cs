@@ -55,6 +55,10 @@ internal sealed unsafe class DutyAutomationController
     private bool resumeAfterGearExchange;
     private bool autoDutyPausedForGearExchange;
     private bool autoDutyStylistRefreshRequested;
+    private bool automaticLevelingPauseRequested;
+    private bool automaticLevelingExchangeStarted;
+    private int automaticLevelingTargetGearLevel;
+    private DateTime nextAutomaticLevelingPollUtc = DateTime.MinValue;
     private FarmingMode resumeFarmingMode;
     private bool commenceClicked;
     private DateTime lastQueueRequestUtc = DateTime.MinValue;
@@ -83,6 +87,7 @@ internal sealed unsafe class DutyAutomationController
     public string AutoDutyGearStatus { get; private set; } = "Enable the AutoDuty Leveling confirmation to use this integration.";
     public bool AutoDutyGearExchangeActive => autoDutyPausedForGearExchange;
     public bool CanResumeAutoDuty => autoDutyPausedForGearExchange && !exchangeProfiles.IsGearWorkflowRunning && !stylist.IsUpdatePending;
+    public string AutomaticLevelingStatus { get; private set; } = "Automatic Leveling is disabled.";
 
     public bool AutoAcceptDutyPop
     {
@@ -276,6 +281,23 @@ internal sealed unsafe class DutyAutomationController
         try
         {
             commandManager.ProcessCommand("/ad resume");
+            if (automaticLevelingTargetGearLevel > 0 &&
+                exchangeProfiles.WorkflowOutcome is ExchangeProfileManager.GearWorkflowOutcome.Completed or ExchangeProfileManager.GearWorkflowOutcome.NoWork)
+            {
+                configuration.AutomaticLevelingLastCompletedGearLevel = Math.Max(
+                    configuration.AutomaticLevelingLastCompletedGearLevel, automaticLevelingTargetGearLevel);
+                saveConfiguration();
+            }
+            if (automaticLevelingTargetGearLevel > 0 &&
+                exchangeProfiles.WorkflowOutcome is not ExchangeProfileManager.GearWorkflowOutcome.Completed and not ExchangeProfileManager.GearWorkflowOutcome.NoWork)
+            {
+                configuration.AutomaticLevelingEnabled = false;
+                AutomaticLevelingStatus = "Automatic Leveling was disabled after a manual resume from an unsuccessful exchange. Resolve the gear/currency issue, then enable it again.";
+                saveConfiguration();
+            }
+            automaticLevelingPauseRequested = false;
+            automaticLevelingExchangeStarted = false;
+            automaticLevelingTargetGearLevel = 0;
             autoDutyPausedForGearExchange = false;
             autoDutyStylistRefreshRequested = false;
             AutoDutyGearStatus = "AutoDuty resumed. Its Leveling mode remains controlled by AutoDuty.";
@@ -344,6 +366,169 @@ internal sealed unsafe class DutyAutomationController
         }
 
         AutoDutyGearStatus = $"Check the gearsets, then resume AutoDuty when ready. {stylist.Status}";
+    }
+
+    private void UpdateAutomaticLeveling()
+    {
+        if (!configuration.AutomaticLevelingEnabled && !automaticLevelingPauseRequested)
+            return;
+
+        if (!configuration.AutoDutyLevelingModeConfirmed)
+        {
+            AutomaticLevelingStatus = "Confirm that AutoDuty is actively running in Leveling mode before enabling automatic gear checks.";
+            return;
+        }
+
+        if (!clientState.IsLoggedIn)
+        {
+            AutomaticLevelingStatus = "Waiting for character login.";
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        if (now < nextAutomaticLevelingPollUtc)
+            return;
+        nextAutomaticLevelingPollUtc = now.AddSeconds(2);
+
+        var player = objectTable.LocalPlayer;
+        if (player == null)
+        {
+            AutomaticLevelingStatus = "Waiting for local player data.";
+            return;
+        }
+
+        var level = (int)player.Level;
+        var gearLevel = level >= 90 ? 90 : level >= 80 ? 80 : level >= 70 ? 70 : level >= 60 ? 60 : level >= 50 ? 50 : 0;
+        if (gearLevel == 0)
+        {
+            AutomaticLevelingStatus = $"Character level {level}: Poetics gear milestones begin at level 50.";
+            return;
+        }
+
+        var jobId = player.ClassJob.RowId;
+        var activeJob = exchangeProfiles.Jobs.FirstOrDefault(job => job.Id == jobId);
+        if (activeJob == null)
+        {
+            AutomaticLevelingStatus = $"The active combat job (ID {jobId}) is not available in the Gear planner catalogue.";
+            return;
+        }
+
+        var jobAbbreviation = activeJob.Abbreviation;
+        if (configuration.SelectedGearJobId != jobId)
+        {
+            AutomaticLevelingStatus = $"Current job ID {jobId} does not match the Gear planner job ID {configuration.SelectedGearJobId}. Select the current job in the Gear tab.";
+            return;
+        }
+
+        if (configuration.AutomaticLevelingLastCompletedJobId != jobId)
+        {
+            configuration.AutomaticLevelingLastCompletedJobId = jobId;
+            configuration.AutomaticLevelingLastCompletedGearLevel = 0;
+            saveConfiguration();
+        }
+
+        if (gearLevel <= configuration.AutomaticLevelingLastCompletedGearLevel &&
+            automaticLevelingTargetGearLevel == 0)
+        {
+            AutomaticLevelingStatus = $"Level {level}: the level {gearLevel} gear milestone has already been processed.";
+            return;
+        }
+
+        if (automaticLevelingTargetGearLevel == 0)
+        {
+            if (!exchangeProfiles.HasSelectedGearForLevel(gearLevel, jobAbbreviation))
+            {
+                AutomaticLevelingStatus = $"Level {level}: no level {gearLevel} Poetics gear is selected. Select the desired {gearLevel} gear in the Gear planner; selections are retained per level.";
+                return;
+            }
+
+            if (!exchangeProfiles.HasMissingGearForLevel(gearLevel, jobAbbreviation))
+            {
+                AutomaticLevelingStatus = $"Level {level}: all selected level {gearLevel} gear is already in inventory. No purchase is needed; confirm the gear is equipped before continuing. Equipped item level is not yet inspected by this version.";
+                return;
+            }
+
+            if (enabled || resumeAfterGearExchange || autoDutyPausedForGearExchange ||
+                exchangeProfiles.IsGearWorkflowRunning)
+            {
+                AutomaticLevelingStatus = "Waiting for other Poetics Factory automation to finish.";
+                return;
+            }
+
+            try
+            {
+                var isLooping = pluginInterface.GetIpcSubscriber<bool>("AutoDuty.IsLooping");
+                if (!isLooping.HasFunction || !isLooping.InvokeFunc())
+                {
+                    AutomaticLevelingStatus = "AutoDuty is not currently looping. Start AutoDuty Leveling, then automatic gear checks can proceed.";
+                    return;
+                }
+
+                commandManager.ProcessCommand("/ad pause");
+                automaticLevelingPauseRequested = true;
+                automaticLevelingTargetGearLevel = gearLevel;
+                AutoDutyGearStatus = $"AutoDuty pause requested for the level {gearLevel} gear milestone.";
+                AutomaticLevelingStatus = $"Level {level}: AutoDuty pause requested. Waiting for the current duty and queue to clear.";
+                log.Information("Automatic Leveling reached gear milestone {GearLevel}; requested AutoDuty pause.", gearLevel);
+            }
+            catch (Exception ex)
+            {
+                AutomaticLevelingStatus = "Could not pause AutoDuty. Automatic gear exchange was not started.";
+                log.Warning(ex, "Automatic Leveling could not dispatch /ad pause.");
+                return;
+            }
+        }
+
+        if (!automaticLevelingPauseRequested || automaticLevelingTargetGearLevel == 0)
+            return;
+
+        if (condition[ConditionFlag.BoundByDuty] || condition[ConditionFlag.BetweenAreas])
+        {
+            AutomaticLevelingStatus = $"AutoDuty is paused for level {automaticLevelingTargetGearLevel} gear. Waiting until outside the duty and area transition.";
+            return;
+        }
+
+        var contentsFinder = ContentsFinder.Instance();
+        if (contentsFinder == null || contentsFinder->QueueInfo.QueueState != ContentsFinderQueueState.None)
+        {
+            AutomaticLevelingStatus = $"AutoDuty is paused for level {automaticLevelingTargetGearLevel} gear. Waiting for the duty queue to clear.";
+            return;
+        }
+
+        if (automaticLevelingExchangeStarted)
+        {
+            if (exchangeProfiles.IsGearWorkflowRunning)
+                AutomaticLevelingStatus = $"Exchanging level {automaticLevelingTargetGearLevel} gear. {exchangeProfiles.GearWorkflowStatus}";
+            else if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.Failed)
+                AutomaticLevelingStatus = $"Level {automaticLevelingTargetGearLevel} exchange failed; AutoDuty remains paused. {exchangeProfiles.GearWorkflowStatus}";
+            else if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.Completed)
+                AutomaticLevelingStatus = $"Level {automaticLevelingTargetGearLevel} exchange completed. {AutoDutyGearStatus}";
+            return;
+        }
+
+        if (exchangeProfiles.IsGearWorkflowRunning)
+            return;
+
+        autoDutyPausedForGearExchange = true;
+        if (!exchangeProfiles.StartGearExchangeWorkflow(out var message, automaticLevelingTargetGearLevel, jobAbbreviation))
+        {
+            automaticLevelingExchangeStarted = true;
+            if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.NoWork)
+            {
+                AutomaticLevelingStatus = $"No missing level {automaticLevelingTargetGearLevel} gear remains. Resuming AutoDuty.";
+                ResumeAutoDutyAfterGearExchange();
+                return;
+            }
+
+            AutoDutyGearStatus = $"AutoDuty is paused, but the level {automaticLevelingTargetGearLevel} gear exchange could not start: {message}";
+            AutomaticLevelingStatus = AutoDutyGearStatus;
+            log.Warning("Automatic Leveling gear exchange did not start: {Reason}", message);
+            return;
+        }
+
+        automaticLevelingExchangeStarted = true;
+        AutomaticLevelingStatus = $"Level {automaticLevelingTargetGearLevel} gear exchange started. {exchangeProfiles.GearWorkflowStatus}";
+        AutoDutyGearStatus = AutomaticLevelingStatus;
     }
 
     public bool Start(FarmingMode mode)
@@ -540,6 +725,7 @@ internal sealed unsafe class DutyAutomationController
     public void Update()
     {
         UpdateAutoDutyGearExchange();
+        UpdateAutomaticLeveling();
 
         // Continue monitoring the exchange after farming has released its game controls.
         if (resumeAfterGearExchange)

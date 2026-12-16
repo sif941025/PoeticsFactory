@@ -6,9 +6,9 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.52` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.53` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
-**v0.0.52 testing update:** the Gear planner now clears selections across every saved job and gear page, groups jobs by role, fixes solo NPC-duty continuation when the party list omits the local player, and adds an opt-in AutoDuty Leveling gear-exchange bridge. The bridge requires AutoDuty to be actively looping in Leveling mode; after verified purchases it waits for Stylist gearset refresh or manual equipment confirmation before resuming. Live in-game validation is still pending.
+**v0.0.53 development update:** adds opt-in level 50/60/70/80/90 milestone monitoring for the active combat job. At a milestone with selected missing gear for the active job, Poetics Factory requests AutoDuty pause, waits for the current duty and queue to clear, then runs the verified exchange workflow for that gear tier only. This version checks item ownership, not equipped average item level, and automatic Poetics farming for a currency shortfall is not yet implemented. This branch is CI-only; in-game validation is pending.
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
@@ -21,7 +21,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.52` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Development `v0.0.53` |
 
 ## Features
 
@@ -35,7 +35,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - Scans the currently open Item Exchange page, matches live offers to selected items, and calculates inventory gaps and currency costs.
 - Starts a multi-vendor gear exchange automatically when the configured Poetics trigger is reached: it finishes the current duty, stops re-queueing, visits each built-in vendor needed by the checked gear list, switches Weapons / Armor / Accessories tabs, purchases missing items and verifies inventory.
 - Provides one production entry point for an immediate selected-gear exchange across all required vendors, as well as the configured Poetics threshold trigger.
-- Adds an opt-in AutoDuty Leveling bridge: outside any duty or queue, it pauses an active AutoDuty loop, exchanges selected gear, then resumes automatically only after Stylist reports a completed gearset update; otherwise the player equips the items and resumes manually. The user must enable AutoDuty's Leveling mode first; its current public API does not expose that setting.
+- Adds an opt-in Automatic Leveling mode that monitors level 50/60/70/80/90 gear milestones, pauses AutoDuty after a milestone, and runs the existing verified exchange for the selected tier: outside any duty or queue, it pauses an active AutoDuty loop, exchanges selected gear, then resumes automatically only after Stylist reports a completed gearset update; otherwise the player equips the items and resumes manually. The user must enable AutoDuty's Leveling mode first; its current public API does not expose that setting.
 - Removes the separate Developer Tools window and single-item/live-offer test controls. Purchase actions replay the native event registered on the actual button, require the UI addon to be fully loaded, and verify both the Poetics deduction and delivered inventory item before reporting success.
 - Uses cutscene-aware VNAV approach and hands movement back to BossMod.
 - Supports role-based commendation in Party mode.

@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.0.53] - 2026-12-16 (Development / CI only)
+
+- Add opt-in Automatic Leveling monitoring for the active combat job at level 50, 60, 70, 80 and 90 Poetics gear milestones.
+- Persist the last completed gear milestone so the same level tier is not repeatedly processed.
+- Add level- and job-specific gear-plan readiness checks and run the existing verified multi-vendor exchange only for the matching gear tier and active job.
+- When missing gear is selected, request AutoDuty pause, wait for the current duty and queue to clear, then start the exchange workflow.
+- Keep AutoDuty paused after exchange failures or insufficient currency; resume only through the existing verified completion / Stylist path or explicit user action.
+- Add UI setup guidance: select the desired gear items at each gear level in advance, and keep the Gear planner job matched to the active combat job.
+- This first implementation checks inventory ownership, not equipped average item level. Automatic farming of a Poetics shortfall is not included; insufficient currency safely stops the exchange for review.
+- This branch is CI-only and does not publish a release or move the testing tag. Live in-game validation is required.
+
+
 ## [0.0.52] - 2026-12-16 (Testing)
 
 - Add a global Gear planner action that clears selected items across every saved job, gear level, slot and vendor while preserving per-item target quantities.
