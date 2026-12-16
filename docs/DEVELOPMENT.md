@@ -50,3 +50,7 @@
 - Keep Stable and Testing channels separate.
 - Update AI_LOG, HANDOFF, ROADMAP and changelog.
 - Record live in-game tests separately from CI results.
+
+
+## Latest version note — 2026-12-16
+The mirror manifest currently lists Stable v0.0.52 and Testing v0.0.56. The versioned candidate branch is `feature/intelligent-leveling-duty-ilvl-controller`; verify its HEAD and current source before changing architecture or build assumptions. The v0.0.56 UI refresh is described in the mirror manifest; live game validation remains outstanding.
