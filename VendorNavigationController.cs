@@ -23,9 +23,11 @@ internal sealed class VendorNavigationController
     }
 
     private const float DirectInteractionRange = 4.0f;
-    private const float ApproachPointOffset = 2.0f;
-    private const float ApproachStopRange = 0.4f;
-    private const int MaximumApproachAttempts = 3;
+    // Keep the VNAV target on the customer side, with enough clearance for vendors
+    // whose collision/hitbox extends behind the counter (notably Enna in Rhalgr's Reach).
+    private const float ApproachPointOffset = 3.0f;
+    private const float ApproachStopRange = 0.6f;
+    private const int MaximumApproachAttempts = 5;
 
     private readonly IClientState clientState;
     private readonly IObjectTable objectTable;
@@ -39,6 +41,8 @@ internal sealed class VendorNavigationController
     private uint[] additionalVendorBaseIds = [];
     private string vendorName = "Poetics vendor";
     private DateTime deadlineUtc;
+    private DateTime nextApproachRetryUtc = DateTime.MinValue;
+    private DateTime nextVendorSearchDiagnosticUtc = DateTime.MinValue;
     private int approachAttempts;
     private float lastApproachStartDistance;
 
@@ -94,6 +98,8 @@ internal sealed class VendorNavigationController
         vendorName = string.IsNullOrWhiteSpace(profile.NpcName) ? profile.Name : profile.NpcName;
         approachAttempts = 0;
         lastApproachStartDistance = float.MaxValue;
+        nextApproachRetryUtc = DateTime.MinValue;
+        nextVendorSearchDiagnosticUtc = DateTime.MinValue;
 
         if (clientState.TerritoryType == profile.TerritoryId)
         {
@@ -189,7 +195,8 @@ internal sealed class VendorNavigationController
 
         if (phase == NavigationPhase.WaitingForVendorObject)
         {
-            TryBeginApproach(selectedProfile);
+            if (now >= nextApproachRetryUtc)
+                TryBeginApproach(selectedProfile);
             return;
         }
 
@@ -203,6 +210,15 @@ internal sealed class VendorNavigationController
             var distance = Vector3.Distance(player.Position, vendor.Position);
             if (distance <= DirectInteractionRange)
             {
+                if (!vendor.IsTargetable)
+                {
+                    dependencies.RequestStopVnav();
+                    phase = NavigationPhase.WaitingForVendorObject;
+                    nextApproachRetryUtc = now.AddSeconds(1);
+                    Status = $"Within {distance:F1} yalms of {vendorName}; waiting for the vendor NPC to become interactable...";
+                    return;
+                }
+
                 if (TryOpenShopDirectly(selectedProfile, distance))
                 {
                     dependencies.RequestStopVnav();
@@ -217,15 +233,14 @@ internal sealed class VendorNavigationController
 
             if (!dependencies.VnavIsMoving)
             {
-                if (approachAttempts < MaximumApproachAttempts &&
-                    distance < lastApproachStartDistance - 0.75f)
+                if (approachAttempts < MaximumApproachAttempts)
                 {
-                    Status = $"VNAV reached the front-side approach point ({distance:F1} yalms from {vendorName}); refining the final approach...";
+                    Status = $"VNAV stopped {distance:F1} yalms from {vendorName}; retrying the player-side approach ({approachAttempts + 1}/{MaximumApproachAttempts})...";
                     StartFrontSideApproach(vendor, player, distance);
                     return;
                 }
 
-                Stop($"Reached the approach point but remain {distance:F1} yalms from {vendorName}. No safe interaction point was found; refusing to route behind the vendor counter.");
+                Stop($"VNAV could not reach an interaction point for {vendorName}. Last distance: {distance:F1} yalms; attempts: {approachAttempts}. The plugin refused to route behind the vendor counter.");
             }
         }
     }
@@ -249,6 +264,26 @@ internal sealed class VendorNavigationController
         if (vendor == null)
         {
             Status = $"Waiting for {vendorName} to appear in the nearby object list...";
+            if (DateTime.UtcNow >= nextVendorSearchDiagnosticUtc)
+            {
+                nextVendorSearchDiagnosticUtc = DateTime.UtcNow.AddSeconds(10);
+                var playerPosition = objectTable.LocalPlayer?.Position ?? Vector3.Zero;
+                var nearby = objectTable
+                    .Where(obj => obj != null && obj.IsValid() && obj.ObjectKind == ObjectKind.EventNpc)
+                    .Select(obj => new
+                    {
+                        Object = obj,
+                        Distance = Vector3.Distance(obj.Position, playerPosition)
+                    })
+                    .OrderBy(x => x.Distance)
+                    .Take(10)
+                    .Select(x => $"{x.Object.Name} [BaseId {x.Object.BaseId}, {x.Distance:F1} yalms, targetable={x.Object.IsTargetable}]");
+                log.Warning(
+                    "Vendor {VendorName} is not in the object table in territory {TerritoryId}. Expected BaseIds: {BaseId}/{AdditionalBaseIds}. Nearby EventNpcs: {NearbyNpcs}",
+                    vendorName, clientState.TerritoryType, vendorBaseId,
+                    string.Join(",", additionalVendorBaseIds), string.Join(" | ", nearby));
+            }
+            nextApproachRetryUtc = DateTime.UtcNow.AddSeconds(1);
             return;
         }
 
@@ -260,7 +295,7 @@ internal sealed class VendorNavigationController
         }
 
         var distance = Vector3.Distance(player.Position, vendor.Position);
-        if (distance <= DirectInteractionRange)
+        if (distance <= DirectInteractionRange && vendor.IsTargetable)
         {
             if (TryOpenShopDirectly(profile, distance))
             {
@@ -271,6 +306,15 @@ internal sealed class VendorNavigationController
             }
 
             Status = $"You are {distance:F1} yalms from {vendorName}, but direct interaction did not start: {vendorShopOpener.Status}";
+            nextApproachRetryUtc = DateTime.UtcNow.AddSeconds(1);
+            return;
+        }
+
+        if (distance <= DirectInteractionRange && !vendor.IsTargetable)
+        {
+            Status = $"You are within interaction range of {vendorName}; waiting for the NPC to become targetable...";
+            nextApproachRetryUtc = DateTime.UtcNow.AddSeconds(1);
+            return;
         }
 
         StartFrontSideApproach(vendor, player, distance);
@@ -282,6 +326,7 @@ internal sealed class VendorNavigationController
         {
             Status = "vnavmesh is not loaded. Waiting for its movement IPC...";
             phase = NavigationPhase.WaitingForVendorObject;
+            nextApproachRetryUtc = DateTime.UtcNow.AddSeconds(1);
             return;
         }
 
@@ -289,6 +334,7 @@ internal sealed class VendorNavigationController
         {
             Status = "Waiting for the destination navmesh to finish loading...";
             phase = NavigationPhase.WaitingForVendorObject;
+            nextApproachRetryUtc = DateTime.UtcNow.AddSeconds(1);
             return;
         }
 
@@ -296,6 +342,7 @@ internal sealed class VendorNavigationController
         {
             Status = "Waiting for the current VNAV route to finish before starting the vendor approach...";
             phase = NavigationPhase.WaitingForVendorObject;
+            nextApproachRetryUtc = DateTime.UtcNow.AddSeconds(1);
             return;
         }
 
@@ -310,8 +357,9 @@ internal sealed class VendorNavigationController
 
         if (fromVendorToPlayer.LengthSquared() < 0.01f)
         {
-            Status = $"Player and {vendorName} positions overlap; cannot compute a safe front-side approach point.";
-            phase = NavigationPhase.Completed;
+            Status = $"Player and {vendorName} positions overlap; waiting for a safe front-side approach vector.";
+            phase = NavigationPhase.WaitingForVendorObject;
+            nextApproachRetryUtc = DateTime.UtcNow.AddSeconds(1);
             return;
         }
 
@@ -321,17 +369,26 @@ internal sealed class VendorNavigationController
             vendor.Position.Y,
             vendor.Position.Z + direction.Z * ApproachPointOffset);
 
-        if (!dependencies.TryVnavMoveCloseTo(approachPoint, ApproachStopRange, out var message))
-        {
-            Status = $"Could not reach the front-side interaction point for {vendorName}: {message}";
-            phase = NavigationPhase.Idle;
-            log.Warning("Could not start front-side vendor approach to {VendorName}: {Reason}",
-                vendorName, message);
-            return;
-        }
-
         approachAttempts++;
         lastApproachStartDistance = distance;
+        if (!dependencies.TryVnavMoveCloseTo(approachPoint, ApproachStopRange, out var message))
+        {
+            if (approachAttempts >= MaximumApproachAttempts)
+            {
+                Status = $"Could not start the front-side approach for {vendorName} after {approachAttempts} attempts: {message}";
+                phase = NavigationPhase.Idle;
+                log.Warning("Could not start front-side vendor approach to {VendorName} after {AttemptCount} attempts: {Reason}",
+                    vendorName, approachAttempts, message);
+                return;
+            }
+
+            Status = $"VNAV rejected the front-side approach for {vendorName} ({approachAttempts}/{MaximumApproachAttempts}); retrying: {message}";
+            phase = NavigationPhase.WaitingForVendorObject;
+            nextApproachRetryUtc = DateTime.UtcNow.AddSeconds(1.5);
+            log.Warning("VNAV rejected front-side vendor approach to {VendorName} on attempt {Attempt}/{MaximumAttempts}: {Reason}",
+                vendorName, approachAttempts, MaximumApproachAttempts, message);
+            return;
+        }
         phase = NavigationPhase.MovingToVendor;
         deadlineUtc = DateTime.UtcNow.AddSeconds(60);
         Status = $"Moving to the player-side interaction point for {vendorName} ({distance:F1} yalms away). VNAV will stop before the counter.";
@@ -358,7 +415,7 @@ internal sealed class VendorNavigationController
     {
         var playerPosition = objectTable.LocalPlayer?.Position ?? Vector3.Zero;
         return objectTable
-            .Where(obj => obj != null && obj.IsValid() && obj.IsTargetable &&
+            .Where(obj => obj != null && obj.IsValid() &&
                           obj.ObjectKind == ObjectKind.EventNpc &&
                           (obj.BaseId == vendorBaseId || additionalVendorBaseIds.Contains(obj.BaseId)))
             .OrderBy(obj => Vector3.DistanceSquared(obj.Position, playerPosition))
