@@ -138,13 +138,14 @@ Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學�
 - 支援過場判斷、VNAV 接近 Boss，再交由 BossMod 接手移動。
 - Party 模式支援職能推薦。
 - 可選擇整合 NightmareXIV Stylist 更新裝備套裝。
+- 新增 AutoDuty 練等整合：需先在 AD 開啟並運行 Leveling 模式。副本外、且沒有排隊時，Poetics Factory 可暫停 AD、兌換已勾選裝備；Stylist 確認已更新套裝後會自動恢復 AD，否則需手動換裝後按「Resume AutoDuty」。
 - 提供 `/pf`、`/pf status`、`/pf start npc`、`/pf start party`、`/pf stop` 指令。
 
 ### 內建詩學商人與裝備規劃
 
 Gear 頁籤是一份全局裝備清單，不需要手動記錄或選擇 NPC。插件內建五個主要詩學裝備商人：Lv.50 Auriana（Ironworks／Mor Dhona）、Lv.60 Hismena（Shire／Idyllshire）、Lv.70 Enna（Scaevan／Rhalgr's Reach）、Lv.80 Aymark（Cryptlurker／Eulmore）、Lv.90 Cihanti（Credendum／Radz-at-Han）。勾選裝備時，會依裝備系列、需求等級與 Item ID 自動分配到正確商人。
 
-內建商人座標可供 Lifestream 查找最近乙太之光；「詩學門檻 → 離開副本 → 傳送 → VNAV 接近 NPC → 兌換 → 恢復刷本」完整自動流程尚未實作。
+內建商人座標可供 Lifestream 查找最近乙太之光；詩學門檻觸發或手動啟動後，插件會完成離開副本、傳送、VNAV 接近 NPC、跨商人兌換及恢復流程。
 
 ### 相依插件
 
