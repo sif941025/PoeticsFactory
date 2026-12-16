@@ -30,6 +30,7 @@ internal sealed class PluginConfiguration : IPluginConfiguration
     public bool AutoDutyLevelingModeConfirmed { get; set; }
     public bool AutomaticLevelingEnabled { get; set; }
     public int AutomaticLevelingLastCompletedGearLevel { get; set; }
+    public uint AutomaticLevelingLastCompletedJobId { get; set; }
     public string ExchangeItemSearchQuery { get; set; } = string.Empty;
     public bool RiskAcknowledged { get; set; }
 }
