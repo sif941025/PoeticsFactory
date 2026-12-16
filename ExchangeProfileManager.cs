@@ -372,6 +372,7 @@ internal sealed unsafe class ExchangeProfileManager
         out string message)
     {
         message = string.Empty;
+        RequiredCurrencyShortfall = 0;
         if (steps.Count == 0)
         {
             WorkflowOutcome = GearWorkflowOutcome.NoWork;
