@@ -61,7 +61,7 @@ jobs:
             throw "Plugin manifest not found at $manifest"
           }
           $manifestData = Get-Content $manifest -Raw | ConvertFrom-Json
-          if ($manifestData.AssemblyVersion -ne '0.0.50.0') {
+          if ($manifestData.AssemblyVersion -ne '0.0.51.0') {
             throw "Manifest AssemblyVersion mismatch: $($manifestData.AssemblyVersion)"
           }
           if (-not (Test-Path 'bin/Release/PoeticsFactory.dll')) {
@@ -72,7 +72,7 @@ jobs:
       - name: Upload testing plugin package
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.50
+          name: PoeticsFactory-v0.0.51
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
@@ -80,18 +80,20 @@ jobs:
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop')
         shell: pwsh
         run: |
-          git tag --force poetics-v0.0.50 $env:GITHUB_SHA
-          git push origin --force refs/tags/poetics-v0.0.50
+          git tag --force poetics-v0.0.51 $env:GITHUB_SHA
+          git push origin --force refs/tags/poetics-v0.0.51
 
       - name: Create GitHub Release and upload plugin package
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: poetics-v0.0.50
-          name: Poetics Factory v0.0.50
+          tag_name: poetics-v0.0.51
+          name: Poetics Factory v0.0.51
           target_commitish: ${{ github.sha }}
           body: |
-            Poetics Factory v0.0.50 testing release.
+            Poetics Factory v0.0.51 testing release.
+
+            - Duty Support start detection recognizes Porta Decumana's TerritoryType when the current ContentFinderCondition ID is unset; multiplayer duties remain blocked.
 
             - Automatic Poetics gear exchange for the currently visible Item Exchange page.
             - Poetics threshold stops further duty re-queueing after the current duty.
