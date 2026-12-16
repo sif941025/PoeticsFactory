@@ -952,7 +952,7 @@ internal sealed class ExchangeProfileManager
                             var unavailableName = item?.Name ?? entry.ItemName;
                             if (!automaticPurchaseUnavailable.Contains(unavailableName, StringComparer.Ordinal))
                                 automaticPurchaseUnavailable.Add(unavailableName);
-                                gearWorkflowHadSkippedItems |= gearWorkflowRunning;
+                            gearWorkflowHadSkippedItems |= gearWorkflowRunning;
                             automaticPurchasePageSwitchItemId = 0;
                             automaticPurchaseCursor++;
                             continue;
@@ -989,7 +989,7 @@ internal sealed class ExchangeProfileManager
                         var unavailableName = item?.Name ?? entry.ItemName;
                         if (!automaticPurchaseUnavailable.Contains(unavailableName, StringComparer.Ordinal))
                             automaticPurchaseUnavailable.Add(unavailableName);
-                                gearWorkflowHadSkippedItems |= gearWorkflowRunning;
+                        gearWorkflowHadSkippedItems |= gearWorkflowRunning;
                         automaticPurchasePageSwitchItemId = 0;
                         automaticPurchaseCursor++;
                         continue;
