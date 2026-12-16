@@ -56,6 +56,7 @@ internal sealed unsafe class DutyAutomationController
     private bool autoDutyPausedForGearExchange;
     private bool autoDutyStylistRefreshRequested;
     private bool automaticLevelingPauseRequested;
+    private bool automaticLevelingExchangeStarted;
     private int automaticLevelingTargetGearLevel;
     private DateTime nextAutomaticLevelingPollUtc = DateTime.MinValue;
     private FarmingMode resumeFarmingMode;
@@ -295,6 +296,7 @@ internal sealed unsafe class DutyAutomationController
                 saveConfiguration();
             }
             automaticLevelingPauseRequested = false;
+            automaticLevelingExchangeStarted = false;
             automaticLevelingTargetGearLevel = 0;
             autoDutyPausedForGearExchange = false;
             autoDutyStylistRefreshRequested = false;
@@ -488,12 +490,24 @@ internal sealed unsafe class DutyAutomationController
             return;
         }
 
+        if (automaticLevelingExchangeStarted)
+        {
+            if (exchangeProfiles.IsGearWorkflowRunning)
+                AutomaticLevelingStatus = $"Exchanging level {automaticLevelingTargetGearLevel} gear. {exchangeProfiles.GearWorkflowStatus}";
+            else if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.Failed)
+                AutomaticLevelingStatus = $"Level {automaticLevelingTargetGearLevel} exchange failed; AutoDuty remains paused. {exchangeProfiles.GearWorkflowStatus}";
+            else if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.Completed)
+                AutomaticLevelingStatus = $"Level {automaticLevelingTargetGearLevel} exchange completed. {AutoDutyGearStatus}";
+            return;
+        }
+
         if (exchangeProfiles.IsGearWorkflowRunning)
             return;
 
         autoDutyPausedForGearExchange = true;
         if (!exchangeProfiles.StartGearExchangeWorkflow(out var message, automaticLevelingTargetGearLevel))
         {
+            automaticLevelingExchangeStarted = true;
             if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.NoWork)
             {
                 AutomaticLevelingStatus = $"No missing level {automaticLevelingTargetGearLevel} gear remains. Resuming AutoDuty.";
@@ -507,6 +521,7 @@ internal sealed unsafe class DutyAutomationController
             return;
         }
 
+        automaticLevelingExchangeStarted = true;
         AutomaticLevelingStatus = $"Level {automaticLevelingTargetGearLevel} gear exchange started. {exchangeProfiles.GearWorkflowStatus}";
         AutoDutyGearStatus = AutomaticLevelingStatus;
     }
