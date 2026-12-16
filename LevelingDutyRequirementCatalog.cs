@@ -26,8 +26,12 @@ internal sealed class LevelingDutyRequirementCatalog
 
     private readonly IDataManager dataManager;
     private readonly IDalamudPluginInterface pluginInterface;
-    private IReadOnlyList<LevelingDutyRequirement> duties = [];
-    private bool loaded;
+    private IReadOnlyList<LevelingDutyRequirement> portaPathDuties = [];
+    private IReadOnlyList<LevelingDutyRequirement> alternativePathDuties = [];
+    private bool portaPathLoaded;
+    private bool alternativePathLoaded;
+    private bool cachedUsePortaPath;
+    private DateTime nextPathDetectionUtc = DateTime.MinValue;
 
     public LevelingDutyRequirementCatalog(IDataManager dataManager, IDalamudPluginInterface pluginInterface)
     {
@@ -43,39 +47,51 @@ internal sealed class LevelingDutyRequirementCatalog
     /// </summary>
     private bool ShouldUsePortaDecumanaPath()
     {
+        var now = DateTime.UtcNow;
+        if (now < nextPathDetectionUtc)
+            return cachedUsePortaPath;
+
+        nextPathDetectionUtc = now.AddSeconds(10);
         var skipCutsceneLoaded = pluginInterface.InstalledPlugins.Any(plugin =>
             plugin.IsLoaded &&
             (string.Equals(plugin.InternalName, "SkipCutscene", StringComparison.OrdinalIgnoreCase) ||
              string.Equals(plugin.Name, "SkipCutscene", StringComparison.OrdinalIgnoreCase)));
 
         if (skipCutsceneLoaded)
+        {
+            cachedUsePortaPath = true;
             return true;
+        }
 
         try
         {
             var isSkippyEnabled = pluginInterface.GetIpcSubscriber<bool>("Skippy.IsEnabled");
             var getSkippyConfig = pluginInterface.GetIpcSubscriber<Dictionary<string, bool>>("Skippy.GetConfig");
-            if (!isSkippyEnabled.HasFunction || !getSkippyConfig.HasFunction || !isSkippyEnabled.InvokeFunc())
-                return false;
-
-            var config = getSkippyConfig.InvokeFunc();
-            return config.TryGetValue("SkipMSQRoulette", out var skipMsqRoulette) && skipMsqRoulette;
+            cachedUsePortaPath = isSkippyEnabled.HasFunction &&
+                                 getSkippyConfig.HasFunction &&
+                                 isSkippyEnabled.InvokeFunc() &&
+                                 getSkippyConfig.InvokeFunc().TryGetValue("SkipMSQRoulette", out var skipMsqRoulette) &&
+                                 skipMsqRoulette;
         }
         catch
         {
             // The public Skippy IPC may not be available on older plugin builds.
             // Fall back to AutoDuty's non-Porta leveling route rather than assuming
             // that cutscene skipping is active.
-            return false;
+            cachedUsePortaPath = false;
         }
+
+        return cachedUsePortaPath;
     }
 
     public LevelingDutyRequirement? FindHighestLevelEligibleDuty(int characterLevel)
     {
-        EnsureLoaded();
-
         if (characterLevel < 15 || characterLevel >= 100)
             return null;
+
+        var usePortaPath = ShouldUsePortaDecumanaPath();
+        EnsureLoaded(usePortaPath);
+        var duties = usePortaPath ? portaPathDuties : alternativePathDuties;
 
         return duties
             .Where(duty => duty.RequiredJobLevel <= characterLevel && duty.RequiredItemLevel > 0)
@@ -84,12 +100,11 @@ internal sealed class LevelingDutyRequirementCatalog
             .LastOrDefault();
     }
 
-    private void EnsureLoaded()
+    private void EnsureLoaded(bool usePortaPath)
     {
-        if (loaded)
+        if ((usePortaPath && portaPathLoaded) || (!usePortaPath && alternativePathLoaded))
             return;
 
-        var usePortaPath = ShouldUsePortaDecumanaPath();
         var allowedTerritoryIds = AutoDutyCommonLevelingTerritoryIds.ToHashSet();
         foreach (var territoryId in usePortaPath
                      ? PortaDecumanaPathTerritoryIds
@@ -118,7 +133,7 @@ internal sealed class LevelingDutyRequirementCatalog
                 (int)row.ItemLevelRequired));
         }
 
-        duties = rows
+        var loadedDuties = rows
             .GroupBy(duty => duty.TerritoryTypeId)
             .Select(group => group
                 .OrderBy(duty => duty.RequiredJobLevel)
@@ -126,7 +141,16 @@ internal sealed class LevelingDutyRequirementCatalog
                 .First())
             .ToArray();
 
-        loaded = true;
+        if (usePortaPath)
+        {
+            portaPathDuties = loadedDuties;
+            portaPathLoaded = true;
+        }
+        else
+        {
+            alternativePathDuties = loadedDuties;
+            alternativePathLoaded = true;
+        }
     }
 }
 
