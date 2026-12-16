@@ -1,6 +1,23 @@
 # AI_LOG — Poetics Factory 專案持續交接紀錄
 
-## Latest active development state — v0.0.50 solo-duty continuation and gear quantities (2026-12-16; build, release and manifest checks passed)
+## Latest active development state — v0.0.51 Duty Support in-progress start fix (2026-12-16; build, release and manifest checks passed)
+
+- Current source branch: `fix/threshold-exchange-resume-loop`.
+- Branch HEAD: `162daf24b85719ff20b5a06a75a174e5b2a0959e`.
+- PR #9: [Fix solo Duty Support continuation (v0.0.51)](https://github.com/sif941025/PoeticsFactory/pull/9), Open / Draft / not merged.
+- User supplied a v0.0.50 screenshot from a live fight against Ultima Weapon with NPC party members. Start was blocked with “In-duty start is available only in a verified solo run of The Porta Decumana.”
+- v0.0.50 checked only ContentFinderCondition ID 830. Duty Support can leave that current ID unset. v0.0.51 also recognizes TerritoryType ID 348 for The Porta Decumana, retaining the requirement that the live in-duty check sees exactly one human party member. Multiplayer and other in-progress duties remain blocked.
+- If a future start is still blocked, the controller now records the current content ID, territory ID and human party-member count for diagnosis.
+- The v0.0.50 gear planner features remain: select/clear the filtered list, set remaining quantities, and protect one normal item / two rings by default. Extra quantities remain available when protection is turned off.
+- GitHub Actions run [49689552022](https://github.com/sif941025/PoeticsFactory/actions/runs/49689552022) succeeded: .NET 10 / Dalamud API 15 restore/build, package verification, artifact upload, testing tag and release.
+- Testing release: [v0.0.51](https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.51); ZIP: [poetics-factory-latest.zip](https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.51/poetics-factory-latest.zip), 125,393 bytes, SHA-256 `4de071392b4b3c1970248fad77a2865bae64e9cd5f6f591681362ac4613e1b5e`.
+- GuildhestLooper `main/pluginmaster.json` updated in commit `991bff0dcf8430a1434caf968256cf225f018383`: v0.0.51.0, API 15, not testing-exclusive, all three links point to the v0.0.51 ZIP. Verification run [49689887848](https://github.com/sif941025/GuildhestLooper/actions/runs/49689887848) succeeded.
+- **Live in-game validation of the v0.0.51 fallback is still pending.** The user should retry the same NPC duty and confirm it starts the current run, then ensure a multiplayer duty remains blocked. CI confirms build/package only.
+- Canonical source is the branch above; PoeticsFactory `main` remains the old embedded v0.0.14 mirror. Historical handoff pointers below are superseded by this current state.
+
+---
+
+## Previous latest development state — v0.0.50 solo-duty continuation and gear quantities (superseded by v0.0.51)
 
 - Current source branch: `fix/threshold-exchange-resume-loop`.
 - Branch HEAD: `5389fc43a61ba1e6eefa56014c8d8bebdbf7b5cb`.
@@ -41,7 +58,7 @@
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-16 08:58 (Asia/Taipei)**
+> Last updated: **2026-12-16 09:11 (Asia/Taipei)**
 
 ## Historical testing state — v0.0.47 (known-good purchase baseline; superseded by v0.0.49)
 
@@ -558,3 +575,17 @@
 - Updated only the PoeticsFactory entry in GuildhestLooper `main/pluginmaster.json`, commit `60a0d51ed504f26b1e410fb48237a2d68f571e24`; all Install / Update / Testing URLs, version values and API 15 declarations were re-read. Verification run `49687990537` passed.
 - Updated PR #9 title/body with scope, CI/release evidence and outstanding in-game validation. PR remains Open / Draft / not merged; head `5389fc43a61ba1e6eefa56014c8d8bebdbf7b5cb`.
 - Do not claim solo continuation or item-quantity behavior is confirmed in-game until the user tests it. CI confirms only build and release packaging.
+
+
+
+### 2026-12-16 09:11 Asia/Taipei — v0.0.51 Duty Support current-duty detection fix
+
+- User reported with an attached screenshot that v0.0.50 blocked Start while they were already fighting Ultima Weapon with NPC party members in The Porta Decumana.
+- The shown status was the “not verified solo run” branch (not the explicit multiplayer branch). v0.0.50 required current ContentFinderCondition ID 830 and one human party member; Duty Support may not populate the current ContentFinderCondition ID.
+- Added a second exact duty signal: current TerritoryType ID 348 for Porta Decumana, while retaining the check that there is exactly one human party member. The ContentFinderCondition ID path remains supported. Other duties and parties with more than one human member are still blocked.
+- Added an informational log with content ID, territory ID and human party-member count whenever an in-duty start is rejected, so a remaining false rejection can be diagnosed without guessing.
+- Bumped project/manifest/UI/README/changelog/release workflow to v0.0.51.
+- Build and package run `49689552022` succeeded. Release <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.51>; ZIP <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.51/poetics-factory-latest.zip> (125,393 bytes; SHA-256 `4de071392b4b3c1970248fad77a2865bae64e9cd5f6f591681362ac4613e1b5e`).
+- Updated GuildhestLooper `pluginmaster.json` in commit `991bff0dcf8430a1434caf968256cf225f018383`; all release links, version numbers and API 15 declarations were re-read. Verification run `49689887848` passed.
+- Updated PR #9; it remains Open / Draft / not merged with head `162daf24b85719ff20b5a06a75a174e5b2a0959e`.
+- The game behavior is still awaiting the user's retest of the same Duty Support run and a multiplayer-blocking check. Do not claim the fix has been confirmed in game yet.
