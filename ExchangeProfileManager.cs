@@ -1481,6 +1481,14 @@ internal sealed class ExchangeProfileManager
         return changed;
     }
 
+    public int ClearAllProfileItemSelections()
+    {
+        var allItemIds = configuration.ExchangeProfiles
+            .SelectMany(profile => profile.Items)
+            .Select(entry => entry.ItemId);
+        return SetProfileItemsEnabled(allItemIds, false);
+    }
+
     private int GetCurrencyExchangePageOrder(uint itemId)
     {
         var item = catalog.FindItem(itemId);
