@@ -96,7 +96,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             // v0.0.20 adds built-in Poetics vendor profiles while preserving existing exchange lists.
             configuration.ExchangeProfiles ??= [];
-            configuration.Version = 7;
+            configuration.Version = 9;
             SaveConfiguration();
         }
 
@@ -105,6 +105,14 @@ public sealed class Plugin : IDalamudPlugin
             // v0.0.52 requires a fresh confirmation before controlling an AutoDuty loop.
             configuration.AutoDutyLevelingModeConfirmed = false;
             configuration.Version = 8;
+            SaveConfiguration();
+        }
+
+        if (configuration.Version < 9)
+        {
+            configuration.AutomaticLevelingEnabled = false;
+            configuration.AutomaticLevelingLastCompletedGearLevel = 0;
+            configuration.Version = 9;
             SaveConfiguration();
         }
 
@@ -163,7 +171,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.52 loaded. Native ButtonClick dispatch uses the validated listener and initialized AtkEventData payload; automation runs on IFramework.Update.");
+        log.Information("Poetics Factory v0.0.53 loaded. Native ButtonClick dispatch uses the validated listener and initialized AtkEventData payload; automation runs on IFramework.Update.");
     }
 
     /// <summary>
