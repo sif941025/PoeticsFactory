@@ -458,3 +458,17 @@
 - v0.0.46 on branch `test/v0.0.46-eventdata-restore`: restored the v0.0.42 dispatcher logic while retaining v0.0.45's IFramework.Update placement and loaded-addon guard. It now passes a valid initialized AtkEventData pointer to the event listener and rejects ambiguous, unrelated, global or malformed event registrations.
 - Version, manifest, README, changelog, workflow and AI log are being updated to 0.0.46. Preserve v0.0.44/v0.0.45 releases; do not overwrite them.
 - Build/CI success cannot establish that the crash is fixed. First live test: one Accessories item at Auriana; verify node 10 switches without crashing. Only after that test a native confirmation, Poetics deduction and inventory increment.
+
+
+### 2026-12-16 — v0.0.53 Automatic Leveling first implementation
+
+- Created development branch `feature/automatic-leveling-v0.0.53-work` from the current v0.0.52 staging head. An earlier branch name was accidentally created from the v0.0.42 merge-base; that stale branch is not used. All v0.0.53 implementation work is on the `-work` branch.
+- Added persisted opt-in Automatic Leveling settings and last-completed milestone state.
+- Added active-job / character-level monitoring for the 50/60/70/80/90 Poetics gear tiers.
+- Added level-specific gear-plan checks and an optional gear-level filter to the production multi-vendor workflow, so the automation does not purchase checked items from unrelated tiers.
+- Added AutoDuty pause request at a newly reached milestone; the state machine waits for the current duty and queue to clear before starting the corresponding gear exchange.
+- Reuses existing transaction validation and multi-vendor workflow. Failed or insufficient-currency exchanges remain paused; successful exchanges follow the existing Stylist/manual-resume path.
+- Added UI setup instructions: select desired items for each gear level in advance, and ensure the selected Gear planner job matches the active combat job.
+- Important limitation: automatic farming for a Poetics shortfall is not implemented in this first slice. The plugin safely stops and reports a failed exchange rather than silently buying partial or wrong-tier gear.
+- Updated project/manifest to 0.0.53. Added the development branch to CI artifact builds only; release/tag steps intentionally remain restricted to the existing release branches.
+- CI and in-game validation are pending. Do not publish a release or claim live functionality until the build passes and the state machine is tested in FFXIV.
