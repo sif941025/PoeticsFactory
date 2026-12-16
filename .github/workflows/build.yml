@@ -79,7 +79,7 @@ jobs:
       - name: Upload testing plugin package
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.55
+          name: PoeticsFactory-v0.0.56
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
@@ -87,18 +87,18 @@ jobs:
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/fix/vendor-navigation-and-multi-purchase-v0.0.54' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty' || github.ref == 'refs/heads/feature/intelligent-leveling-duty-ilvl-controller')
         shell: pwsh
         run: |
-          git tag --force testing-v0.0.55 $env:GITHUB_SHA
-          git push origin --force refs/tags/testing-v0.0.55
+          git tag --force testing-v0.0.56 $env:GITHUB_SHA
+          git push origin --force refs/tags/testing-v0.0.56
 
       - name: Create GitHub Release and upload plugin package
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/fix/vendor-navigation-and-multi-purchase-v0.0.54' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty' || github.ref == 'refs/heads/feature/intelligent-leveling-duty-ilvl-controller')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: testing-v0.0.55
-          name: Poetics Factory v0.0.55 (Testing)
+          tag_name: testing-v0.0.56
+          name: Poetics Factory v0.0.56 (Testing)
           target_commitish: ${{ github.sha }}
           body: |
-            Poetics Factory v0.0.55 Intelligent Leveling testing release.
+            Poetics Factory v0.0.56 UI refinement testing release.
 
             - Replace fixed level 50/60/70/80/90 gear milestones with a duty-driven controller. Read the active job's character level and the game's actual equipped average item level, then compare them against AutoDuty's highest level-eligible leveling duty requirements.
             - Calculate the smallest set of supported Poetics gear upgrades needed to meet the target duty's minimum average iLvl. Keep character level, gear equip level, individual item level and average item level separate.
@@ -110,6 +110,7 @@ jobs:
             - AutoDuty must already be running in Leveling mode and that selection must be manually confirmed; the public IPC does not expose a getter.
             - Build and package validation passed. Actual in-game navigation, purchase, equipping, repair and AutoDuty resume behavior still require FFXIV testing.
 
+            - UI refinement: move AutoDuty / Intelligent Leveling to the first tab, simplify dependency and farming panels, and fold detailed explanations into tooltips or expandable sections.
             - Duty Support start detection recognizes Porta Decumana's TerritoryType when the current ContentFinderCondition ID is unset; multiplayer duties remain blocked.
 
             - Automatic Poetics gear exchange for the currently visible Item Exchange page.
