@@ -126,6 +126,20 @@ internal sealed class ExchangeProfileManager
 
     public bool CanPlanItem(GameItemRecord item) => PoeticsVendorCatalog.IsSupportedPoeticsGear(item);
 
+    public bool HasSelectedGearForLevel(int gearLevel) => Profiles
+        .Where(profile => profile.IsBuiltInPreset &&
+                          profile.GearLevel == gearLevel &&
+                          profile.CurrencyItemId == PoeticsVendorCatalog.CurrencyItemId)
+        .SelectMany(profile => profile.Items)
+        .Any(entry => entry.Enabled && IsSupportedPoeticsEntry(entry));
+
+    public bool HasMissingGearForLevel(int gearLevel) => Profiles
+        .Where(profile => profile.IsBuiltInPreset &&
+                          profile.GearLevel == gearLevel &&
+                          profile.CurrencyItemId == PoeticsVendorCatalog.CurrencyItemId)
+        .SelectMany(profile => profile.Items)
+        .Any(entry => entry.Enabled && IsSupportedPoeticsEntry(entry) && GetMissingCount(entry) > 0);
+
     public string GetVendorSummary(GameItemRecord item)
     {
         var preset = PoeticsVendorCatalog.FindForItem(item);
