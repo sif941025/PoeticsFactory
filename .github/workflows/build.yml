@@ -16,6 +16,7 @@ on:
       - main
       - feature/automatic-exchange-purchasing
       - staging/poetics-v0.0.52-gear-solo-autoduty
+      - fix/vendor-navigation-and-multi-purchase-v0.0.54
   workflow_dispatch:
 
 permissions:
@@ -77,7 +78,7 @@ jobs:
       - name: Upload testing plugin package
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.54
+          name: PoeticsFactory-v0.0.55
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
