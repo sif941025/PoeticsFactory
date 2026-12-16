@@ -539,21 +539,32 @@ internal sealed class MainWindow : Window
         ImGui.TextWrapped(automation.AutoDutyGearStatus);
 
         ImGui.Spacing();
-        DrawSection("Automatic Leveling", "Monitors the selected combat job and pauses AutoDuty at the level 50 / 60 / 70 / 80 / 90 Poetics gear milestones.");
-        ImGui.TextWrapped("Before enabling this mode, select the desired gear pieces for each milestone in the Gear planner. Change the gear-level filter to 50, 60, 70, 80 and 90 and save each set of selections. The selections remain saved across levels. The current job in the Gear planner must match the character's active job. This version checks selected item ownership, not the equipped average item level.");
+        DrawSection("Intelligent Leveling", "AutoDuty continues choosing leveling duties. Poetics Factory watches the current combat job level and the game's actual average iLvl, then intervenes only when the next level-eligible AutoDuty duty's minimum iLvl is not met.");
+        ImGui.TextWrapped("Character Level decides which duties and gear can be used. Gear Equip Level decides whether a Poetics item can be worn. Item Level is the item's strength; Average Item Level is read from the character's currently equipped set. These values are evaluated separately.");
         var automaticLevelingEnabled = configuration.AutomaticLevelingEnabled;
         ImGui.BeginDisabled(!configuration.AutoDutyLevelingModeConfirmed);
-        if (ImGui.Checkbox("Enable Automatic Leveling gear checks", ref automaticLevelingEnabled))
+        if (ImGui.Checkbox("Enable Intelligent Leveling (automatic iLvl-based gear)", ref automaticLevelingEnabled))
         {
             configuration.AutomaticLevelingEnabled = automaticLevelingEnabled;
             saveConfiguration();
         }
         ImGui.EndDisabled();
+
+        var repairThreshold = configuration.IntelligentLevelingRepairThresholdPercent;
+        ImGui.SetNextItemWidth(300);
+        if (ImGui.SliderInt("Repair gear when lowest durability reaches (%)", ref repairThreshold, 0, 90))
+        {
+            configuration.IntelligentLevelingRepairThresholdPercent = Math.Clamp(repairThreshold, 0, 99);
+            saveConfiguration();
+        }
+        ImGui.TextDisabled("Set to 0 to disable automatic repair. Repair uses AutoDuty's /ad repair helper and its existing self-repair / NPC-repair preferences.");
+
         ImGui.TextWrapped(automation.AutomaticLevelingStatus);
-        ImGui.TextDisabled($"Last completed gear milestone: {(configuration.AutomaticLevelingLastCompletedGearLevel == 0 ? "None" : $"Level {configuration.AutomaticLevelingLastCompletedGearLevel}")}.");
-        ImGui.TextWrapped("Automatic Leveling pauses AutoDuty when a selected milestone has missing gear, waits for the current duty and queue to clear, then runs the existing verified multi-vendor purchase workflow for that gear level only. It does not inspect equipped average item level or automatically farm missing Poetics yet; if the balance is insufficient, the exchange remains paused for review. Enable Stylist gearset refresh for automatic re-equipping and resume.");
+        ImGui.TextWrapped("When average iLvl is too low, the plugin calculates the smallest set of Poetics upgrades needed for the target duty, pauses AutoDuty after the current duty, purchases only those items through the verified multi-vendor flow, equips them, and re-reads actual average iLvl. If Poetics are insufficient, it farms The Porta Decumana (Lv.50) in the selected NPC Duty Support or Party mode, pauses between runs for automatic repair, then retries the exchange. AutoDuty resumes only after the required average iLvl is verified.");
+        ImGui.TextWrapped("AutoDuty must already be running in Leveling mode. Its public IPC does not expose a getter for the selected mode, so confirm the mode above manually. Poetics Factory does not switch AutoDuty's mode.");
+        ImGui.TextDisabled("Manual action: exchanges the items currently checked in the Gear planner; Intelligent Leveling uses its own automatic minimum-upgrade plan.");
         ImGui.BeginDisabled(!configuration.AutoDutyLevelingModeConfirmed || automation.IsRunning || !exchangeProfiles.IsLoggedIn || automation.AutoDutyGearExchangeActive);
-        if (ImGui.Button("Pause AutoDuty and exchange gear", new Vector2(300, 32)))
+        if (ImGui.Button("Pause AutoDuty and exchange selected gear", new Vector2(330, 32)))
         {
             automation.StartAutoDutyGearExchange();
         }
