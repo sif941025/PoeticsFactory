@@ -370,7 +370,7 @@ internal sealed unsafe class DutyAutomationController
 
     private void UpdateAutomaticLeveling()
     {
-        if (!configuration.AutomaticLevelingEnabled)
+        if (!configuration.AutomaticLevelingEnabled && !automaticLevelingPauseRequested)
             return;
 
         if (!configuration.AutoDutyLevelingModeConfirmed)
@@ -436,10 +436,7 @@ internal sealed unsafe class DutyAutomationController
 
             if (!exchangeProfiles.HasMissingGearForLevel(gearLevel))
             {
-                configuration.AutomaticLevelingLastCompletedGearLevel = Math.Max(
-                    configuration.AutomaticLevelingLastCompletedGearLevel, gearLevel);
-                saveConfiguration();
-                AutomaticLevelingStatus = $"Level {level}: all selected level {gearLevel} gear is already owned. No exchange is needed.";
+                AutomaticLevelingStatus = $"Level {level}: all selected level {gearLevel} gear is already in inventory. No purchase is needed; confirm the gear is equipped before continuing. Equipped item level is not yet inspected by this version.";
                 return;
             }
 
