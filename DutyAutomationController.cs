@@ -287,6 +287,13 @@ internal sealed unsafe class DutyAutomationController
                     configuration.AutomaticLevelingLastCompletedGearLevel, automaticLevelingTargetGearLevel);
                 saveConfiguration();
             }
+            if (automaticLevelingTargetGearLevel > 0 &&
+                exchangeProfiles.WorkflowOutcome is not ExchangeProfileManager.GearWorkflowOutcome.Completed and not ExchangeProfileManager.GearWorkflowOutcome.NoWork)
+            {
+                configuration.AutomaticLevelingEnabled = false;
+                AutomaticLevelingStatus = "Automatic Leveling was disabled after a manual resume from an unsuccessful exchange. Resolve the gear/currency issue, then enable it again.";
+                saveConfiguration();
+            }
             automaticLevelingPauseRequested = false;
             automaticLevelingTargetGearLevel = 0;
             autoDutyPausedForGearExchange = false;
@@ -401,6 +408,13 @@ internal sealed unsafe class DutyAutomationController
         {
             AutomaticLevelingStatus = $"Current job ID {jobId} does not match the Gear planner job ID {configuration.SelectedGearJobId}. Select the current job in the Gear tab.";
             return;
+        }
+
+        if (configuration.AutomaticLevelingLastCompletedJobId != jobId)
+        {
+            configuration.AutomaticLevelingLastCompletedJobId = jobId;
+            configuration.AutomaticLevelingLastCompletedGearLevel = 0;
+            saveConfiguration();
         }
 
         if (gearLevel <= configuration.AutomaticLevelingLastCompletedGearLevel &&
