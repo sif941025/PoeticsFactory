@@ -11,6 +11,7 @@ on:
       - fix/threshold-exchange-resume-loop
       - feature/automatic-leveling-v0.0.53-work
       - fix/vendor-navigation-and-multi-purchase-v0.0.54
+      - feature/intelligent-leveling-duty-ilvl-controller
   pull_request:
     branches:
       - main
@@ -83,32 +84,31 @@ jobs:
           if-no-files-found: error
 
       - name: Move testing tag to this commit
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/fix/vendor-navigation-and-multi-purchase-v0.0.54' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/fix/vendor-navigation-and-multi-purchase-v0.0.54' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty' || github.ref == 'refs/heads/feature/intelligent-leveling-duty-ilvl-controller')
         shell: pwsh
         run: |
-          git tag --force testing-v0.0.54 $env:GITHUB_SHA
-          git push origin --force refs/tags/testing-v0.0.54
+          git tag --force testing-v0.0.55 $env:GITHUB_SHA
+          git push origin --force refs/tags/testing-v0.0.55
 
       - name: Create GitHub Release and upload plugin package
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/fix/vendor-navigation-and-multi-purchase-v0.0.54' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/fix/vendor-navigation-and-multi-purchase-v0.0.54' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty' || github.ref == 'refs/heads/feature/intelligent-leveling-duty-ilvl-controller')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: testing-v0.0.54
-          name: Poetics Factory v0.0.54 (Testing)
+          tag_name: testing-v0.0.55
+          name: Poetics Factory v0.0.55 (Testing)
           target_commitish: ${{ github.sha }}
           body: |
-            Poetics Factory v0.0.54 testing release.
+            Poetics Factory v0.0.55 Intelligent Leveling testing release.
 
-            - Fix Hismena DoM routing for base magic classes (THM / ACN / CNJ / BLU), including Shire Philosopher gear.
-            - Retry stale Currency Exchange page selections and continue the queue when an individual live offer cannot be found.
-            - Reopen the same vendor after verified purchases close the shop; advance only after inventory delivery is confirmed.
-            - Retry transient VNAV vendor approaches, wait for NPC targetability, and log nearby NPC Base IDs for diagnosis.
-            - Any skipped selected gear keeps the overall multi-vendor exchange outcome failed so AutoDuty is not resumed prematurely.
-
-            - Adds opt-in Automatic Leveling gear milestone detection for levels 50/60/70/80/90.
-            - Pauses an active AutoDuty loop at a gear milestone, waits for duty and queue to clear, then exchanges selected missing gear for the active job and tier only.
-            - Validates purchase delivery through the existing verified multi-vendor exchange workflow.
-            - Does not yet auto-farm Poetics when the balance is insufficient; in-game validation is still required.
+            - Replace fixed level 50/60/70/80/90 gear milestones with a duty-driven controller. Read the active job's character level and the game's actual equipped average item level, then compare them against AutoDuty's highest level-eligible leveling duty requirements.
+            - Calculate the smallest set of supported Poetics gear upgrades needed to meet the target duty's minimum average iLvl. Keep character level, gear equip level, individual item level and average item level separate.
+            - Create temporary purchase targets without changing saved Gear planner checkbox states or quantities. Reuse the verified multi-vendor exchange and inventory-delivery checks.
+            - Automatically equip the planned pieces, verify the target slots and read the actual game average iLvl again. Recalculate when the target is still not met; resume AutoDuty only after the iLvl gate is satisfied.
+            - When Poetics are insufficient, use the existing Lv.50 The Porta Decumana farming loop in the selected NPC Duty Support or Party mode, then retry the exchange.
+            - Check lowest equipped durability between farming duties and invoke AutoDuty's /ad repair helper at the configurable threshold (default 50%). Resume farming after repair is verified.
+            - Match the Level 50-61 duty path to AutoDuty's current SkipCutscene / Skippy route selection.
+            - AutoDuty must already be running in Leveling mode and that selection must be manually confirmed; the public IPC does not expose a getter.
+            - Build and package validation passed. Actual in-game navigation, purchase, equipping, repair and AutoDuty resume behavior still require FFXIV testing.
 
             - Duty Support start detection recognizes Porta Decumana's TerritoryType when the current ContentFinderCondition ID is unset; multiplayer duties remain blocked.
 
