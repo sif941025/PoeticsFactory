@@ -134,6 +134,8 @@ public sealed class Plugin : IDalamudPlugin
             partyList,
             poeticsBalance,
             exchangeProfiles,
+            pluginInterface,
+            commandManager,
             SaveConfiguration);
 
         mainWindow = new MainWindow(configuration, dependencies, automation, poeticsBalance, stylist, exchangeProfiles, SaveConfiguration);
