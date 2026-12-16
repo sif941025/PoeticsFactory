@@ -48,7 +48,6 @@ internal sealed unsafe class DutyAutomationController
     private bool stopAfterCurrentDuty;
     private bool thresholdTriggerSuppressed;
     private bool resumeAfterGearExchange;
-    private bool resumeAfterExchangeOnNoWork;
     private FarmingMode resumeFarmingMode;
     private bool commenceClicked;
     private DateTime lastQueueRequestUtc = DateTime.MinValue;
@@ -240,7 +239,6 @@ internal sealed unsafe class DutyAutomationController
         dutyCompleted = false;
         stopAfterCurrentDuty = false;
         resumeAfterGearExchange = false;
-        resumeAfterExchangeOnNoWork = false;
         commenceClicked = false;
         waitingForStylist = false;
         npcRegisterSubmitted = false;
@@ -290,7 +288,6 @@ internal sealed unsafe class DutyAutomationController
     {
         // An explicit user stop always cancels a pending automatic post-exchange resume.
         resumeAfterGearExchange = false;
-        resumeAfterExchangeOnNoWork = false;
         if (!enabled)
         {
             Status = reason;
@@ -343,9 +340,10 @@ internal sealed unsafe class DutyAutomationController
                 return;
             }
 
-            var exchangeFinished = exchangeProfiles.GearWorkflowStatus.StartsWith(
-                "Gear exchange workflow completed.", StringComparison.Ordinal);
-            if (exchangeFinished || resumeAfterExchangeOnNoWork)
+            var exchangeFinished =
+                exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.Completed ||
+                exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.NoWork;
+            if (exchangeFinished)
             {
                 poeticsBalance.Update(clientState.IsLoggedIn, force: true);
                 var threshold = configuration.PoeticsPurchaseThreshold;
@@ -355,8 +353,7 @@ internal sealed unsafe class DutyAutomationController
 
                 var mode = resumeFarmingMode;
                 resumeAfterGearExchange = false;
-                resumeAfterExchangeOnNoWork = false;
-                log.Information(
+                        log.Information(
                     "Poetics exchange phase finished; resuming the previous {Mode} farming mode. Current Poetics: {Poetics}.",
                     mode == FarmingMode.NpcSupport ? "NPC Duty Support" : "Party Duty Finder",
                     poeticsBalance.Current?.ToString() ?? "unavailable");
@@ -623,15 +620,11 @@ internal sealed unsafe class DutyAutomationController
         resumeFarmingMode = activeMode;
         Stop(reason);
         resumeAfterGearExchange = true;
-        resumeAfterExchangeOnNoWork = false;
 
         if (!exchangeProfiles.StartGearExchangeWorkflow(out var message))
         {
-            if (string.Equals(message,
-                    "No checked Poetics gear is missing from your inventory. Check items in the Gear planner first.",
-                    StringComparison.Ordinal))
+            if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.NoWork)
             {
-                resumeAfterExchangeOnNoWork = true;
                 Status = $"{reason} No checked gear is missing; resuming farming.";
                 log.Information("Poetics threshold reached, but all checked gear is already owned. Farming will resume without repeating this threshold trigger.");
                 return;
