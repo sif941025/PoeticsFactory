@@ -62,8 +62,10 @@ jobs:
             throw "Plugin manifest not found at $manifest"
           }
           $manifestData = Get-Content $manifest -Raw | ConvertFrom-Json
-          if ($manifestData.AssemblyVersion -ne '0.0.52.0') {
-            throw "Manifest AssemblyVersion mismatch: $($manifestData.AssemblyVersion)"
+          [xml]$projectData = Get-Content 'PoeticsFactory.csproj'
+          $expectedAssemblyVersion = "$($projectData.Project.PropertyGroup.AssemblyVersion)"
+          if ($manifestData.AssemblyVersion -ne $expectedAssemblyVersion) {
+            throw "Manifest AssemblyVersion mismatch: expected $expectedAssemblyVersion, found $($manifestData.AssemblyVersion)"
           }
           if (-not (Test-Path 'bin/Release/PoeticsFactory.dll')) {
             throw "Build output DLL not found at bin/Release/PoeticsFactory.dll."
