@@ -1428,7 +1428,6 @@ internal sealed unsafe class ExchangeProfileManager
         {
             WorkflowOutcome = GearWorkflowOutcome.NoWork;
             gearWorkflowAllowedItemIds = null;
-        gearWorkflowTargetQuantities = null;
             gearWorkflowTargetQuantities = null;
             message = targetQuantities == null
                 ? "No checked Poetics gear is missing from your inventory. Check items in the Gear planner first."
@@ -1447,7 +1446,7 @@ internal sealed unsafe class ExchangeProfileManager
         gearWorkflowVendorResults.Clear();
         vendorShopReadyHandled = false;
 
-        GearWorkflowStatus = $"Selected-gear exchange started — {gearWorkflowVendorIds.Count} vendor location(s) contain missing checked gear.";
+        GearWorkflowStatus = $"Selected-gear exchange started — {gearWorkflowVendorIds.Count} vendor location(s) contain missing target gear.";
         log.Information(
             "Started production multi-vendor Poetics gear exchange for {VendorCount} vendor location(s).",
             gearWorkflowVendorIds.Count);
