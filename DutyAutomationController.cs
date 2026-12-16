@@ -205,8 +205,8 @@ internal sealed unsafe class DutyAutomationController
             return false;
         }
 
-        var gameMain = GameMain.Instance();
-        if (gameMain == null || gameMain->QueueInfo->QueueState != ContentsFinderQueueState.None)
+        var contentsFinder = ContentsFinder.Instance();
+        if (contentsFinder == null || contentsFinder->QueueInfo.QueueState != ContentsFinderQueueState.None)
         {
             AutoDutyGearStatus = "AutoDuty or Duty Finder still has an active queue. Wait until you are outside the duty queue.";
             return false;
