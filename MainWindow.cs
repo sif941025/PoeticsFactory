@@ -530,7 +530,7 @@ internal sealed class MainWindow : Window
         ImGui.Spacing();
         DrawSection("AutoDuty Leveling integration", "AutoDuty must already be running in its Leveling mode. Poetics Factory cannot read or change that mode; this confirmation is required before using the bridge.");
         var autoDutyLevelingConfirmed = configuration.AutoDutyLevelingModeConfirmed;
-        if (ImGui.Checkbox("AutoDuty is running in Leveling mode", ref autoDutyLevelingConfirmed))
+        if (ImGui.Checkbox("AutoDuty is actively looping in Leveling mode (not paused)", ref autoDutyLevelingConfirmed))
         {
             configuration.AutoDutyLevelingModeConfirmed = autoDutyLevelingConfirmed;
             saveConfiguration();
