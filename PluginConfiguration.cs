@@ -28,6 +28,8 @@ internal sealed class PluginConfiguration : IPluginConfiguration
     public string GearSearchQuery { get; set; } = string.Empty;
     public bool ProtectOwnedGear { get; set; } = true;
     public bool AutoDutyLevelingModeConfirmed { get; set; }
+    public bool AutomaticLevelingEnabled { get; set; }
+    public int AutomaticLevelingLastCompletedGearLevel { get; set; }
     public string ExchangeItemSearchQuery { get; set; } = string.Empty;
     public bool RiskAcknowledged { get; set; }
 }
