@@ -6,9 +6,9 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.49` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.50` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
-**v0.0.49 workflow-state hardening:** the threshold controller now uses explicit exchange outcomes (running, completed, no work, or failed) to decide whether to resume farming. It no longer depends on wording in the status message. The v0.0.48 resume loop and v0.0.47 purchase flow remain intact; live game validation is still pending.
+**v0.0.50 gear planner update:** start in a verified solo run of The Porta Decumana, select or clear the currently filtered gear list, and set how many copies remain to acquire. Owned-gear protection is enabled by default (one copy for normal gear, two for rings) and can be switched off for extra copies. Verified purchases reduce the remaining count automatically; live in-game validation is still pending.
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
@@ -77,11 +77,13 @@ Both SIF Shifts plugins use the same custom repository URL.
 
 ## Built-in vendor routing
 
-The Gear tab is a global checklist. It assigns each augmented item to the correct preconfigured primary vendor automatically. The Exchange tab lists those five vendor profiles; when the player targets one of the known NPCs and opens its Item Exchange window, the matching profile is selected automatically. Custom vendor recording remains optional for non-standard exchanges.
+The Gear tab is a global checklist with bulk selection for the current filters, per-item remaining quantities, and default protection against buying gear already owned. Normal gear is limited to one owned copy and rings to two; turn off protection to request extras. Each selected item is assigned to its built-in vendor automatically. The Exchange tab lists those five vendor profiles; when the player targets a known NPC and opens its Item Exchange window, the matching profile is selected automatically.
 
 When the configured Poetics trigger is reached, the farming controller completes the current duty and stops re-queueing. The exchange controller then visits each required vendor (Lv.50–90), purchases the checked items that are still missing, switches the relevant shop pages and verifies both the Poetics deduction and inventory delivery. The Gear tab also provides a production action to start the same selected-gear exchange immediately. The previously selected farming mode resumes automatically after the complete exchange workflow is verified.
 
 The vendor map positions also support nearest-aetheryte lookup through Lifestream. When the Poetics trigger is reached, the plugin finishes the current duty, stops the farming loop, then automatically travels to the required vendors and exchanges the checked items. After all required vendor exchanges are verified, the previous farming mode resumes automatically. If an exchange fails or is cancelled, farming remains paused and reports the reason.
+
+When starting inside an ongoing duty, the plugin allows continuation only after verifying The Porta Decumana and a single human player. Multiplayer duties remain blocked. In-game validation of this path and the new purchase-count protections is still required.
 
 ## Runtime integrations
 
@@ -124,7 +126,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941
 
 Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
 
-**目前測試版本：** `v0.0.49` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+**目前測試版本：** `v0.0.50` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
 
 ### 功能
 
