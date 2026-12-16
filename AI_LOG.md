@@ -1,30 +1,29 @@
 # AI_LOG — Poetics Factory 專案持續交接紀錄
 
-## Latest active development state — v0.0.48 automatic farming resume (2026-12-15; CI and testing release published)
+## Latest active development state — v0.0.49 explicit exchange outcomes (2026-12-16; build, release and manifest checks passed)
 
 - Current source branch: `fix/threshold-exchange-resume-loop`.
-- Branch HEAD at handoff: `6252e5900203c35a69968ab8ade830d98cee711f`.
-- Base: confirmed v0.0.47 source branch `test/v0.0.47-currency-exchange-callback`, HEAD `a17f6dbe6ef88ae6695738a630cc8c0197ca1c38`. The user's successful single in-game purchase on v0.0.47 remains the known-good baseline.
-- PR #9: [Resume farming after verified Poetics gear exchange (v0.0.48)](https://github.com/sif941025/PoeticsFactory/pull/9), Open / Draft / not merged; base v0.0.47 branch.
-- Implemented continuation in `DutyAutomationController.cs`: preserve the pre-trigger NPC Support / Party Duty Finder mode, release farming controls during exchange, and resume the same mode only after `GearWorkflowStatus` reports full multi-vendor completion.
-- No-missing-gear is treated as a successful no-op and resumes farming. A failed start, failed vendor route, or cancelled exchange leaves farming paused and reports the reason.
-- Added a threshold latch; after triggering, it only re-arms after live Poetics falls below the configured threshold. This prevents repeated empty-exchange loops.
-- Version metadata / README / CHANGELOG / build workflow updated to v0.0.48. The build workflow is configured to build and publish from this branch.
-- Push CI run [49573083424](https://github.com/sif941025/PoeticsFactory/actions/runs/49573083424) completed successfully: .NET 10 setup, Dalamud API 15 installation, restore/build, package verification, artifact upload, testing tag move and GitHub Release upload all succeeded.
-- Testing release: https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.48; package: https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.48/poetics-factory-latest.zip. CI artifact `PoeticsFactory-v0.0.48`, 121,380 bytes, SHA-256 `70119acc4648141fe04356551e859878b6a5577445cb5f6e704c244e633c4ca8`.
-- Shared `sif941025/GuildhestLooper/main/pluginmaster.json` updated to `0.0.48.0` and verified; commit `285434507b1ba2c2ac2f953c7f91fbe069933796`. Install / Update / Testing all point to the v0.0.48 ZIP.
-- Live FFXIV farm → threshold → all vendors → automatic resume validation is still required. CI can only prove compilation/package integrity.
-- Canonical source for this work is the branch above; `main` remains the handoff-log branch and is not the active plugin source.
-
+- Branch HEAD at handoff: `60eb359a01edab85c336b378a382207836b32a2f`.
+- Base remains the confirmed v0.0.47 purchase branch `test/v0.0.47-currency-exchange-callback`, whose HEAD is `a17f6dbe6ef88ae6695738a630cc8c0197ca1c38`. The user's successful single in-game purchase on v0.0.47 remains the known-good purchase baseline.
+- PR #9: [Resume farming after verified Poetics gear exchange (v0.0.49)](https://github.com/sif941025/PoeticsFactory/pull/9), Open / Draft / not merged.
+- v0.0.49 adds `ExchangeProfileManager.GearWorkflowOutcome` with `NotStarted`, `Running`, `Completed`, `NoWork` and `Failed`. `DutyAutomationController` now resumes only for explicit `Completed` or `NoWork` outcomes; it no longer matches English status text. Failed starts, vendor failures and cancellations remain paused.
+- The v0.0.48 threshold latch and farming-mode resume flow are retained; the v0.0.47 validated purchase callback, price checks and inventory/currency verification are unchanged.
+- Push CI run [49681586344](https://github.com/sif941025/PoeticsFactory/actions/runs/49681586344) succeeded: .NET 10 / Dalamud API 15 restore and build, packaged plugin verification, testing artifact upload, tag update and GitHub Release all passed.
+- Testing artifact `PoeticsFactory-v0.0.49`: 121,485 bytes; SHA-256 `744d885adecf47f83c33deb80bf2ee0f02d62fbd13550bb32bee12a738994a17`.
+- Release: https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.49; ZIP: https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.49/poetics-factory-latest.zip.
+- Shared `sif941025/GuildhestLooper/main/pluginmaster.json` updated in commit `a893971b02409de3f15414ecca7b93dfb297f75a`. AssemblyVersion / TestingAssemblyVersion are `0.0.49.0`; both API levels are 15; IsTestingExclusive is false; Install / Update / Testing all point to the v0.0.49 ZIP.
+- GuildhestLooper's first manifest verification run [49682055290](https://github.com/sif941025/GuildhestLooper/actions/runs/49682055290) failed because its legacy-mirror check required the standalone pluginmaster version to equal the archived embedded v0.0.14 mirror. This conflicted with the standalone-source architecture documented in that repository. Updated `.github/workflows/poetics-factory-testing.yml` in commit `2ebd103c47873d21cde67ddce5314ff246ec34ab`: it still verifies and builds the v0.0.14 legacy mirror, while separately checking that pluginmaster points to the matching newer standalone release and API 15. Verification run [49682632165](https://github.com/sif941025/GuildhestLooper/actions/runs/49682632165) succeeded.
+- The complete live FFXIV farm → threshold → all-vendor exchange → same-mode resume flow remains unverified. CI proves compilation and packaging, not in-game behavior.
+- Canonical source is the branch above; `main` remains the handoff-log branch and is not the active plugin source.
 ---
 
 > **這份檔案是 Poetics Factory 的長期 AI 開發交接紀錄（Source of Truth for AI Handoff）。**
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-15 21:12 (Asia/Taipei)**
+> Last updated: **2026-12-16 08:22 (Asia/Taipei)**
 
-## Latest active testing state — v0.0.47 (supersedes older release snapshots)
+## Historical testing state — v0.0.47 (known-good purchase baseline; superseded by v0.0.49)
 
 - Latest tested source base: `test/v0.0.46-eventdata-restore`, commit `14c64f1cd19743da5d391cc0be1b5f89e35791d4` (Poetics Factory v0.0.46).
 - Current fix branch: `test/v0.0.47-currency-exchange-callback`.
@@ -233,21 +232,18 @@
 
 | 項目 | 狀態 | 說明 |
 |---|---|---|
-| v0.0.42 source code | Implemented | Dispatches a complete, unmodified copy of the registered AtkEvent; logs event-chain details |
-| Purchase confirmation after target changes | Implemented | Purchase queue remains bound to captured vendor profile; no per-tick NPC Target requirement after request |
-| Multi-item purchase after shop close | Implemented | Reopens the same vendor's exchange for the next missing queued item |
-| Developer Tools status | Clarified | Global checked-gear test uses Automatic Purchase; Developer Purchase status is only for single-item tests |
-| .NET 10 / Dalamud API 15 build | Passed | Push run 49526361647 and PR run 49526375211 on SHA c063564… |
-| Plugin package / ZIP | Passed | Release v0.0.42, asset 129,187 bytes |
-| GuildhestLooper pluginmaster | Updated | PoeticsFactory 0.0.42.0; manifest commit e81ea37… |
-| PR #3 | Open / Draft | Head c063564…; not merged |
-| Five vendor catalog | Implemented | Full in-game routes still need verification |
-| Currency Exchange dual AtkValue layouts | Implemented in v0.0.38 | Reads standard 1066/456/1310 and shifted -2 1064/454/1308 |
-| SelectYesno confirmation identity/cost validation | Implemented | Item ID/name/currency/total price still checked before Yes; full AtkEvent preserved |
-| Developer one-item purchase | Pending v0.0.42 in-game test | User's manual Yes click succeeds while plugin click fails; test unmodified AtkEvent path |
-| Accessories single-item purchase | Pending in-game test | Verify page updates, prompt appears, purchase completes |
-| All-vendor cross-series purchase | Pending in-game test | Verify same-vendor reopen and cross-vendor continuation |
-| Threshold-triggered farm → exchange | Pending in-game test | Test after single-item purchase paths pass |
+| Active source | v0.0.49 implemented | Branch `fix/threshold-exchange-resume-loop`, HEAD `60eb359a01edab85c336b378a382207836b32a2f` |
+| PR #9 | Open / Draft | Base `test/v0.0.47-currency-exchange-callback`; not merged |
+| Explicit workflow outcomes | Implemented | Threshold resume uses `Completed` / `NoWork` enum results; failures remain paused |
+| .NET 10 / Dalamud API 15 build | Passed | GitHub Actions run 49681586344 on the active branch HEAD |
+| Testing package | Passed | v0.0.49 artifact 121,485 bytes; SHA-256 recorded above |
+| GitHub Release | Published | `poetics-v0.0.49` |
+| GuildhestLooper pluginmaster | Updated and re-read | AssemblyVersion / TestingAssemblyVersion 0.0.49.0; API levels 15; all links point to v0.0.49 |
+| GuildhestLooper mirror workflow | Passed | Legacy embedded v0.0.14 still verifies/builds; workflow 49682632165 validates the standalone v0.0.49 listing |
+| Known-good purchase path | User-confirmed | One actual single-item purchase succeeded on v0.0.47; v0.0.49 does not change that core |
+| Multi-item / cross-vendor exchange | Pending in-game validation | Verify Armor, Accessories, multiple items and all required vendor locations |
+| Threshold-triggered farm → exchange → resume | Pending in-game validation | Verify the same NPC Support or Party Duty Finder mode resumes |
+| No-work and failure paths | Pending in-game validation | Confirm no-missing-items resumes once and failed/cancelled exchange remains paused |
 
 ---
 
@@ -513,3 +509,15 @@
 - Updated and re-read GuildhestLooper `main/pluginmaster.json`: Poetics Factory `AssemblyVersion` and `TestingAssemblyVersion` are `0.0.48.0`; Install / Update / Testing URLs all point to the v0.0.48 ZIP. Manifest commit `285434507b1ba2c2ac2f953c7f91fbe069933796`.
 - PR #9 remains Open / Draft / not merged. Source branch HEAD remains `6252e5900203c35a69968ab8ade830d98cee711f`.
 - **Still awaiting user in-game validation.** The successful build/release does not prove the complete farming → threshold → multi-vendor exchange → same-mode resume loop. Test that sequence, and report whether the original NPC Support or Party Duty Finder mode resumes as expected. Also test the no-missing-items branch and a controlled exchange failure.
+
+### 2026-12-16 08:22 Asia/Taipei — v0.0.49 explicit workflow outcomes and update-chain verification
+
+- Started from the latest AI_LOG handoff and rechecked the active PR #9 branch, the v0.0.48 release state and its pending in-game validation.
+- Updated `ExchangeProfileManager.cs` with stable machine-readable outcomes `NotStarted`, `Running`, `Completed`, `NoWork` and `Failed`. The threshold controller now resumes only after explicit `Completed` or `NoWork`; it no longer relies on English status-string comparisons. Removed the redundant no-work boolean.
+- Kept the v0.0.47 purchase callback, exact item/currency/cost validation and inventory verification unchanged.
+- Updated version metadata, UI label, README, CHANGELOG and release workflow to v0.0.49. Final source commit: `60eb359a01edab85c336b378a382207836b32a2f`; PR #9 remains Draft / open.
+- GitHub Actions run `49681586344` passed build and package verification, uploaded artifact `PoeticsFactory-v0.0.49` (121,485 bytes; SHA-256 `744d885adecf47f83c33deb80bf2ee0f02d62fbd13550bb32bee12a738994a17`), moved the testing tag and published the v0.0.49 release.
+- Updated only the PoeticsFactory entry in GuildhestLooper `main/pluginmaster.json` in commit `a893971b02409de3f15414ecca7b93dfb297f75a`. Re-read it and confirmed version 0.0.49.0, both API levels 15, IsTestingExclusive=false and all three download links matching the v0.0.49 ZIP.
+- The first GuildhestLooper verification run `49682055290` failed on a stale equality requirement between the standalone pluginmaster release and its legacy embedded v0.0.14 mirror. Updated `.github/workflows/poetics-factory-testing.yml` in commit `2ebd103c47873d21cde67ddce5314ff246ec34ab` to verify the legacy mirror internally and validate the standalone release entry independently. The follow-up verification/build run `49682632165` succeeded.
+- Live FFXIV validation remains outstanding: the full threshold → multi-vendor exchange → same-mode resume cycle, the no-work path and a failed/cancelled exchange have not been verified in game. Do not claim those paths are complete from CI alone.
+
