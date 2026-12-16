@@ -1,6 +1,26 @@
 # AI_LOG — Poetics Factory 專案持續交接紀錄
 
-## Latest active development state — v0.0.49 explicit exchange outcomes (2026-12-16; build, release and manifest checks passed)
+## Latest active development state — v0.0.50 solo-duty continuation and gear quantities (2026-12-16; build, release and manifest checks passed)
+
+- Current source branch: `fix/threshold-exchange-resume-loop`.
+- Branch HEAD: `5389fc43a61ba1e6eefa56014c8d8bebdbf7b5cb`.
+- Base remains the confirmed v0.0.47 purchase branch `test/v0.0.47-currency-exchange-callback`, HEAD `a17f6dbe6ef88ae6695738a630cc8c0197ca1c38`. The user's successful single in-game purchase on v0.0.47 remains the known-good purchase baseline.
+- PR #9: [Continue solo duty and add gear quantities (v0.0.50)](https://github.com/sif941025/PoeticsFactory/pull/9), Open / Draft / not merged.
+- v0.0.50 allows a start inside a verified solo run of The Porta Decumana (ContentFinderCondition 830 with one human party member). Other in-progress duties and multiplayer duties remain blocked. An in-progress solo start attaches to the current duty rather than queuing another one.
+- The Gear planner now has “Select all shown” and “Clear shown selections”; both act only on the current job, level, slot and name filters.
+- Each gear row has a “To acquire” number. The saved target remains the desired total owned count; the UI displays the current missing amount, which decreases when inventory refresh verifies a purchase.
+- Owned-gear protection defaults to on. It limits normal gear to one owned copy and rings to two. Turning it off permits extra copies. Both manual and threshold-triggered purchases use the same missing-count guard.
+- Saved equipment targets are now preserved during profile normalization instead of being forced back to one.
+- Initial CI run [49687245422](https://github.com/sif941025/PoeticsFactory/actions/runs/49687245422) exposed a missing item lookup and use of `Length` on an `IReadOnlyList`; both were fixed before the final push.
+- Final GitHub Actions run [49687601888](https://github.com/sif941025/PoeticsFactory/actions/runs/49687601888) succeeded: .NET 10 / Dalamud API 15 build, package verification, artifact upload, testing tag and release.
+- Testing release: [v0.0.50](https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.50); ZIP: [poetics-factory-latest.zip](https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.50/poetics-factory-latest.zip), 125,250 bytes, SHA-256 `cefded0e45cf1fbcabc9af56ee48a04223a018504f5e6a9f44c2c24988dbe4e2`.
+- GuildhestLooper `main/pluginmaster.json` updated in commit `60a0d51ed504f26b1e410fb48237a2d68f571e24`: AssemblyVersion and TestingAssemblyVersion `0.0.50.0`, both API levels 15, not testing-exclusive, and all three URLs point at the v0.0.50 ZIP. Mirror/manifest verification run [49687990537](https://github.com/sif941025/GuildhestLooper/actions/runs/49687990537) succeeded.
+- **Live FFXIV validation remains outstanding.** CI proves compilation and packaging only. Verify solo mid-run continuation, multiplayer blocking, filtered bulk selection/clear, one-copy/two-ring limits, extra copies with protection disabled, and the remaining count after a verified purchase.
+- Canonical source is the branch above; PoeticsFactory `main` remains the old embedded v0.0.14 mirror. Historical handoff instructions below are superseded; always follow this current state.
+
+---
+
+## Previous latest development state — v0.0.49 explicit exchange outcomes (superseded by v0.0.50)
 
 - Current source branch: `fix/threshold-exchange-resume-loop`.
 - Branch HEAD at handoff: `60eb359a01edab85c336b378a382207836b32a2f`.
@@ -21,7 +41,7 @@
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-16 08:22 (Asia/Taipei)**
+> Last updated: **2026-12-16 08:58 (Asia/Taipei)**
 
 ## Historical testing state — v0.0.47 (known-good purchase baseline; superseded by v0.0.49)
 
@@ -521,3 +541,20 @@
 - The first GuildhestLooper verification run `49682055290` failed on a stale equality requirement between the standalone pluginmaster release and its legacy embedded v0.0.14 mirror. Updated `.github/workflows/poetics-factory-testing.yml` in commit `2ebd103c47873d21cde67ddce5314ff246ec34ab` to verify the legacy mirror internally and validate the standalone release entry independently. The follow-up verification/build run `49682632165` succeeded.
 - Live FFXIV validation remains outstanding: the full threshold → multi-vendor exchange → same-mode resume cycle, the no-work path and a failed/cancelled exchange have not been verified in game. Do not claim those paths are complete from CI alone.
 
+
+
+
+### 2026-12-16 08:58 Asia/Taipei — v0.0.50 solo continuation and gear quantity planner
+
+- Resumed from the v0.0.49 AILog/current branch and checked PR #9, the v0.0.49 release, the GuildhestLooper manifest, and its mirror-verification workflow before editing.
+- User requested: allow starting from an already-running solo duty while blocking multiplayer duties; bulk select/clear the currently filtered gear list; add an editable per-item number of copies to acquire; decrement the remaining display after each verified acquisition; default to avoiding duplicate owned gear, with two rings permitted; allow disabling protection for extra copies.
+- Implemented start-in-duty checks against The Porta Decumana's current content ID and the number of human party members. On an accepted in-progress start, the farming controller joins the current duty, initializes its boss approach safety gate, and avoids sending an entry message late.
+- Added current-filter select-all and clear-selection actions, saved in one configuration write per bulk action.
+- Added per-item remaining quantities. Automatic purchasing still requires the existing exact item/price/Poetics checks and a verified inventory increase; remaining count is derived from owned inventory, including equipped and Armory gear.
+- Added default `ProtectOwnedGear=true`: maximum owned target is one per normal equipment item or two per ring. Disabling it allows additional copies. The guard applies to manual and threshold purchase queues. Migration now retains quantity targets and normalizes them to 0–999.
+- Bumped plugin version, manifest, header, README, changelog and testing release workflow to v0.0.50.
+- First push build run `49687245422` failed to compile because a needed local item lookup was removed and the filtered candidate list was treated as an array. Restored the lookup and used the list's Count property. Final push build run `49687601888` passed all build/package/release steps.
+- Testing release published at <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.50>. Download: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.50/poetics-factory-latest.zip> (125,250 bytes; SHA-256 `cefded0e45cf1fbcabc9af56ee48a04223a018504f5e6a9f44c2c24988dbe4e2`).
+- Updated only the PoeticsFactory entry in GuildhestLooper `main/pluginmaster.json`, commit `60a0d51ed504f26b1e410fb48237a2d68f571e24`; all Install / Update / Testing URLs, version values and API 15 declarations were re-read. Verification run `49687990537` passed.
+- Updated PR #9 title/body with scope, CI/release evidence and outstanding in-game validation. PR remains Open / Draft / not merged; head `5389fc43a61ba1e6eefa56014c8d8bebdbf7b5cb`.
+- Do not claim solo continuation or item-quantity behavior is confirmed in-game until the user tests it. CI confirms only build and release packaging.
