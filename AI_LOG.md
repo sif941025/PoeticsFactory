@@ -472,3 +472,8 @@
 - Important limitation: automatic farming for a Poetics shortfall is not implemented in this first slice. The plugin safely stops and reports a failed exchange rather than silently buying partial or wrong-tier gear.
 - Updated project/manifest to 0.0.53. Added the development branch to CI artifact builds only; release/tag steps intentionally remain restricted to the existing release branches.
 - CI and in-game validation are pending. Do not publish a release or claim live functionality until the build passes and the state machine is tested in FFXIV.
+
+
+- Follow-up hardening: the active job abbreviation is now used to build an allowed Item ID set, and that set filters both vendor routing and the actual automatic-purchase queue. This prevents checked gear for a different job at the same milestone from being bought.
+- Follow-up safety: disabling the feature while an AutoDuty pause is already pending no longer abandons the pending exchange state machine.
+- CI run `49759122288` was created for PR validation on commit `16ce7f10212dfca7d9f1b990f9f1735620ee25d7`; it was still `in_progress` at last inspection, with .NET setup pending. Later source changes advanced the branch to `8973fc2eb09bb52ae3d7655e0aacb3f3b6ec5da6`; those latest changes have not yet been confirmed by a completed CI run.
