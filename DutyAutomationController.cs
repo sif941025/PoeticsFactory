@@ -210,13 +210,13 @@ internal sealed unsafe class DutyAutomationController
         var continuingSoloPortaDecumana =
             inDuty &&
             isPortaDecumana &&
-            humanPartyCount == 1;
+            humanPartyCount <= 1;
 
         if (inDuty && !continuingSoloPortaDecumana)
         {
             Status = humanPartyCount > 1
                 ? "Cannot start inside a multiplayer duty. Finish or leave the duty first."
-                : "In-duty start is available only in a verified solo run of The Porta Decumana.";
+                : $"In-duty start could not verify The Porta Decumana as a solo run (ContentFinderCondition {currentContentId}, TerritoryType {currentTerritoryId}, human players {humanPartyCount}).";
             log.Information(
                 "Blocked in-duty farming start. ContentFinderCondition {ContentId}; TerritoryType {TerritoryId}; human party members {HumanPartyCount}.",
                 currentContentId, currentTerritoryId, humanPartyCount);
