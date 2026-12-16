@@ -190,13 +190,32 @@ internal sealed unsafe class DutyAutomationController
             return false;
         }
 
-        if (condition[ConditionFlag.BoundByDuty] || condition[ConditionFlag.BetweenAreas])
+        if (condition[ConditionFlag.BetweenAreas])
         {
-            Status = "Start the loop outside a duty and after area loading finishes.";
+            Status = "Wait for area loading to finish before starting the loop.";
             return false;
         }
 
-        if (mode == FarmingMode.NpcSupport && partyList.Count() > 1)
+        var contentsFinder = ContentsFinder.Instance();
+        var queueState = contentsFinder == null ? ContentsFinderQueueState.None : contentsFinder->QueueInfo.QueueState;
+        var gameMain = GameMain.Instance();
+        var currentContentId = gameMain == null ? 0 : gameMain->CurrentContentFinderConditionId;
+        var inDuty = condition[ConditionFlag.BoundByDuty] || queueState == ContentsFinderQueueState.InContent;
+        var humanPartyCount = partyList.Count(member => member.ContentId != 0);
+        var continuingSoloPortaDecumana =
+            inDuty &&
+            currentContentId == PortaDecumanaContentId &&
+            humanPartyCount == 1;
+
+        if (inDuty && !continuingSoloPortaDecumana)
+        {
+            Status = humanPartyCount > 1
+                ? "Cannot start inside a multiplayer duty. Finish or leave the duty first."
+                : "In-duty start is available only in a verified solo run of The Porta Decumana.";
+            return false;
+        }
+
+        if (mode == FarmingMode.NpcSupport && humanPartyCount > 1)
         {
             Status = "Duty Support requires you to leave your current player party first.";
             return false;
@@ -235,7 +254,7 @@ internal sealed unsafe class DutyAutomationController
 
         activeMode = mode;
         enabled = true;
-        wasInDuty = false;
+        wasInDuty = continuingSoloPortaDecumana;
         dutyCompleted = false;
         stopAfterCurrentDuty = false;
         resumeAfterGearExchange = false;
@@ -254,7 +273,7 @@ internal sealed unsafe class DutyAutomationController
         lastLeaveAttemptUtc = DateTime.MinValue;
         nextCombatCheckUtc = DateTime.UtcNow.AddSeconds(3);
         entryMessageSendAtUtc = DateTime.MinValue;
-        entryMessageSentThisDuty = false;
+        entryMessageSentThisDuty = continuingSoloPortaDecumana;
         ResetBossPhaseState();
         commendation.ResetDuty();
 
@@ -272,6 +291,10 @@ internal sealed unsafe class DutyAutomationController
             waitingForStylist = true;
             Status = "Waiting for Stylist to finish its gearset update before farming.";
         }
+        else if (continuingSoloPortaDecumana)
+        {
+            Status = "Continuing the current solo run of The Porta Decumana.";
+        }
         else
         {
             Status = mode == FarmingMode.NpcSupport
@@ -279,8 +302,10 @@ internal sealed unsafe class DutyAutomationController
                 : "Ready — queueing The Porta Decumana through Duty Finder.";
         }
 
-        log.Information("{Mode} farming loop started. BossMod: {Message}",
-            mode == FarmingMode.NpcSupport ? "NPC Duty Support" : "Party Duty Finder", combatMessage);
+        log.Information("{Mode} farming loop started{CurrentDuty}. BossMod: {Message}",
+            mode == FarmingMode.NpcSupport ? "NPC Duty Support" : "Party Duty Finder",
+            continuingSoloPortaDecumana ? " inside the current solo duty" : string.Empty,
+            combatMessage);
         return true;
     }
 
