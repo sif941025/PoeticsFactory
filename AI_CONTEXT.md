@@ -6,13 +6,13 @@
 
 - Repository: https://github.com/sif941025/PoeticsFactory
 - Default branch: `main`; this branch is a legacy embedded snapshot (project version 0.0.14), not the active plugin implementation.
-- Active source branch: `fix/vendor-navigation-and-multi-purchase-v0.0.54`.
-- Active source HEAD recorded in the canonical AI_LOG: `2775b25dd8364511c63d9e2a9e0d98b933d1231c`.
-- Current testing release: `v0.0.54`, tag `testing-v0.0.54`.
+- Latest versioned source candidate found: `feature/intelligent-leveling-duty-ilvl-controller` (its `PoeticsFactory.csproj` is `0.0.56`; verify HEAD before editing).
+- The canonical `AI_LOG.md` on main is stale at v0.0.54; do not treat its branch/PR pointer as current without rechecking.
+- Current Testing channel in `GuildhestLooper/main/pluginmaster.json`: `v0.0.56.0`, tag `testing-v0.0.56`.
 - Current stable manifest channel: `v0.0.52`. Do not describe v0.0.54 as stable.
-- PR #12 is Open / Draft / not merged; base `staging/poetics-v0.0.52-gear-solo-autoduty`.
+- PR #12 refers to the superseded v0.0.54 work; recheck open PRs for the v0.0.56 source.
 - Canonical detailed history: `AI_LOG.md` on `main`. Read its latest active development state before coding.
-- Latest v0.0.54 build/package/release workflow: run `49765926919`, succeeded. Artifact `PoeticsFactory-v0.0.54`, SHA-256 `6574932ebbbc7e1546830b00dfeef984f18989e740f0601ce1d068ebc7f72f07`.
+- v0.0.54 workflow `49765926919` passed, but it is not the latest Testing package. The mirror manifest now points Testing to v0.0.56; its changelog says Windows build/package validation passed. Confirm the v0.0.56 Actions run and asset before claiming release verification.
 - GuildhestLooper mirror/channel verification run `49766517440` succeeded, as recorded in AI_LOG.
 
 ## Product
@@ -23,7 +23,7 @@ Dalamud plugin for FFXIV The Porta Decumana Poetics farming. Supports Party Duty
 
 - Dalamud API 15; .NET 10; target `net10.0-windows`.
 - Active v0.0.54 includes v0.0.53 Automatic Leveling groundwork plus v0.0.54 fixes for Hismena DoM routing, Currency Exchange page selection, multi-item purchase continuation, skipped-item outcome tracking and Enna/vendor navigation diagnostics.
-- v0.0.54 is a Testing release. v0.0.52 remains the stable Install/Update channel.
+- v0.0.56 is the current Testing channel in the mirror manifest. Stable Install/Update remains v0.0.52. The source branch README/changelog still show v0.0.55, so version metadata and docs need reconciliation.
 - Live FFXIV validation remains incomplete; CI success is not proof of runtime behavior.
 
 ## Critical invariants
@@ -49,3 +49,7 @@ Dalamud plugin for FFXIV The Porta Decumana Poetics farming. Supports Party Duty
 - Separate CI evidence from live-client evidence.
 - Update `AI_LOG.md`, `docs/HANDOFF.md`, `docs/ROADMAP.md` and changelog after meaningful changes.
 - Report branch, commit, PR, build/test result, live-test status and next step.
+
+
+## Latest distribution recheck — 2026-12-16
+The authoritative plugin distribution manifest is `sif941025/GuildhestLooper/main/pluginmaster.json`. It currently declares Stable `0.0.52.0`, Testing `0.0.56.0`, and Testing download `testing-v0.0.56`. The PoeticsFactory branch `feature/intelligent-leveling-duty-ilvl-controller` has project/assembly version `0.0.56.0`, while its README and CHANGELOG still say v0.0.55. Resolve this documentation/version drift before the next release. The mirror manifest's TestingChangelog describes v0.0.56 as a UI refresh (AutoDuty / Intelligent Leveling first tab, simplified header/dependency status, tooltip-based explanations and expandable settings) and says Windows build/package validation passed; live in-game behavior remains unverified.
