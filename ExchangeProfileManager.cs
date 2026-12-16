@@ -1483,10 +1483,19 @@ internal sealed class ExchangeProfileManager
 
     public int ClearAllProfileItemSelections()
     {
-        var allItemIds = configuration.ExchangeProfiles
-            .SelectMany(profile => profile.Items)
-            .Select(entry => entry.ItemId);
-        return SetProfileItemsEnabled(allItemIds, false);
+        var changed = 0;
+        foreach (var entry in configuration.ExchangeProfiles.SelectMany(profile => profile.Items))
+        {
+            if (!entry.Enabled)
+                continue;
+
+            entry.Enabled = false;
+            changed++;
+        }
+
+        if (changed > 0)
+            saveConfiguration();
+        return changed;
     }
 
     private int GetCurrencyExchangePageOrder(uint itemId)
