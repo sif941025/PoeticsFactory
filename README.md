@@ -6,9 +6,9 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.50` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current testing build:** `v0.0.51` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
-**v0.0.50 gear planner update:** start in a verified solo run of The Porta Decumana, select or clear the currently filtered gear list, and set how many copies remain to acquire. Owned-gear protection is enabled by default (one copy for normal gear, two for rings) and can be switched off for extra copies. Verified purchases reduce the remaining count automatically; live in-game validation is still pending.
+**v0.0.51 Duty Support start fix:** the current duty is now also recognized by The Porta Decumana territory when Duty Support does not populate the usual ContentFinderCondition ID. The one-human-party check still blocks multiplayer duties. The v0.0.50 gear bulk actions, quantities, and owned-gear protection remain in this build; live in-game validation is still pending.
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
@@ -126,7 +126,7 @@ See [CHANGELOG.md](CHANGELOG.md) and [GitHub Releases](https://github.com/sif941
 
 Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學農場流程的 Dalamud 插件，支援玩家隊伍 Duty Finder 與 NPC Duty Support。
 
-**目前測試版本：** `v0.0.50` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
+**目前測試版本：** `v0.0.51` · **Dalamud API：** 15 · **目標框架：** `net10.0-windows`
 
 ### 功能
 
