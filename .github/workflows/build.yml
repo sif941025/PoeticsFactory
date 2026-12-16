@@ -9,6 +9,7 @@ on:
       - test/v0.0.45-framework-update
       - test/v0.0.46-eventdata-restore
       - fix/threshold-exchange-resume-loop
+      - feature/automatic-leveling-v0.0.53-work
   pull_request:
     branches:
       - main
@@ -80,21 +81,26 @@ jobs:
           if-no-files-found: error
 
       - name: Move testing tag to this commit
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work')
         shell: pwsh
         run: |
-          git tag --force poetics-v0.0.52 $env:GITHUB_SHA
-          git push origin --force refs/tags/poetics-v0.0.52
+          git tag --force testing-v0.0.53 $env:GITHUB_SHA
+          git push origin --force refs/tags/testing-v0.0.53
 
       - name: Create GitHub Release and upload plugin package
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: poetics-v0.0.52
-          name: Poetics Factory v0.0.52
+          tag_name: testing-v0.0.53
+          name: Poetics Factory v0.0.53 (Testing)
           target_commitish: ${{ github.sha }}
           body: |
-            Poetics Factory v0.0.52 testing release.
+            Poetics Factory v0.0.53 testing release.
+
+            - Adds opt-in Automatic Leveling gear milestone detection for levels 50/60/70/80/90.
+            - Pauses an active AutoDuty loop at a gear milestone, waits for duty and queue to clear, then exchanges selected missing gear for the active job and tier only.
+            - Validates purchase delivery through the existing verified multi-vendor exchange workflow.
+            - Does not yet auto-farm Poetics when the balance is insufficient; in-game validation is still required.
 
             - Duty Support start detection recognizes Porta Decumana's TerritoryType when the current ContentFinderCondition ID is unset; multiplayer duties remain blocked.
 
