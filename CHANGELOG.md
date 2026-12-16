@@ -6,7 +6,8 @@
 - Group combat jobs by tank, healer, melee DPS, physical ranged DPS and magical ranged DPS.
 - Fix solo Duty Support continuation when the game reports zero human party-list entries; multiplayer and other duties remain blocked.
 - Show the detected ContentFinderCondition ID, TerritoryType ID and human-player count in the blocked status for diagnosis.
-- AutoDuty leveling integration design is pending confirmation of its safe control behavior; AutoDuty does not expose a public leveling-mode read/write IPC in its current source.
+- Add an opt-in AutoDuty gear-exchange bridge using AutoDuty's public `/ad pause` and `/ad resume` commands and its `IsLooping` IPC. It only starts outside a duty and an active queue; the player must confirm AutoDuty is actively looping in Leveling mode because the current public IPC cannot read or switch that mode.
+- After verified gear purchases, AutoDuty stays paused until Stylist reports a completed gearset refresh or the player equips items and presses Resume AutoDuty.
 
 ## [0.0.51] - 2026-12-16 (Testing)
 
