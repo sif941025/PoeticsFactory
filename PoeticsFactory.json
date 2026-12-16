@@ -7,7 +7,7 @@
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "RepoUrl": "https://github.com/sif941025/PoeticsFactory",
-  "Punchline": "Poetics farming, automatic gear exchange and automatic farming resume.",
+  "Punchline": "Poetics farming, gear planning and optional AutoDuty Leveling exchange support.",
   "Tags": [
     "utility",
     "duty"
