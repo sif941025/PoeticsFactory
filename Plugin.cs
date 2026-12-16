@@ -100,6 +100,17 @@ public sealed class Plugin : IDalamudPlugin
             SaveConfiguration();
         }
 
+        if (configuration.Version < 8)
+        {
+            // v0.0.52 requires a fresh confirmation before controlling an AutoDuty loop.
+            configuration.AutoDutyLevelingModeConfirmed = false;
+            configuration.Version = 8;
+            SaveConfiguration();
+        }
+
+        // Reconfirm this runtime mode on every plugin load.
+        configuration.AutoDutyLevelingModeConfirmed = false;
+
         // Blue Mage (ClassJob row 36) is not supported by the standard Poetics gear planner.
         if (configuration.SelectedGearJobId == 36)
         {
