@@ -29,6 +29,7 @@ internal sealed class PluginConfiguration : IPluginConfiguration
     public bool ProtectOwnedGear { get; set; } = true;
     public bool AutoDutyLevelingModeConfirmed { get; set; }
     public bool AutomaticLevelingEnabled { get; set; }
+    public int IntelligentLevelingRepairThresholdPercent { get; set; } = 50;
     public int AutomaticLevelingLastCompletedGearLevel { get; set; }
     public uint AutomaticLevelingLastCompletedJobId { get; set; }
     public string ExchangeItemSearchQuery { get; set; } = string.Empty;
