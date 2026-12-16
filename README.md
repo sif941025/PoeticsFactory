@@ -6,9 +6,9 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.54` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current development version:** `v0.0.55` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
-**v0.0.54 bug-fix update:** fixes DoM routing for gear shared with base magic classes (including Thaumaturge and Arcanist), retries stale Currency Exchange tab selections with bounded native clicks, continues the purchase queue after a shop closes or an individual offer is unavailable, and retries transient VNAV vendor-approach failures with additional NPC diagnostics. The v0.0.53 Automatic Leveling limitations remain: it checks inventory ownership rather than equipped average item level and does not automatically farm a Poetics shortfall.
+**v0.0.55 Intelligent Leveling update:** checks the game's actual average iLvl against the minimum iLvl of the highest level-eligible AutoDuty leveling duty. When needed, it calculates the smallest Poetics gear upgrade subset, pauses AutoDuty, buys and equips the required pieces, verifies the resulting average iLvl, and resumes only after the gate is met. Insufficient Poetics triggers the existing Lv.50 The Porta Decumana farming loop, with configurable between-run repair through AutoDuty's `/ad repair` helper. This branch is a development build and still requires in-game validation.
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
@@ -21,7 +21,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.54` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Development `v0.0.55` |
 
 ## Features
 
@@ -35,7 +35,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - Scans the currently open Item Exchange page, matches live offers to selected items, and calculates inventory gaps and currency costs.
 - Starts a multi-vendor gear exchange automatically when the configured Poetics trigger is reached: it finishes the current duty, stops re-queueing, visits each built-in vendor needed by the checked gear list, switches Weapons / Armor / Accessories tabs, purchases missing items and verifies inventory.
 - Provides one production entry point for an immediate selected-gear exchange across all required vendors, as well as the configured Poetics threshold trigger.
-- Adds an opt-in Automatic Leveling mode that monitors level 50/60/70/80/90 gear milestones, pauses AutoDuty after a milestone, and runs the existing verified exchange for the selected tier: outside any duty or queue, it pauses an active AutoDuty loop, exchanges selected gear, then resumes automatically only after Stylist reports a completed gearset update; otherwise the player equips the items and resumes manually. The user must enable AutoDuty's Leveling mode first; its current public API does not expose that setting.
+- Adds Intelligent Leveling: reads the active job level and actual equipped average iLvl, compares them with AutoDuty's level-eligible duty requirements, calculates the smallest Poetics upgrade set, exchanges and equips it automatically, and verifies the live average iLvl before resuming AutoDuty. If currency is short, it farms The Porta Decumana (Lv.50) and repairs between runs by calling AutoDuty's own repair command. AutoDuty must already be in Leveling mode; its public API does not expose a getter for that setting.
 - Removes the separate Developer Tools window and single-item/live-offer test controls. Purchase actions replay the native event registered on the actual button, require the UI addon to be fully loaded, and verify both the Poetics deduction and delivered inventory item before reporting success.
 - Uses cutscene-aware VNAV approach and hands movement back to BossMod.
 - Supports role-based commendation in Party mode.
