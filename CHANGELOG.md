@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.52] - 2026-12-16 (Testing)
+
+- Add a global Gear planner action that clears selected items across every saved job, gear level, slot and vendor while preserving per-item target quantities.
+- Group combat jobs by tank, healer, melee DPS, physical ranged DPS and magical ranged DPS.
+- Fix solo Duty Support continuation when the game reports zero human party-list entries; multiplayer and other duties remain blocked.
+- Show the detected ContentFinderCondition ID, TerritoryType ID and human-player count in the blocked status for diagnosis.
+- AutoDuty leveling integration design is pending confirmation of its safe control behavior; AutoDuty does not expose a public leveling-mode read/write IPC in its current source.
+
 ## [0.0.51] - 2026-12-16 (Testing)
 
 - Fix solo Duty Support start detection: accept The Porta Decumana's TerritoryType ID when the current ContentFinderCondition ID is unset.
