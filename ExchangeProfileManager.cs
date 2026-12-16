@@ -936,9 +936,9 @@ internal sealed class ExchangeProfileManager
                             {
                                 var offers = string.Join(" | ", shopReader.Listings.Select(x =>
                                     $"{x.ItemId}:{x.Name} ({x.CostPerItem}, row {x.Index})"));
-                                var unavailableName = $"{item?.Name ?? entry.ItemName} (Item ID {itemId})";
-                                if (!automaticPurchaseUnavailable.Contains(unavailableName, StringComparer.Ordinal))
-                                    automaticPurchaseUnavailable.Add(unavailableName);
+                                var currencyUnavailableName = $"{item?.Name ?? entry.ItemName} (Item ID {itemId})";
+                                if (!automaticPurchaseUnavailable.Contains(currencyUnavailableName, StringComparer.Ordinal))
+                                    automaticPurchaseUnavailable.Add(currencyUnavailableName);
                                 gearWorkflowHadSkippedItems |= gearWorkflowRunning;
                                 log.Warning(
                                     "Skipping unavailable Currency Exchange item {ItemId} ({ItemName}) after page selection timeout; continuing with the remaining queue. Reader: {ReaderStatus}. Offers: {Offers}",
@@ -973,9 +973,9 @@ internal sealed class ExchangeProfileManager
                         {
                             var offers = string.Join(" | ", shopReader.Listings.Select(x =>
                                 $"{x.ItemId}:{x.Name} ({x.CostPerItem}, row {x.Index})"));
-                            var unavailableName = $"{item?.Name ?? entry.ItemName} (Item ID {itemId})";
-                            if (!automaticPurchaseUnavailable.Contains(unavailableName, StringComparer.Ordinal))
-                                automaticPurchaseUnavailable.Add(unavailableName);
+                            var currencyUnavailableName = $"{item?.Name ?? entry.ItemName} (Item ID {itemId})";
+                            if (!automaticPurchaseUnavailable.Contains(currencyUnavailableName, StringComparer.Ordinal))
+                                automaticPurchaseUnavailable.Add(currencyUnavailableName);
                                 gearWorkflowHadSkippedItems |= gearWorkflowRunning;
                             log.Warning(
                                 "Skipping Currency Exchange item {ItemId} ({ItemName}) because its tab could not be resolved; continuing with the remaining queue. Selection: {SelectionMessage}. Reader: {ReaderStatus}. Offers: {Offers}",
