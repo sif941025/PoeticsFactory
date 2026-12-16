@@ -81,14 +81,14 @@ jobs:
           if-no-files-found: error
 
       - name: Move testing tag to this commit
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty')
         shell: pwsh
         run: |
           git tag --force testing-v0.0.53 $env:GITHUB_SHA
           git push origin --force refs/tags/testing-v0.0.53
 
       - name: Create GitHub Release and upload plugin package
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: testing-v0.0.53
