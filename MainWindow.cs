@@ -68,7 +68,7 @@ internal sealed class MainWindow : Window
     {
         ImGui.TextColored(AccentColor, "POETICS FACTORY");
         ImGui.SameLine();
-        ImGui.TextDisabled("v0.0.51  |  TESTING");
+        ImGui.TextDisabled("v0.0.52  |  TESTING");
         ImGui.Text("Tomestone farming and exchange manager");
         ImGui.Separator();
     }
@@ -253,6 +253,16 @@ internal sealed class MainWindow : Window
         ImGui.TextDisabled("Messages are sent to party chat with a randomized 1–3 second entry delay.");
     }
 
+    private static string GetJobRoleLabel(uint jobId) => jobId switch
+    {
+        19 or 21 or 32 or 37 => "Tank",
+        24 or 28 or 33 or 40 => "Healer",
+        20 or 22 or 30 or 34 or 39 or 41 => "Melee DPS",
+        23 or 31 or 38 => "Physical Ranged DPS",
+        25 or 27 or 35 or 42 => "Magical Ranged DPS",
+        _ => "Other"
+    };
+
     private void DrawGearTab()
     {
         ImGui.Spacing();
@@ -284,16 +294,27 @@ internal sealed class MainWindow : Window
         ImGui.SetNextItemWidth(300);
         if (ImGui.BeginCombo("Combat job", jobPreview))
         {
-            foreach (var job in jobs)
+            foreach (var role in new[] { "Tank", "Healer", "Melee DPS", "Physical Ranged DPS", "Magical Ranged DPS", "Other" })
             {
-                var isSelected = job.Id == configuration.SelectedGearJobId;
-                if (ImGui.Selectable($"{job.Name} ({job.Abbreviation})", isSelected))
+                var roleJobs = jobs
+                    .Where(job => string.Equals(GetJobRoleLabel(job.Id), role, StringComparison.Ordinal))
+                    .OrderBy(job => job.Name, StringComparer.CurrentCultureIgnoreCase)
+                    .ToArray();
+                if (roleJobs.Length == 0)
+                    continue;
+
+                ImGui.TextDisabled(role);
+                foreach (var job in roleJobs)
                 {
-                    configuration.SelectedGearJobId = job.Id;
-                    saveConfiguration();
+                    var isSelected = job.Id == configuration.SelectedGearJobId;
+                    if (ImGui.Selectable($"{job.Name} ({job.Abbreviation})", isSelected))
+                    {
+                        configuration.SelectedGearJobId = job.Id;
+                        saveConfiguration();
+                    }
+                    if (isSelected)
+                        ImGui.SetItemDefaultFocus();
                 }
-                if (isSelected)
-                    ImGui.SetItemDefaultFocus();
             }
             ImGui.EndCombo();
         }
@@ -412,6 +433,12 @@ internal sealed class MainWindow : Window
                 gearSelectionFeedback = $"Cleared {cleared} selection(s) from the current filtered list.";
             }
             ImGui.EndDisabled();
+
+            if (ImGui.Button("Clear all selections"))
+            {
+                var cleared = exchangeProfiles.ClearAllProfileItemSelections();
+                gearSelectionFeedback = $"Cleared {cleared} selection(s) across all jobs, levels, slots and vendors.";
+            }
 
             if (ImGui.BeginChild("##GearPlanCandidates", new Vector2(0, 250), true))
             {
