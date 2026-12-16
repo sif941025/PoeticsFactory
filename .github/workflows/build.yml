@@ -9,6 +9,7 @@ on:
       - test/v0.0.45-framework-update
       - test/v0.0.46-eventdata-restore
       - fix/threshold-exchange-resume-loop
+      - feature/automatic-leveling-v0.0.53-work
   pull_request:
     branches:
       - main
@@ -61,7 +62,7 @@ jobs:
             throw "Plugin manifest not found at $manifest"
           }
           $manifestData = Get-Content $manifest -Raw | ConvertFrom-Json
-          if ($manifestData.AssemblyVersion -ne '0.0.52.0') {
+          if ($manifestData.AssemblyVersion -ne '0.0.53.0') {
             throw "Manifest AssemblyVersion mismatch: $($manifestData.AssemblyVersion)"
           }
           if (-not (Test-Path 'bin/Release/PoeticsFactory.dll')) {
@@ -72,7 +73,7 @@ jobs:
       - name: Upload testing plugin package
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.52
+          name: PoeticsFactory-v0.0.53
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
