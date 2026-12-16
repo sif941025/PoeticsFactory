@@ -292,7 +292,26 @@ internal sealed class ExchangeProfileManager
         return entry;
     }
 
-    public bool AddOrSelectItem(uint itemId, out string message)
+    public bool AddOrSelectItem(uint itemId, out string message) =>
+        AddOrSelectItemCore(itemId, persist: true, out message);
+
+    public int AddOrSelectItems(IEnumerable<uint> itemIds, out string message)
+    {
+        var selected = 0;
+        foreach (var itemId in itemIds.Where(x => x > 0).Distinct())
+            if (AddOrSelectItemCore(itemId, persist: false, out _))
+                selected++;
+
+        if (selected > 0)
+            saveConfiguration();
+
+        message = selected == 0
+            ? "No supported Poetics gear was selected in this filtered list."
+            : $"Selected {selected} item(s) from the current filtered list.";
+        return selected;
+    }
+
+    private bool AddOrSelectItemCore(uint itemId, bool persist, out string message)
     {
         message = string.Empty;
         var item = catalog.FindItem(itemId);
@@ -327,9 +346,7 @@ internal sealed class ExchangeProfileManager
             }
             existing.Enabled = true;
             existing.ItemName = item.Name;
-            message = preset == null
-                ? $"Enabled {item.Name} in custom vendor profile {targetProfile.Name}."
-                : $"Enabled {item.Name} → {preset.VendorName} ({preset.LocationName}).";
+            message = $"Enabled {item.Name} → {preset.VendorName} ({preset.LocationName}).";
         }
         else
         {
@@ -344,12 +361,11 @@ internal sealed class ExchangeProfileManager
                     : 0,
                 Enabled = true
             });
-            message = preset == null
-                ? $"Added {item.Name} to custom vendor profile {targetProfile.Name}."
-                : $"Added {item.Name} → {preset.VendorName} ({preset.LocationName}).";
+            message = $"Added {item.Name} → {preset.VendorName} ({preset.LocationName}).";
         }
 
-        saveConfiguration();
+        if (persist)
+            saveConfiguration();
         return true;
     }
 
@@ -362,7 +378,21 @@ internal sealed class ExchangeProfileManager
     public void SetTargetQuantity(ExchangeItemEntry entry, int quantity)
     {
         var item = catalog.FindItem(entry.ItemId);
-        entry.TargetQuantity = item?.IsEquipment == true ? 1 : Math.Clamp(quantity, 1, 999);
+        entry.TargetQuantity = item?.IsEquipment == true
+            ? Math.Clamp(quantity, 0, 999)
+            : Math.Clamp(quantity, 1, 999);
+        saveConfiguration();
+    }
+
+    public void SetRemainingQuantity(ExchangeItemEntry entry, int remainingQuantity)
+    {
+        var owned = GetOwnedCount(entry.ItemId);
+        var item = catalog.FindItem(entry.ItemId);
+        var maximumTarget = 999;
+        if (configuration.ProtectOwnedGear && item is { IsEquipment: true })
+            maximumTarget = GetOwnedEquipmentLimit(item);
+        var maximumRemaining = Math.Max(0, Math.Min(999 - Math.Min(owned, 999), maximumTarget - owned));
+        entry.TargetQuantity = Math.Clamp(owned + Math.Clamp(remainingQuantity, 0, maximumRemaining), 0, 999);
         saveConfiguration();
     }
 
@@ -422,8 +452,22 @@ internal sealed class ExchangeProfileManager
     public int GetOwnedCount(uint itemId) =>
         itemId > 0 && inventoryCounts.TryGetValue(itemId, out var count) ? count : 0;
 
-    public int GetMissingCount(ExchangeItemEntry entry) =>
-        entry.ItemId == 0 ? 0 : Math.Max(0, entry.TargetQuantity - GetOwnedCount(entry.ItemId));
+    public int GetMissingCount(ExchangeItemEntry entry)
+    {
+        if (entry.ItemId == 0)
+            return 0;
+
+        var owned = GetOwnedCount(entry.ItemId);
+        var target = Math.Clamp(entry.TargetQuantity, 0, 999);
+        var item = catalog.FindItem(entry.ItemId);
+        if (configuration.ProtectOwnedGear && item is { IsEquipment: true })
+            target = Math.Min(target, GetOwnedEquipmentLimit(item));
+
+        return Math.Max(0, target - owned);
+    }
+
+    private static int GetOwnedEquipmentLimit(GameItemRecord item) =>
+        item.Slots.Any(slot => slot is "FingerL" or "FingerR") ? 2 : 1;
 
     public long GetRequiredCurrency(ExchangeItemEntry entry)
     {
@@ -832,13 +876,6 @@ internal sealed class ExchangeProfileManager
             {
                 StopAutomaticPurchase($"Stopped: {entry.ItemName} is not supported Poetics-currency equipment.");
                 return;
-            }
-
-            var item = catalog.FindItem(itemId);
-            if (item?.IsEquipment == true && entry.TargetQuantity != 1)
-            {
-                entry.TargetQuantity = 1;
-                saveConfiguration();
             }
 
             var listing = FindShopListing(itemId);
@@ -1422,12 +1459,25 @@ internal sealed class ExchangeProfileManager
 
     public void SetProfileItemEnabled(uint itemId, bool enabled)
     {
-        var entry = FindProfileItem(itemId);
-        if (entry == null)
-            return;
+        SetProfileItemsEnabled([itemId], enabled);
+    }
 
-        entry.Enabled = enabled;
-        saveConfiguration();
+    public int SetProfileItemsEnabled(IEnumerable<uint> itemIds, bool enabled)
+    {
+        var changed = 0;
+        foreach (var itemId in itemIds.Where(x => x > 0).Distinct())
+        {
+            var entry = FindProfileItem(itemId);
+            if (entry == null || entry.Enabled == enabled)
+                continue;
+
+            entry.Enabled = enabled;
+            changed++;
+        }
+
+        if (changed > 0)
+            saveConfiguration();
+        return changed;
     }
 
     private int GetCurrencyExchangePageOrder(uint itemId)
@@ -1547,7 +1597,12 @@ internal sealed class ExchangeProfileManager
 
             entry.CurrencyItemId = PoeticsVendorCatalog.CurrencyItemId;
             entry.ItemName = item.Name;
-            entry.TargetQuantity = 1;
+            var normalizedTargetQuantity = Math.Clamp(entry.TargetQuantity, 0, 999);
+            if (entry.TargetQuantity != normalizedTargetQuantity)
+            {
+                entry.TargetQuantity = normalizedTargetQuantity;
+                changed = true;
+            }
 
             var duplicate = destination.Items.FirstOrDefault(x => x.ItemId == entry.ItemId);
             if (duplicate == null)
@@ -1557,7 +1612,12 @@ internal sealed class ExchangeProfileManager
             else
             {
                 duplicate.Enabled |= entry.Enabled;
-                duplicate.TargetQuantity = 1;
+                var mergedTargetQuantity = Math.Max(duplicate.TargetQuantity, normalizedTargetQuantity);
+                if (duplicate.TargetQuantity != mergedTargetQuantity)
+                {
+                    duplicate.TargetQuantity = mergedTargetQuantity;
+                    changed = true;
+                }
                 duplicate.CurrencyItemId = PoeticsVendorCatalog.CurrencyItemId;
                 if (duplicate.CurrencyCostPerItem <= 0)
                     duplicate.CurrencyCostPerItem = entry.CurrencyCostPerItem;
