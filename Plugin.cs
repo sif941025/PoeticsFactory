@@ -149,7 +149,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.49 loaded. Native ButtonClick dispatch uses the validated listener and initialized AtkEventData payload; automation runs on IFramework.Update.");
+        log.Information("Poetics Factory v0.0.50 loaded. Native ButtonClick dispatch uses the validated listener and initialized AtkEventData payload; automation runs on IFramework.Update.");
     }
 
     /// <summary>
