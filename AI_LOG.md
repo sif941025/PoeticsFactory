@@ -1,6 +1,24 @@
 # AI_LOG — Poetics Factory 專案持續交接紀錄
 
-## Latest active development state — v0.0.51 Duty Support in-progress start fix (2026-12-16; build, release and manifest checks passed)
+## Latest active development state — v0.0.54 Enna navigation and multi-item exchange fixes (2026-12-16; build and Release passed; in-game validation pending)
+
+- Current source branch: `fix/vendor-navigation-and-multi-purchase-v0.0.54`.
+- Current branch HEAD: `2775b25dd8364511c63d9e9a2e0d98b933d1231c`.
+- PR #12: [Fix Enna navigation and multi-item Poetics exchange (v0.0.54)](https://github.com/sif941025/PoeticsFactory/pull/12), Open / Draft / not merged. Base: `staging/poetics-v0.0.52-gear-solo-autoduty`.
+- v0.0.54 Release: [testing-v0.0.54](https://github.com/sif941025/PoeticsFactory/releases/tag/testing-v0.0.54). ZIP: [poetics-factory-latest.zip](https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.54/poetics-factory-latest.zip), 134,577 bytes, SHA-256 `39439472b382ef5f648f3a27974ef0893e513b9d4125b88da8a878b4e4589fc8`.
+- GitHub Actions run [49765926919](https://github.com/sif941025/PoeticsFactory/actions/runs/49765926919) succeeded on the final v0.0.54 source SHA: .NET 10 / Dalamud API 15 restore and build, manifest/DLL version verification, ZIP packaging, artifact upload, testing tag update and Release upload all passed.
+- The first attempted build on commit `f4773c434791fad090140db97805580beafb6170` failed with two CS0136 local-variable scope collisions in `ExchangeProfileManager.cs`. Renamed the Currency Exchange-specific locals to `currencyUnavailableName`; final build on `2775b25...` succeeded. Earlier build failures are retained as history and are not the final result.
+- Confirmed screenshot root cause for Hismena: `Augmented Shire Philosopher's Thighboots` (Item ID 16381) is DoM gear shared by base classes THM/ACN and magic jobs. `VendorShopOpener.IsMagicJobItem` omitted THM and ACN (and also CNJ/BLU), causing the plugin to select the DoW menu route. v0.0.54 includes CNJ/THM/ACN/BLU in the DoM classification.
+- Currency Exchange paging now treats the exact live Item ID as authoritative, retries a stale tab-selection state at most twice with a cooldown, and continues the remaining queue if one selected item is not exposed instead of aborting every later item.
+- Multi-item purchasing no longer stops at the initial “shop closed” guard before the same-vendor reopen path. After a verified inventory delivery, the queue advances only when the requested owned quantity is met. The next item can reopen the same vendor's shop. Skipped items are tracked across vendor locations and cause the final overall workflow outcome to be Failed, preventing AutoDuty from resuming as though all selected gear had been acquired.
+- Enna's built-in location is already the Rhalgr's Reach preset: Territory 635, Map 366, coordinates 13.9 / 11.6, NPC Base ID 1019450 with alternate 1036847. v0.0.54 increases the player-side approach clearance, retries transient VNAV movement rejection, locates the NPC even before it becomes targetable, waits before interacting, and logs nearby EventNpc names/Base IDs when Enna cannot be resolved. The exact in-game navigation failure cause is not yet proven because a post-fix live log has not yet been supplied.
+- GuildhestLooper `main/pluginmaster.json` was updated in commit `7b2c38900a51be69c01255a5106fd215d301ef44`: stable `AssemblyVersion` and Install/Update URLs remain at `0.0.52.0` / v0.0.52, while `TestingAssemblyVersion` is `0.0.54.0` and Testing points to the v0.0.54 ZIP. Mirror-verification run [49766211076](https://github.com/sif941025/GuildhestLooper/actions/runs/49766211076) was pending at the time of this entry; recheck it before declaring manifest verification complete.
+- **Live FFXIV validation is still required.** Test Enna auto-navigation to the actual NPC; verify Hismena selects DoM and exposes Item ID 16381; test Armor and Accessories tab switching; then test at least two selected items at the same vendor and multiple vendors. Every purchased item must show both the exact Poetics deduction and the inventory count increase. If a listing is skipped or navigation fails, keep AutoDuty paused and capture the updated Poetics Factory / Dalamud log.
+- The v0.0.52 stable Install/Update channel has not been replaced. The v0.0.54 package is the Testing build only. PoeticsFactory `main` remains the older embedded v0.0.14 mirror; active plugin development is on the branch above.
+
+---
+
+## Previous latest development state — v0.0.51 Duty Support in-progress start fix (superseded by v0.0.54)
 
 - Current source branch: `fix/threshold-exchange-resume-loop`.
 - Branch HEAD: `162daf24b85719ff20b5a06a75a174e5b2a0959e`.
