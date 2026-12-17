@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.63] - 2026-12-17 (Testing)
+
+- Fix the remaining manual AutoDuty gear-exchange path: it now uses the full AutoDuty.Stop IPC instead of `/ad pause`, waits for the route and QueueHelper to stop, and waits for Duty Finder queue withdrawal before opening vendor workflows.
+- Add a race guard: if a duty starts while the stop is being confirmed, abandon the exchange and restart AutoDuty for the current duty instead of changing gear inside it.
+- Make manual AutoDuty recovery idempotent by checking whether the loop is already running before sending AutoDuty.Run.
+- Protect adaptive EXP leveling gear Item 52439 from automatic upgrade selection and replacement by Intelligent Leveling.
+- Stable v0.0.52 remains unchanged. Windows build/package CI and live FFXIV validation are required.
+
+
 ## [0.0.62] - 2026-12-17 (Testing)
 
 - Fix AutoDuty continuing to queue the next duty after Poetics Factory requested `/ad pause`. AutoDuty's pause command only changes its route Stage and pauses TaskManager; its independent ActiveHelper QueueHelper remains subscribed to Framework.Update and can continue registering the next duty.

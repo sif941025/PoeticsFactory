@@ -6,7 +6,7 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current development version:** `v0.0.62` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current development version:** `v0.0.63` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
 **v0.0.62 AutoDuty queue handoff fix:** the plugin now calls AutoDuty's public `AutoDuty.Stop` IPC, which runs the full StopAndReset path and stops the independent QueueHelper as well as the route. It verifies `IsStopped` and `!IsLooping`, then throttles cancellation of any pending Duty Finder queue before vendor navigation. After gear is verified, it restarts AutoDuty through the public `AutoDuty.Run` IPC while retaining the player's selected Support/Trust Leveling mode. Existing one-piece-at-a-time gear upgrades and native equipment-slot verification are retained.
 

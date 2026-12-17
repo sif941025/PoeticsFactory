@@ -587,3 +587,14 @@
 - Verified FFXIVClientStructs `ContentsFinder.QueueInfo` exposes `CancelQueue()` (send queue-withdraw packet). Changed call to `contentsFinder->QueueInfo.CancelQueue()` and added a two-second retry throttle plus 15-second timeout so it does not send a cancel packet every Framework.Update frame or hang forever.
 - Final implementation: safe outside-duty handoff → AutoDuty.Stop IPC → confirm IsStopped=true and IsLooping=false → cancel/await outstanding queue withdrawal → start vendor exchange. Queue-pop race restarts current territory and lets duty complete. After gear threshold, AutoDuty.Run next level territory and verify looping=true. Any IPC failure leaves AutoDuty stopped and displays explicit recoverable status.
 - Current validation pending on latest commit. Do not claim this works in-game until user test confirms AutoDuty's next duty no longer queues during vendor exchange and resumes afterward.
+
+
+### 2026-12-17 — v0.0.63 manual AutoDuty handoff and adaptive gear protection
+
+- Found a remaining route in the manual AutoDuty gear-exchange bridge that still sent `/ad pause` and immediately started the vendor workflow. This was not protected by the v0.0.62 Intelligent Leveling full-stop fix.
+- Replaced the manual bridge with the same controlled handoff: determine the next level-eligible duty, invoke public `AutoDuty.Stop`, wait for `IsStopped=true` and `IsLooping=false`, withdraw any race-created Duty Finder queue at a two-second throttle, and start the vendor workflow only after queue state is None.
+- Added a duty-pop race guard. If a duty begins while the stop is being confirmed, the exchange is abandoned and AutoDuty is restarted for the current territory; no vendor/equipment operation runs inside the duty.
+- Made manual recovery idempotent: before issuing `AutoDuty.Run`, check whether AutoDuty is already looping so a delayed stop acknowledgement cannot create a duplicate route.
+- Added explicit protection for adaptive EXP leveling gear Item 52439: the automatic planner never selects the protected equipped slot, protected item ID cannot be used as a planned equip target, and the equip routine refuses to displace that item from its slot.
+- Updated development version, manifest and testing workflow to v0.0.63. Stable v0.0.52 remains unchanged.
+- CI build/package result for the final history-preserving commit is pending. Live FFXIV testing is still required to verify actual AD queue shutdown, exchange and restart behavior.
