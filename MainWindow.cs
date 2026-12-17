@@ -66,7 +66,7 @@ internal sealed class MainWindow : Window
     {
         ImGui.TextColored(AccentColor, "POETICS FACTORY");
         ImGui.SameLine();
-        ImGui.TextDisabled("v0.0.59  |  TESTING");
+        ImGui.TextDisabled("v0.0.60  |  TESTING");
         ImGui.SameLine();
         ImGui.TextDisabled("Poetics · Gear · Leveling");
         ImGui.Separator();
