@@ -526,3 +526,14 @@
 - The first v0.0.58 CI attempt (`50032292448`) caught one compile-time property-name typo in the new diagnostic formatter (`SheetSlot` instead of `SheetSlotName`); corrected it in commit `dc868e3c7c728ae127bb97219c634b9aba8be98a`.
 - Windows build/package CI then passed on commit `dc868e3c7c728ae127bb97219c634b9aba8be98a` (run `50032691052`): restore/build, package verification, test artifact upload, testing tag move and v0.0.58 Release asset upload succeeded. Asset: `https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.58/poetics-factory-latest.zip` (150,063 bytes).
 - Updated `GuildhestLooper/pluginmaster.json` on commit `bee48800caa6c277560fcf987883bf54d0959458`: TestingAssemblyVersion `0.0.58.0` and DownloadLinkTesting point to the v0.0.58 package; stable `0.0.52.0` URLs remain unchanged. Custom pluginmaster verification has been triggered; live character-specific candidate output and vendor/equip behavior still require FFXIV validation.
+
+
+### 2026-12-17 — v0.0.59 native equipped-slot mapping fix
+
+- User's v0.0.58 screenshot showed a persistent baseline mismatch: planner calculated 392 while the live game/AutoDuty value was 369, even though the candidate scan found 10 supported Poetics items. The safety check correctly prevented purchases; the equipped slot reconstruction was the problem.
+- Compared FFXIVClientStructs `RaptureGearsetModule.GearsetItemIndex`: MainHand=0, OffHand=1, Head=2, Body=3, Hands=4, removed Belt=5, Legs=6, Feet=7, Ears=8, Neck=9, Wrists=10, RingRight=11, RingLeft=12, SoulStone=13. The existing planner omitted belt/soulstone correctly, but assumed the `InventoryContainer.Items` array index was identical to every gearset slot enum value.
+- The `InventoryItem` struct exposes `Slot` as its native equipped slot, and `GetItemId()` resolves item IDs with item flags. AutoDuty's inventory scan also enumerates equipped items and reads the `Slot` field to distinguish main-hand and offhand, rather than using the array index as a slot identity.
+- Replaced array-index mapping with a dictionary built by enumerating EquippedItems and keying each non-empty item by `InventoryItem.Slot`; item IDs are obtained through `GetItemId()` and normalized before Excel Item lookup. Offhand detection and all per-slot reads now use this native mapping.
+- Kept the 12 weighted active equipment slots, excluding removed belt and soul crystal. Main hand receives weight 2 only when the native OffHand slot is empty. Mismatch diagnostic now includes weighted total and per-slot item ID/iLvl/weight for verification.
+- Updated version/project/manifest/docs/Workflow to v0.0.59. Prior v0.0.58 candidate-untruncated diagnostics and v0.0.57 purchase-target/safe AutoDuty-pause fixes are retained. v0.0.52 stable channel is untouched.
+- New build and custom pluginmaster validation are pending. Do not claim the calculation matches the user's live client until v0.0.59 is installed and the screenshot/log confirms it.
