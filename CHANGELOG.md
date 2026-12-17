@@ -7,7 +7,7 @@
 - Scan all relevant Armoury source containers using the container accessor and resolved item IDs. Add InventoryType.ArmoryRings, which stores both ring slots and was missing from the previous source list.
 - Log the native MoveItemSlot result and report a more useful distinction when the game's inventory count sees an item but the container scan cannot locate it versus when no copy has been delivered.
 - Preserve v0.0.60 incremental one-piece-at-a-time upgrades, next-level duty target selection, game-reported average iLvl as the overall baseline, and adaptive Halone's Earring (Item 52439) handling.
-- Windows .NET build/package CI and custom pluginmaster validation pending. Actual in-game purchase/equip/resume verification remains required.
+- Windows .NET 10 build/package/release succeeded in run 50043234181; custom pluginmaster validation succeeded in GuildhestLooper run 50043588252. Actual in-game purchase/equip/resume verification remains required.
 
 # Changelog
 
