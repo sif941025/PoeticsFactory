@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.58] - 2026-12-17 (Testing)
+
+- Remove the interactive Gear picker's 100-row display cap from Intelligent Leveling candidate discovery. The automatic planner now scans every game-data item matching the active job and Poetics gear equip level before applying the supported-series filter.
+- Replace the generic "no supported Poetics gear subset" status with a precise diagnostic: number of matching Poetics candidates, number of slots that can improve, each slot's current and target iLvl, total weighted gain available, gain required to reach the duty threshold, maximum reachable average iLvl, and slots without a better supported item.
+- Report separately when the equipped-items container is not loaded, a current item cannot be resolved, or the game's average iLvl does not match the planner's reconstructed slot total. The planner continues to fail safely rather than issuing an incomplete purchase plan.
+- Preserve v0.0.57 fixes: temporary automatic purchase targets are processed without manual Gear checkboxes, and AutoDuty is paused only after the current duty and queue have cleared.
+- Windows build/package CI and custom repository metadata verification are required; actual inventory-specific diagnostics and in-game purchase/equip behavior still require FFXIV testing.
+
 ## [0.0.57] - 2026-12-17 (Testing)
 
 - Fix the Intelligent Leveling purchase queue so temporary automatic gear targets are recognised throughout purchase processing, inventory verification and vendor shop reopening. Players no longer need to pre-check Intelligent Leveling items in the manual Gear planner.
