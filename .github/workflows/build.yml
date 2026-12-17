@@ -79,7 +79,7 @@ jobs:
       - name: Upload testing plugin package
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.60
+          name: PoeticsFactory-v0.0.61
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
@@ -87,25 +87,27 @@ jobs:
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/fix/vendor-navigation-and-multi-purchase-v0.0.54' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty' || github.ref == 'refs/heads/feature/intelligent-leveling-duty-ilvl-controller')
         shell: pwsh
         run: |
-          git tag --force testing-v0.0.60 $env:GITHUB_SHA
-          git push origin --force refs/tags/testing-v0.0.60
+          git tag --force testing-v0.0.61 $env:GITHUB_SHA
+          git push origin --force refs/tags/testing-v0.0.61
 
       - name: Create GitHub Release and upload plugin package
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/fix/vendor-navigation-and-multi-purchase-v0.0.54' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty' || github.ref == 'refs/heads/feature/intelligent-leveling-duty-ilvl-controller')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: testing-v0.0.60
-          name: Poetics Factory v0.0.60 (Testing)
+          tag_name: testing-v0.0.61
+          name: Poetics Factory v0.0.61 (Testing)
           target_commitish: ${{ github.sha }}
           body: |
-            Poetics Factory v0.0.60 incremental Intelligent Leveling.
+            Poetics Factory v0.0.61 equipment verification fix.
 
             - Replace fixed level 50/60/70/80/90 gear milestones with a duty-driven controller. Read the active job's character level and the game's actual equipped average item level, then compare them against AutoDuty's highest level-eligible leveling duty requirements.
             - Target the next leveling duty that becomes available at current character level + 1, so a level 60 character can prepare for the level 61 duty with level 60 Poetics gear, and likewise for levels 70/71, 80/81 and 90/91.
             - Create temporary purchase targets without changing saved Gear planner checkbox states or quantities. Reuse the verified multi-vendor exchange and inventory-delivery checks.
             - Use the game's live average iLvl as the only overall baseline. Do not reconstruct it by summing static Item sheet values; dynamic-level items such as Halone's Earring (Item 52439) have an effective level that varies with character level.
+            - Verify equipped items with InventoryManager.GetInventorySlot(EquippedItems, nativeGearsetSlot), not by indexing the EquippedItems array directly. Resolve symbolic item links and item flags consistently in equipped, inventory and Armoury scans.
+            - Include InventoryType.ArmoryRings in the source scan so ring purchases can be equipped from the Armoury Chest.
             - Identify the weakest eligible equipped slots and select only the next best single Poetics replacement. Exchange that one item, equip it immediately, read the game's live average again, and repeat until the next-duty requirement is met. Partial upgrades are valid progress; never reject a one-piece upgrade just because the remaining slots are still insufficient in aggregate.
-            - If Poetics are insufficient for the next piece, pause AutoDuty in the safe between-duty window, farm the Lv.50 The Porta Decumana in the selected NPC Duty Support or Party mode until that piece is affordable, then exchange/equip it and continue the per-slot checks.
+            - If Poetics are insufficient for the next piece, pause AutoDuty in the safe between-duty window, farm the Lv.50 The Porta Decumana in the selected NPC Duty Support or Party mode until that piece is affordable, then exchange/equip it and continue the per-slot checks. Dynamic leveling earrings such as Halone's Earring are retained and not replaced with ordinary same-tier accessories.
             - Check lowest equipped durability between farming duties and invoke AutoDuty's /ad repair helper at the configurable threshold (default 50%). Resume farming after repair is verified.
             - Match the Level 50-61 duty path to AutoDuty's current SkipCutscene / Skippy route selection.
             - AutoDuty must already be running in Leveling mode and that selection must be manually confirmed; Poetics Factory only detects AutoDuty's running-loop IPC. If the character is outside a duty and the next duty cannot queue because of insufficient iLvl, take over immediately. If already inside a duty, allow it to finish and wait until the queue clears before pausing.
