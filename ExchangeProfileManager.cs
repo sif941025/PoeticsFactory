@@ -93,6 +93,7 @@ internal sealed unsafe class ExchangeProfileManager
     public GearWorkflowOutcome WorkflowOutcome { get; private set; } = GearWorkflowOutcome.NotStarted;
     public int RequiredCurrencyShortfall { get; private set; }
     public int CurrentAverageItemLevel => UIState.Instance() == null ? 0 : UIState.Instance()->CurrentItemLevel;
+    public string GearPlanDiagnostic { get; private set; } = "No Intelligent Leveling gear plan has been calculated.";
     public string GearWorkflowStatus { get; private set; } = "No gear exchange workflow has been started.";
     public string AutomaticPurchaseStatus { get; private set; } = "Automatic purchasing is idle.";
     public string Status { get; private set; } = "Built-in Poetics vendor locations are ready. No manual NPC recording is required for standard Poetics gear.";
@@ -143,33 +144,53 @@ internal sealed unsafe class ExchangeProfileManager
         string jobAbbreviation,
         int requiredAverageItemLevel)
     {
-        if (characterLevel < 50 || requiredAverageItemLevel <= 0)
+        GearPlanDiagnostic = "Calculating supported Poetics gear upgrades.";
+
+        IReadOnlyList<GearUpgradeStep> Reject(string reason)
+        {
+            GearPlanDiagnostic = reason;
+            log.Warning("Intelligent Leveling gear planner: {Diagnostic}", reason);
             return [];
+        }
+
+        if (characterLevel < 50)
+            return Reject($"Job level {characterLevel} is below Poetics gear equip level 50.");
+        if (requiredAverageItemLevel <= 0)
+            return Reject($"The target duty item-level requirement is invalid ({requiredAverageItemLevel}).");
 
         var currentAverage = CurrentAverageItemLevel;
-        if (currentAverage <= 0 || currentAverage >= requiredAverageItemLevel)
+        if (currentAverage <= 0)
+            return Reject("The game has not reported the equipped average item level yet.");
+        if (currentAverage >= requiredAverageItemLevel)
+        {
+            GearPlanDiagnostic = $"Current average iLvl {currentAverage} already meets the target {requiredAverageItemLevel}.";
             return [];
+        }
 
         var equipLevelTier = characterLevel >= 90 ? 90 :
             characterLevel >= 80 ? 80 :
             characterLevel >= 70 ? 70 :
             characterLevel >= 60 ? 60 : 50;
 
-        var candidates = catalog.SearchItems(
-                string.Empty, equipLevelTier, jobAbbreviation, string.Empty, 100)
+        // Use the complete matching game-data set. The interactive Gear item picker is
+        // intentionally capped at 100 visible rows, but automatic planning must never
+        // silently omit a valid item because it appeared after that display limit.
+        var allJobCandidates = catalog.SearchAllEquipmentItems(equipLevelTier, jobAbbreviation);
+        var candidates = allJobCandidates
             .Where(PoeticsVendorCatalog.IsSupportedPoeticsGear)
             .Where(item => item.ItemLevel > 0)
             .ToArray();
         if (candidates.Length == 0)
-            return [];
+            return Reject(
+                $"The game-data scan found {allJobCandidates.Count} equipment row(s) for job {jobAbbreviation} at equip level {equipLevelTier}, but none matched the supported augmented Poetics gear catalogue. Check the item IDs, job-category flags and gear-level filters.");
 
         var inventory = InventoryManager.Instance();
         if (inventory == null)
-            return [];
+            return Reject($"Found {candidates.Length} supported Poetics candidate(s), but the game inventory manager is unavailable.");
 
         var equipped = inventory->GetInventoryContainer(InventoryType.EquippedItems);
         if (equipped == null || !equipped->IsLoaded)
-            return [];
+            return Reject($"Found {candidates.Length} supported Poetics candidate(s), but the equipped-items container is not loaded.");
 
         var offHandIndex = (int)RaptureGearsetModule.GearsetItemIndex.OffHand;
         var hasOffHand = offHandIndex < equipped->Size && equipped->Items[offHandIndex].ItemId != 0;
@@ -189,17 +210,16 @@ internal sealed unsafe class ExchangeProfileManager
             (RaptureGearsetModule.GearsetItemIndex.RingRight, "FingerR")
         };
 
-        // Rebuild the same 12-slot weighted sum used by AutoDuty's InventoryHelper
-        // (13 physical indices including the zero-item-level soul crystal; a two-handed
-        // main hand receives one extra weight). Refuse to plan if sheet data cannot
-        // reproduce the game's live CurrentItemLevel exactly.
+        // The client and AutoDuty use 13 physical item slots but calculate average
+        // iLvl across 12 weighted slots; a missing offhand gives the main hand a
+        // second weight. Keep the planner's baseline equal to the live client value.
         var currentSlotItemLevels = new Dictionary<int, int>();
         var currentWeightedItemLevelTotal = 0;
-        foreach (var (gearsetSlot, _) in slots)
+        foreach (var (gearsetSlot, sheetSlot) in slots)
         {
             var slotIndex = (int)gearsetSlot;
             if (slotIndex < 0 || slotIndex >= equipped->Size)
-                return [];
+                return Reject($"The equipped-items container is missing slot {sheetSlot} (index {slotIndex}).");
 
             var currentItemId = NormalizeItemId(equipped->Items[slotIndex].ItemId);
             var currentSlotItemLevel = 0;
@@ -207,8 +227,7 @@ internal sealed unsafe class ExchangeProfileManager
             {
                 var currentItem = catalog.FindItem(currentItemId);
                 if (currentItem == null)
-                    return [];
-
+                    return Reject($"Could not resolve currently equipped item ID {currentItemId} in slot {sheetSlot}; refusing to calculate a potentially incorrect average.");
                 currentSlotItemLevel = currentItem.ItemLevel;
             }
 
@@ -219,15 +238,15 @@ internal sealed unsafe class ExchangeProfileManager
             currentWeightedItemLevelTotal += currentSlotItemLevel * weight;
         }
 
-        if (currentWeightedItemLevelTotal / 12 != currentAverage)
+        var calculatedAverage = currentWeightedItemLevelTotal / 12;
+        if (calculatedAverage != currentAverage)
         {
-            log.Warning(
-                "Cannot safely plan Intelligent Leveling gear: equipped slot data calculates average iLvl {Calculated}, but the game reports {GameAverage}.",
-                currentWeightedItemLevelTotal / 12, currentAverage);
-            return [];
+            return Reject(
+                $"The planner calculated average iLvl {calculatedAverage} from equipped slots, but the game reports {currentAverage}. Candidate scan found {candidates.Length} supported Poetics item(s); refusing to plan until the item-level data matches.");
         }
 
-        var possibleUpgrades = new List<(GearUpgradeStep Step, int WeightedGain)>();
+        var possibleUpgrades = new List<(GearUpgradeStep Step, int CurrentItemLevel, int WeightedGain, string ItemName)>();
+        var slotsWithoutUpgrade = new List<string>();
         foreach (var (gearsetSlot, sheetSlot) in slots)
         {
             var slotIndex = (int)gearsetSlot;
@@ -239,7 +258,10 @@ internal sealed unsafe class ExchangeProfileManager
                 .ThenBy(item => item.ItemId)
                 .FirstOrDefault();
             if (best == null)
+            {
+                slotsWithoutUpgrade.Add($"{sheetSlot} ({currentSlotItemLevel})");
                 continue;
+            }
 
             var weight = gearsetSlot == RaptureGearsetModule.GearsetItemIndex.MainHand && !hasOffHand
                 ? 2
@@ -247,18 +269,42 @@ internal sealed unsafe class ExchangeProfileManager
             var gain = (best.ItemLevel - currentSlotItemLevel) * weight;
             possibleUpgrades.Add((
                 new GearUpgradeStep(best.ItemId, sheetSlot, slotIndex, best.ItemLevel),
-                gain));
+                currentSlotItemLevel,
+                gain,
+                best.Name));
         }
 
         var requiredWeightedGain = (requiredAverageItemLevel * 12) - currentWeightedItemLevelTotal;
         if (requiredWeightedGain <= 0)
+        {
+            GearPlanDiagnostic = $"Current average iLvl {currentAverage} already satisfies target {requiredAverageItemLevel}.";
             return [];
+        }
+
+        var totalAvailableGain = possibleUpgrades.Sum(x => x.WeightedGain);
+        var maximumReachableAverage = (currentWeightedItemLevelTotal + totalAvailableGain) / 12;
+        var bestUpgrades = possibleUpgrades
+            .OrderByDescending(x => x.WeightedGain)
+            .ThenByDescending(x => x.Step.TargetItemLevel)
+            .ThenBy(x => x.Step.ItemId)
+            .ToArray();
+
+        if (totalAvailableGain < requiredWeightedGain)
+        {
+            var slotSummary = bestUpgrades.Length == 0
+                ? "No equipped slot has a higher supported Poetics replacement."
+                : string.Join("; ", bestUpgrades.Select(x =>
+                    $"{x.Step.SheetSlot}: {x.CurrentItemLevel} → {x.Step.TargetItemLevel} (+{x.WeightedGain})"));
+            var unavailable = slotsWithoutUpgrade.Count == 0
+                ? string.Empty
+                : $" No better supported item for: {string.Join(", ", slotsWithoutUpgrade)}.";
+            return Reject(
+                $"Found {candidates.Length} supported Poetics item(s) for {jobAbbreviation} / equip Lv.{equipLevelTier}; {bestUpgrades.Length} equipped slot(s) can improve. Need +{requiredWeightedGain} weighted iLvl to reach {requiredAverageItemLevel}, but all available upgrades add only +{totalAvailableGain}. Best possible average: {maximumReachableAverage}. {slotSummary}.{unavailable}");
+        }
+
         var selected = new List<GearUpgradeStep>();
         var accumulatedGain = 0;
-        foreach (var candidate in possibleUpgrades
-                     .OrderByDescending(x => x.WeightedGain)
-                     .ThenByDescending(x => x.Step.TargetItemLevel)
-                     .ThenBy(x => x.Step.ItemId))
+        foreach (var candidate in bestUpgrades)
         {
             if (accumulatedGain >= requiredWeightedGain)
                 break;
@@ -267,7 +313,15 @@ internal sealed unsafe class ExchangeProfileManager
             accumulatedGain += candidate.WeightedGain;
         }
 
-        return accumulatedGain >= requiredWeightedGain ? selected : [];
+        var selectedSummary = string.Join("; ", selected.Select(step =>
+        {
+            var current = currentSlotItemLevels[step.TargetGearsetSlotIndex];
+            return $"{step.SheetSlotName}: {current} → {step.TargetItemLevel}";
+        }));
+        GearPlanDiagnostic =
+            $"Plan ready: {selected.Count} upgrade(s), +{accumulatedGain} weighted iLvl / +{requiredWeightedGain} required. {selectedSummary}.";
+        log.Information("Intelligent Leveling plan: {Diagnostic}", GearPlanDiagnostic);
+        return selected;
     }
 
     public bool IsGearUpgradeEquipped(GearUpgradeStep step)
