@@ -649,3 +649,17 @@
 - Mismatch diagnostics now report IGameInventory entries/occupied/resolved counts, native container type/loaded/size, resolved gear slot count, matching slot IDs, and missing unequipped copy count.
 - MainWindow now displays the actual assembly version from the compiled assembly, replacing the misleading hard-coded v0.0.62 label.
 - Bumped Testing package to v0.0.67; Stable v0.0.52 unchanged. Windows CI and live Sage main-hand verification pending.
+
+
+### 2026-12-17 23:16 (Asia/Taipei) — v0.0.67 external tester/download audit
+
+- Checked GitHub Release asset counters after publishing `testing-v0.0.67` at 2026-12-17 22:20:18 Asia/Taipei.
+- Latest test package `testing-v0.0.67/poetics-factory-latest.zip`: **1 download** at audit time.
+- Testing releases `v0.0.53` through `v0.0.67`: **15 release assets, 27 aggregate downloads**. Per-release counts are low (1–3 each); the same person can download multiple versions, so this is not a unique-player count.
+- Other recent release counts: `v0.0.66` = 2, `v0.0.65` = 1, `v0.0.64` = 2, `v0.0.63` = 2, `v0.0.62` = 2, `v0.0.61` = 2, `v0.0.60` = 2, `v0.0.59` = 1, `v0.0.58` = 2, `v0.0.57` = 3, `v0.0.56` = 1, `v0.0.55` = 2, `v0.0.54` = 2, `v0.0.53` = 2.
+- Repository community signals at audit time: **0 stars, 0 forks, 0 watchers**.
+- PR #13 (Intelligent Leveling) had **0 issue comments, 0 inline review comments and 0 review submissions**. The repository issue list contained no player-created bug report for the current test. No external in-game test result or confirmation was found.
+- GitHub traffic views/clones endpoints were not available through the connected GitHub access path; no view/unique-clone numbers are claimed.
+- Interpretation: the releases are being downloaded, but current evidence does **not** establish that a player other than the project owner downloaded v0.0.67, installed it, or completed an in-game test. Treat the current external tester count as **unconfirmed**, not zero and not one confirmed tester.
+- v0.0.67 CI/package/Release and Dalamud Testing mirror validation passed. Stable remains `0.0.52.0`. Live validation of Sage MainHand Item 35779 and the AutoDuty natural-stop → Poetics gear handoff is still pending.
+- Follow-up: solicit explicit testers and require a short feedback report (Dalamud plugin version shown in UI, job/level, Item ID/slot, AutoDuty status, and full Poetics Factory diagnostic). Recheck release download counters after testers install; ask them to open a GitHub issue or comment on PR #13 so external feedback can be distinguished from anonymous asset downloads.
