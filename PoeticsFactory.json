@@ -2,12 +2,12 @@
   "Author": "SIF Shifts",
   "Name": "Poetics Factory",
   "InternalName": "PoeticsFactory",
-  "AssemblyVersion": "0.0.59.0",
-  "Description": "Poetics farming, accurate equipped-slot iLvl scanning, automatic gear planning, exchange and equipment verification.",
+  "AssemblyVersion": "0.0.60.0",
+  "Description": "Poetics farming, live-iLvl-driven incremental gear upgrades, exchange, equipping and AutoDuty resume.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "RepoUrl": "https://github.com/sif941025/PoeticsFactory",
-  "Punchline": "Read native equipped slots accurately and automate Poetics upgrades for AutoDuty Leveling.",
+  "Punchline": "Automatically upgrade one Poetics gear slot at a time until the next leveling duty's iLvl requirement is met.",
   "Tags": [
     "utility",
     "duty"
