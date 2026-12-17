@@ -551,3 +551,14 @@
 - Keep Poetics shortfall per single planned item: farm The Porta Decumana until the next piece is affordable, then exchange/equip and continue the loop. Once live average meets the next-duty requirement, resume AutoDuty Leveling.
 - AutoDuty handoff: when already inside a duty, let it finish and wait for area transition/queue to clear; when outside a duty with no active queue and next-duty iLvl gate unsatisfied, pause immediately and start the next-piece workflow.
 - Updated target lookup to characterLevel + 1 and allowed level 100 in the catalog lookup. v0.0.52 stable channel remains unchanged. New build and pluginmaster validation pending; no live result is claimed until the user tests it.
+
+
+### 2026-12-17 — v0.0.61 equipped-item verification and Armoury scan fix
+
+- User reported `Waiting for planned item 35779 to appear in inventory. Item 35779 is not present in the inventory or Armoury Chest yet.` Item 35779 is Augmented Scaevan Magitek Wings, a Sage main-hand weapon (equip Lv.70, iLvl 400, Poetics cost 600).
+- Traced the equip code. `IsGearUpgradeEquipped` used `equipped->Items[TargetGearsetSlotIndex]`, the same invalid assumption about direct container array indexing that had already been removed from planner average reconstruction. If MoveItemSlot had already transferred the item into EquippedItems but the array-index check missed it, the source scan excluded EquippedItems and returned a misleading "not present" message.
+- Replaced equipped-state verification with `InventoryManager.GetInventorySlot(InventoryType.EquippedItems, targetSlot)`, which is the native accessor intended for a specific gearset slot. Resolve symbolic inventory references and item flags before comparing item IDs.
+- Updated source scan to use `InventoryContainer.GetInventorySlot` and the same symbolic-link resolver. Added `InventoryType.ArmoryRings` to support ring replacement; FFXIV stores both rings in one combined Armoury container, not separate left/right containers.
+- Log the MoveItemSlot return code. If no source entry is found, cross-check `GetInventoryItemCount` (checkEquipped + checkArmory) and report whether the game sees a copy but the slot scan misses it or the item was not actually delivered.
+- User also clarified that level-scaling EXP bonus equipment (in current character context, Halone's Earring Item 52439) is to be retained as adaptive leveling gear. The existing v0.0.60 planner already caps its comparison level by character tier instead of treating its static Item sheet level 690 as real, so it remains non-replaceable by same-tier Poetics earrings; preserve that behavior.
+- Updated project/manifest/workflow/docs to v0.0.61. v0.0.52 stable channel remains untouched. CI and pluginmaster validation pending.
