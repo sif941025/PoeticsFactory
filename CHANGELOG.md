@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.66] - 2026-12-17 (Testing)
+
+- Fix the AutoDuty Leveling → Poetics Factory handoff. Once Intelligent Leveling is armed and has observed an active AutoDuty loop, accept its natural transition to IsStopped=true / IsLooping=false when AutoDuty remains configured as Looping with Support/Trust duty mode.
+- If the next level-eligible duty's required iLvl exceeds the unsynced live average and a supported upgrade plan exists, wait for the active duty and queue to clear, then adopt the stopped state and begin gear exchange without sending a duplicate AutoDuty.Stop.
+- Preflight Stop/Run/SetConfig recovery IPCs while AutoDuty is still running. If the recovery path is unavailable, do not arm the handoff.
+- Preserve the existing queue-pop rescue when Poetics Factory itself stops an active AutoDuty loop, the v0.0.65 EquippedItems scan, and the v0.0.64 automatic Support/Trust Leveling restore.
+- Stable v0.0.52 unchanged. Windows build/package CI and live FFXIV integration testing required.
+
+
 ## [0.0.65] - 2026-12-17 (Testing)
 
 - Fix equipment verification when the game inventory count includes an item already equipped but the scan of the 15 Inventory/Armoury containers cannot locate it.

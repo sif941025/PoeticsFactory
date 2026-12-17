@@ -6,7 +6,9 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current development version:** `v0.0.65` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current development version:** `v0.0.66` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+
+**v0.0.66 AutoDuty Leveling natural-stop handoff:** after you confirm Intelligent Leveling while AutoDuty is running, Poetics Factory observes the AutoDuty Leveling loop. If AutoDuty naturally stops while still configured as Looping with Support/Trust duty mode, and the next level-eligible duty requires a higher live average iLvl, Poetics Factory takes over after the current duty and queue clear. It preflights the complete AutoDuty recovery IPC path while the loop is still running, does not send a redundant Stop after a natural stop, and restores AutoDuty's built-in automatic Support/Trust Leveling after gear verification.
 
 **v0.0.64 AutoDuty automatic Leveling recovery:** Poetics Factory checks the required AutoDuty IPCs before stopping the route. After gear preparation, it bootstraps AutoDuty using a current-level eligible duty, then restores its base Leveling state through `SetConfig("leveling", "Support")`. AutoDuty retains responsibility for selecting Support or Trust after level 70 based on its own Trust roster and `PreferTrustOverSupportLeveling` logic. The Trust preference is enabled through AutoDuty's own config IPC when needed.
 

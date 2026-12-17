@@ -4,7 +4,7 @@
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-15 19:20 (Asia/Taipei)**
+> Last updated: **2026-12-17 (Asia/Taipei)**
 
 ---
 
@@ -623,3 +623,16 @@
 - After symbolic-link resolution, fall back to raw `InventoryItem.ItemId` if `GetItemId()` returns zero. Keep normalization for HQ IDs.
 - Expanded mismatch diagnostics to show equipped matches and the number of non-equipped copies implied by the game counter but not located in the bag/Armoury scan.
 - Bumped testing package to v0.0.65. Stable v0.0.52 unchanged. Build/package CI and live inventory test pending.
+
+
+### 2026-12-17 — v0.0.66 connect AutoDuty natural Leveling stop to Poetics gear preparation
+
+- User clarified that Poetics Factory's own farming works; the broken integration is specifically the transition from AutoDuty Leveling ending to automatic Poetics gear preparation.
+- Root cause: `UpdateAutomaticLeveling` and `PauseAutoDutyAtSafeExchangePoint` both required `AutoDuty.IsLooping=true`. Once AutoDuty completes its Leveling loop because no next duty can be registered, it reports `IsStopped=true / IsLooping=false`; Poetics Factory displayed "AutoDuty is not currently looping" and refused to take over.
+- Added a runtime observed-running latch. After the user confirms AutoDuty Leveling and enables Intelligent Leveling, the plugin only arms after it actually observes AutoDuty looping. It then checks AutoDuty's public configuration (`Meta.AutoDutyModeEnum=Looping`, `Meta.DutyModeEnum=Support/Trust`) and requires Stop/Run/SetConfig/GetConfig/status/path IPC recovery to pass while AutoDuty is still active. If recovery IPCs are unavailable, it leaves AD running rather than waiting until after a stop.
+- When a previously observed AutoDuty Leveling loop naturally transitions to stopped, the plugin now checks the live job level, the next level-eligible duty, the unsynced average iLvl and a non-empty supported gear plan. It adopts the natural stopped state only when the next duty's requirement is higher; it does not issue another AutoDuty.Stop.
+- If AD stopped while a duty is still active, wait for it to end before checking real iLvl. If a duty had already popped after the natural stop, wait it out. For a Stop requested by Poetics Factory while AD was still looping, keep the existing race rescue and restart current territory if a duty pops.
+- If the current live average already meets the next duty requirement, no gear purchase is triggered. If there is no supported gear plan, the plugin does not buy unrelated items.
+- After the gear workflow completes and the real average iLvl meets the next duty requirement, restore the AutoDuty Looping Leveling configuration with Run then SetConfig(leveling=Support); AutoDuty itself continues to manage the Support/Trust switch.
+- Updated Leveling UI copy to explain that the checkbox arms observation while AD is running, then allows Poetics Factory to take over after AD's Leveling loop ends.
+- v0.0.65 EquippedItems/native-slot inventory fix retained. Bumped testing package to v0.0.66; Stable v0.0.52 unchanged. Windows build/package and in-game validation pending.
