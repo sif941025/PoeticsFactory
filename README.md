@@ -6,9 +6,9 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current development version:** `v0.0.60` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current development version:** `v0.0.61` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
-**v0.0.60 incremental Intelligent Leveling:** target the next duty unlocked at the character's next level (for example Lv.70 prepares for the Lv.71 duty using Lv.70 Scaevan gear). Use the game's live average iLvl as the overall truth; compare individual slots against the appropriate augmented Poetics set, buy/equip one weakest slot at a time, then re-read the live average and repeat. Partial upgrades are accepted even when one item cannot close the whole gap. If Poetics are short, farm Lv.50 The Porta Decumana for the next item, then continue. Dynamic items such as Halone's Earring (Item 52439) are not treated as their static Item sheet iLvl 690.
+**v0.0.61 equipment verification fix:** use the game's native equipment-slot accessor to verify each newly equipped item instead of assuming the EquippedItems container array index matches the gearset slot. Resolve symbolic inventory links; scan all supported Armoury containers, including the combined rings container. The v0.0.60 incremental workflow and adaptive leveling earring handling are retained.
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
