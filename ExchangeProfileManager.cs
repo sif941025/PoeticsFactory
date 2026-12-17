@@ -904,6 +904,9 @@ internal sealed unsafe class ExchangeProfileManager
         return false;
     }
 
+    private bool IsAutomaticPurchaseTarget(ExchangeItemEntry entry) =>
+        entry.Enabled || (gearWorkflowTargetQuantities?.ContainsKey(entry.ItemId) ?? false);
+
     private bool StartAutomaticPurchaseCore(out string message)
     {
         message = string.Empty;
@@ -955,7 +958,7 @@ internal sealed unsafe class ExchangeProfileManager
         // Weapons -> Armor -> Accessories order so the shared native shop only needs
         // to switch forward through node 9 and node 10 during a complete gear plan.
         automaticPurchaseQueue = profile.Items
-            .Where(x => (x.Enabled || (gearWorkflowTargetQuantities?.ContainsKey(x.ItemId) ?? false)) &&
+            .Where(x => IsAutomaticPurchaseTarget(x) &&
                         (gearWorkflowAllowedItemIds == null || gearWorkflowAllowedItemIds.Contains(x.ItemId)) &&
                         IsSupportedPoeticsEntry(x) && GetMissingCount(x) > 0)
             .OrderBy(x => GetCurrencyExchangePageOrder(x.ItemId))
@@ -1143,7 +1146,7 @@ internal sealed unsafe class ExchangeProfileManager
                 // the queue only when the requested owned quantity has actually been met;
                 // if the item was acquired in batches, keep the cursor on this item.
                 var verifiedEntry = profile.Items.FirstOrDefault(x =>
-                    x.ItemId == automaticPurchaseItemId && x.Enabled);
+                    x.ItemId == automaticPurchaseItemId && IsAutomaticPurchaseTarget(x));
                 if (verifiedEntry != null && GetMissingCount(verifiedEntry) <= 0)
                 {
                     automaticPurchaseCursor++;
@@ -1190,7 +1193,7 @@ internal sealed unsafe class ExchangeProfileManager
             while (automaticPurchaseCursor < automaticPurchaseQueue.Count)
             {
                 var nextItemId = automaticPurchaseQueue[automaticPurchaseCursor];
-                var nextEntry = profile.Items.FirstOrDefault(x => x.ItemId == nextItemId && x.Enabled);
+                var nextEntry = profile.Items.FirstOrDefault(x => x.ItemId == nextItemId && IsAutomaticPurchaseTarget(x));
                 if (nextEntry == null || GetMissingCount(nextEntry) <= 0)
                 {
                     automaticPurchaseCursor++;
@@ -1226,7 +1229,7 @@ internal sealed unsafe class ExchangeProfileManager
         while (automaticPurchaseCursor < automaticPurchaseQueue.Count)
         {
             var itemId = automaticPurchaseQueue[automaticPurchaseCursor];
-            var entry = profile.Items.FirstOrDefault(x => x.ItemId == itemId && x.Enabled);
+            var entry = profile.Items.FirstOrDefault(x => x.ItemId == itemId && IsAutomaticPurchaseTarget(x));
             if (entry == null || GetMissingCount(entry) <= 0)
             {
                 automaticPurchaseCursor++;
@@ -1454,7 +1457,7 @@ internal sealed unsafe class ExchangeProfileManager
                               profile.CurrencyItemId == PoeticsVendorCatalog.CurrencyItemId &&
                               (!gearLevelFilter.HasValue || profile.GearLevel == gearLevelFilter.Value) &&
                               profile.Items.Any(entry =>
-                                  (entry.Enabled || (gearWorkflowTargetQuantities?.ContainsKey(entry.ItemId) ?? false)) &&
+                                  IsAutomaticPurchaseTarget(entry) &&
                                   (allowedItemIds == null || allowedItemIds.Contains(entry.ItemId)) &&
                                   IsSupportedPoeticsEntry(entry) &&
                                   GetMissingCount(entry) > 0))
@@ -1636,7 +1639,7 @@ internal sealed unsafe class ExchangeProfileManager
             var profile = configuration.ExchangeProfiles.FirstOrDefault(x => x.Id == profileId);
             if (profile == null ||
                 !profile.Items.Any(entry =>
-                    (entry.Enabled || (gearWorkflowTargetQuantities?.ContainsKey(entry.ItemId) ?? false)) &&
+                    IsAutomaticPurchaseTarget(entry) &&
                     (gearWorkflowAllowedItemIds == null || gearWorkflowAllowedItemIds.Contains(entry.ItemId)) &&
                     IsSupportedPoeticsEntry(entry) && GetMissingCount(entry) > 0))
             {
