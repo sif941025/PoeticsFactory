@@ -8,7 +8,7 @@
 - Read and enable AutoDuty's own PreferTrustOverSupportLeveling setting via SetConfig when needed, then verify the setting through GetConfig.
 - Preserve v0.0.63 queue handoff, queue-pop race guards and adaptive EXP gear Item 52439 protection.
 - Manual Resume now also restores the Support base mode if AutoDuty is already looping, without dispatching a duplicate Run.
-- Stable v0.0.52 unchanged. Build/package CI and in-game validation required.
+- Windows .NET 10 build/package/Release CI passed on final code commit. Stable v0.0.52 unchanged. Live in-game behavior still requires user validation.
 
 
 ## [0.0.63] - 2026-12-17 (Testing)
