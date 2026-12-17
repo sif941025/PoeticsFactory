@@ -464,10 +464,10 @@ internal sealed unsafe class DutyAutomationController
                 return;
             }
 
-            var targetDuty = levelingDutyRequirements.FindHighestLevelEligibleDuty(characterLevel);
+            var targetDuty = levelingDutyRequirements.FindHighestLevelEligibleDuty(Math.Min(characterLevel + 1, 100));
             if (targetDuty == null)
             {
-                AutomaticLevelingStatus = $"Job Lv.{characterLevel} ({activeJob.Name}): no supported AutoDuty Leveling duty requirement is available.";
+                AutomaticLevelingStatus = $"Job Lv.{characterLevel} ({activeJob.Name}): no supported next-level AutoDuty Leveling duty requirement is available.";
                 return;
             }
 
@@ -521,7 +521,7 @@ internal sealed unsafe class DutyAutomationController
             if (currentAverageItemLevel >= targetDuty.RequiredItemLevel)
             {
                 AutomaticLevelingStatus =
-                    $"{activeJob.Name} Lv.{characterLevel} · {targetDuty.Name}: average iLvl {currentAverageItemLevel} meets the duty requirement ({targetDuty.RequiredItemLevel}). AutoDuty continues without an exchange.";
+                    $"{activeJob.Name} Lv.{characterLevel} · next duty {targetDuty.Name}: live average iLvl {currentAverageItemLevel} meets the requirement ({targetDuty.RequiredItemLevel}). AutoDuty continues without an exchange.";
                 return;
             }
 
@@ -571,7 +571,7 @@ internal sealed unsafe class DutyAutomationController
                 intelligentLevelingPhase = IntelligentLevelingPhase.WaitingForDutyExit;
                 AutoDutyGearStatus = $"Intelligent Leveling detected a gear requirement for {targetDuty.Name}.";
                 AutomaticLevelingStatus =
-                    $"Gear upgrade needed for {targetDuty.Name}. Let the current duty finish; AutoDuty will pause safely after you exit and the queue clears, then automatic exchange will begin.";
+                    $"Next duty {targetDuty.Name} requires iLvl {targetDuty.RequiredItemLevel}; live average is {currentAverageItemLevel}. AutoDuty will pause safely between duties and upgrade one Poetics gear piece at a time.";
                 log.Information(
                     "Intelligent Leveling scheduled a safe between-duty AutoDuty pause for {DutyName}: job level {CharacterLevel}, average iLvl {CurrentItemLevel}, required iLvl {RequiredItemLevel}, planned slots {SlotCount}.",
                     targetDuty.Name, characterLevel, currentAverageItemLevel, targetDuty.RequiredItemLevel, plan.Count);
@@ -760,7 +760,7 @@ internal sealed unsafe class DutyAutomationController
                     return;
                 }
 
-                var latestDuty = levelingDutyRequirements.FindHighestLevelEligibleDuty(currentLevel);
+                var latestDuty = levelingDutyRequirements.FindHighestLevelEligibleDuty(Math.Min(currentLevel + 1, 100));
                 if (latestDuty != null)
                     intelligentTargetDuty = latestDuty;
 
@@ -817,7 +817,7 @@ internal sealed unsafe class DutyAutomationController
             return;
         }
 
-        var targetDuty = levelingDutyRequirements.FindHighestLevelEligibleDuty(characterLevel);
+        var targetDuty = levelingDutyRequirements.FindHighestLevelEligibleDuty(Math.Min(characterLevel + 1, 100));
         if (targetDuty == null)
         {
             CancelPendingIntelligentLeveling(
