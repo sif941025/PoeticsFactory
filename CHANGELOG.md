@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.65] - 2026-12-17 (Testing)
+
+- Fix equipment verification when the game inventory count includes an item already equipped but the scan of the 15 Inventory/Armoury containers cannot locate it.
+- Scan EquippedItems by each item's native InventoryItem.Slot. If the planned item already occupies the target slot, mark the step complete; never move an item from EquippedItems as if it were in a bag.
+- Add InventoryItem.ItemId fallback when GetItemId() returns zero after symbolic-link resolution.
+- Report equipped slot matches and unlocated unequipped copy counts in diagnostics.
+- Retain v0.0.64 AutoDuty automatic Support/Trust Leveling recovery. Stable v0.0.52 unchanged.
+
+
 ## [0.0.64] - 2026-12-17 (Testing)
 
 - Restore AutoDuty's own automatic Leveling strategy after Poetics gear preparation instead of exposing manual Support/Trust party choices.

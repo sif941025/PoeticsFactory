@@ -360,21 +360,69 @@ internal sealed unsafe class ExchangeProfileManager
             return false;
 
         itemId = NormalizeItemId(resolvedItem->GetItemId());
+        if (itemId == 0)
+            itemId = NormalizeItemId(resolvedItem->ItemId);
         return itemId > 0;
+    }
+
+    /// <summary>
+    /// Scans the actual equipped container by each item's native Slot. The
+    /// game inventory counter includes EquippedItems when checkEquipped=true,
+    /// so this container must be checked separately from the 15 bag/Armoury ones.
+    /// </summary>
+    private static bool TryGetEquippedItemIdInNativeSlot(
+        InventoryManager* inventory,
+        int nativeSlotIndex,
+        out uint itemId)
+    {
+        itemId = 0;
+        if (inventory == null)
+            return false;
+
+        var equipped = inventory->GetInventoryContainer(InventoryType.EquippedItems);
+        if (equipped == null || !equipped->IsLoaded)
+            return false;
+
+        for (var arrayIndex = 0; arrayIndex < equipped->Size; arrayIndex++)
+        {
+            var equippedItem = &equipped->Items[arrayIndex];
+            if ((int)equippedItem->Slot != nativeSlotIndex)
+                continue;
+
+            return TryResolveInventoryItemId(equippedItem, out itemId);
+        }
+
+        return false;
+    }
+
+    private static List<int> FindEquippedNativeSlots(InventoryManager* inventory, uint itemId)
+    {
+        var slots = new List<int>();
+        if (inventory == null || itemId == 0)
+            return slots;
+
+        var equipped = inventory->GetInventoryContainer(InventoryType.EquippedItems);
+        if (equipped == null || !equipped->IsLoaded)
+            return slots;
+
+        for (var arrayIndex = 0; arrayIndex < equipped->Size; arrayIndex++)
+        {
+            var equippedItem = &equipped->Items[arrayIndex];
+            if (TryResolveInventoryItemId(equippedItem, out var equippedItemId) &&
+                equippedItemId == itemId)
+                slots.Add((int)equippedItem->Slot);
+        }
+
+        return slots;
     }
 
     public bool IsGearUpgradeEquipped(GearUpgradeStep step)
     {
         var inventory = InventoryManager.Instance();
-        if (inventory == null)
-            return false;
-
-        // Use the game accessor for the native equipment slot rather than
-        // assuming the EquippedItems container array index equals gearset slot.
-        var equippedItem = inventory->GetInventorySlot(
-            InventoryType.EquippedItems,
-            step.TargetGearsetSlotIndex);
-        return TryResolveInventoryItemId(equippedItem, out var equippedItemId) &&
+        return TryGetEquippedItemIdInNativeSlot(
+                   inventory,
+                   step.TargetGearsetSlotIndex,
+                   out var equippedItemId) &&
                equippedItemId == step.ItemId;
     }
 
@@ -401,11 +449,11 @@ internal sealed unsafe class ExchangeProfileManager
             return false;
         }
 
-        var currentSlotItem = inventory->GetInventorySlot(
-            InventoryType.EquippedItems,
-            step.TargetGearsetSlotIndex);
-        if (TryResolveInventoryItemId(currentSlotItem, out var currentSlotItemId) &&
-            IsProtectedAdaptiveLevelingGear(currentSlotItemId))
+        var hasCurrentSlotItem = TryGetEquippedItemIdInNativeSlot(
+            inventory,
+            step.TargetGearsetSlotIndex,
+            out var currentSlotItemId);
+        if (hasCurrentSlotItem && IsProtectedAdaptiveLevelingGear(currentSlotItemId))
         {
             message = $"Target slot {step.SheetSlotName} contains protected adaptive leveling item {currentSlotItemId}; automatic replacement was blocked.";
             log.Warning("Blocked automatic replacement of protected adaptive leveling item {ItemId} in slot {Slot}.",
@@ -475,10 +523,22 @@ internal sealed unsafe class ExchangeProfileManager
         // Cross-check the same game inventory counter used by the purchase workflow.
         // If it sees an item but the container scan cannot locate it, report a scan
         // mismatch rather than falsely claiming that the exchange did not deliver it.
+        var equippedSlots = FindEquippedNativeSlots(inventory, step.ItemId);
+        if (equippedSlots.Contains(step.TargetGearsetSlotIndex))
+        {
+            message = $"Item {step.ItemId} is already equipped in {step.SheetSlotName} (native slot {step.TargetGearsetSlotIndex}).";
+            return true;
+        }
+
         var gameOwnedCount = inventory->GetInventoryItemCount(
             step.ItemId, false, checkEquipped: true, checkArmory: true);
+        var equippedSummary = equippedSlots.Count > 0
+            ? $" The item is already equipped in native slot(s): {string.Join(", ", equippedSlots)}."
+            : string.Empty;
+        var unequippedCount = Math.Max(0, gameOwnedCount - equippedSlots.Count);
+
         message = gameOwnedCount > 0
-            ? $"The game inventory counter reports {gameOwnedCount} copy/copies of item {step.ItemId}, but no matching slot was found in the {scannedContainers} loaded inventory/Armoury containers. Unresolved symbolic entries: {unresolvedSymbolicItems}. The item may already be equipped or the container scan is incomplete."
+            ? $"The game inventory counter reports {gameOwnedCount} copy/copies of item {step.ItemId}, but no matching slot was found in the {scannedContainers} loaded Inventory/Armoury containers. EquippedItems scan found {equippedSlots.Count} matching equipped copy/copies.{equippedSummary} Unequipped copies not located: {unequippedCount}. Unresolved symbolic entries: {unresolvedSymbolicItems}. The item may be equipped in another slot or the bag scan may be incomplete."
             : $"Item {step.ItemId} is not currently reported in inventory, equipped gear or Armoury Chest (scanned {scannedContainers} loaded containers). The exchange may not have delivered it yet.";
         return false;
     }

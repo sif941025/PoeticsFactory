@@ -613,3 +613,13 @@
 
 - Final review follow-up: manual Resume must not skip Leveling restoration when AutoDuty is already looping (for example, after a user manually restarted it). The common recovery helper now checks current state and sends only SetConfig(leveling=Support) when a loop is already active, avoiding a duplicate Run call while still restoring the automatic Leveling mode.
 - README now documents v0.0.64's AutoDuty-owned Support/Trust recovery instead of implying that the old Support/Trust selection simply survives Run.
+
+
+### 2026-12-17 — v0.0.65 locate planned gear in EquippedItems
+
+- User screenshot showed the game counter reporting 1 copy of planned Item 35779 while Poetics Factory could not find it in 15 loaded Inventory/Armoury containers. This is consistent with the inventory counter's `checkEquipped: true` flag counting EquippedItems while `TryEquipGearUpgrade` only scanned Inventory1–4 and the 11 Armoury containers.
+- Added an explicit EquippedItems scan using each `InventoryItem.Slot` as the native gear slot. The same native-slot lookup now backs `IsGearUpgradeEquipped` and the protected-target-slot guard, rather than relying only on a separate accessor interpretation.
+- If the planned item is already equipped in its target native slot, mark the step complete without attempting a move. If it is equipped in another slot, keep it out of the source-container move path and report the exact native slot(s); do not move a worn item as if it were in inventory.
+- After symbolic-link resolution, fall back to raw `InventoryItem.ItemId` if `GetItemId()` returns zero. Keep normalization for HQ IDs.
+- Expanded mismatch diagnostics to show equipped matches and the number of non-equipped copies implied by the game counter but not located in the bag/Armoury scan.
+- Bumped testing package to v0.0.65. Stable v0.0.52 unchanged. Build/package CI and live inventory test pending.

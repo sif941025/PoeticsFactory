@@ -2,12 +2,12 @@
   "Author": "SIF Shifts",
   "Name": "Poetics Factory",
   "InternalName": "PoeticsFactory",
-  "AssemblyVersion": "0.0.64.0",
-  "Description": "Poetics farming, incremental gear upgrades, protected adaptive leveling gear and automatic AutoDuty Leveling restoration.",
+  "AssemblyVersion": "0.0.65.0",
+  "Description": "Poetics farming, equipped-item inventory verification, adaptive leveling gear protection and automatic AutoDuty Leveling restoration.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "RepoUrl": "https://github.com/sif941025/PoeticsFactory",
-  "Punchline": "Prepare gear, then restore AutoDuty's automatic Support/Trust Leveling.",
+  "Punchline": "Locate purchased gear in bags, Armoury or equipped slots before continuing leveling.",
   "Tags": [
     "utility",
     "duty"
