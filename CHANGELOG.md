@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.0.60] - 2026-12-17 (Testing)
+
+- Replace all-at-once average simulation with an incremental single-slot upgrade loop. When the game's live average iLvl is below the next duty requirement, find the best eligible Poetics replacement for the weakest equipped slot and return exactly one purchase/equip step.
+- After each successful exchange, equip the item immediately, re-read the game's live average iLvl, and run the planner again. Continue piece by piece until the next leveling duty's requirement is met; a partial first upgrade is valid progress and must not be rejected because the remaining possible upgrades are still insufficient in aggregate.
+- Use the game's live UIState.CurrentItemLevel as the sole overall average baseline. Per-slot Item sheet levels are used only to rank upgrades. Do not reconstruct or validate the full average by summing static sheet item levels.
+- Account for dynamically scaled Halone's Earring (Item ID 52439): its static Item sheet iLvl is 690, while its effective item level varies with the character's current job level. Clamp its per-slot comparison value to the standard item-level tier for that character level.
+- Select the upcoming leveling duty available at current job level + 1, preparing level 60/70/80/90 characters for the next level's duty using their current level's Poetics gear tier.
+- Keep the safe AutoDuty handoff: if outside a duty and the next duty cannot queue due to low iLvl, pause immediately after the queue is clear; if already inside a duty, let it finish before pausing. Resume the same AutoDuty Leveling loop only when the live average meets the next-duty requirement.
+- Keep currency shortfall handling per next item: farm The Porta Decumana until that specific item is affordable, exchange/equip it, then continue the incremental check.
+- Retain the full game-data candidate scan, no-manual-checkbox purchase target fix, and automatic equipment verification.
+- Windows build/package CI and custom pluginmaster validation pending. Live in-game exchange/equip/resume validation remains required.
+
+# Changelog
+
 ## [0.0.59] - 2026-12-17 (Testing)
 
 - Fix the equipped average iLvl reconstruction: do not assume `InventoryContainer.Items[arrayIndex]` is indexed by `RaptureGearsetModule.GearsetItemIndex`. Enumerate the EquippedItems container and map each live item by its native `InventoryItem.Slot` value.
