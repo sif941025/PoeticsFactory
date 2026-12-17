@@ -8,7 +8,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 
 **Current development version:** `v0.0.64` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
-**v0.0.62 AutoDuty queue handoff fix:** the plugin now calls AutoDuty's public `AutoDuty.Stop` IPC, which runs the full StopAndReset path and stops the independent QueueHelper as well as the route. It verifies `IsStopped` and `!IsLooping`, then throttles cancellation of any pending Duty Finder queue before vendor navigation. After gear is verified, it restarts AutoDuty through the public `AutoDuty.Run` IPC while retaining the player's selected Support/Trust Leveling mode. Existing one-piece-at-a-time gear upgrades and native equipment-slot verification are retained.
+**v0.0.64 AutoDuty automatic Leveling recovery:** Poetics Factory checks the required AutoDuty IPCs before stopping the route. After gear preparation, it bootstraps AutoDuty using a current-level eligible duty, then restores its base Leveling state through `SetConfig("leveling", "Support")`. AutoDuty retains responsibility for selecting Support or Trust after level 70 based on its own Trust roster and `PreferTrustOverSupportLeveling` logic. The Trust preference is enabled through AutoDuty's own config IPC when needed.
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 

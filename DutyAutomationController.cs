@@ -359,10 +359,10 @@ internal sealed unsafe class DutyAutomationController
         {
             if (autoDutyStoppedForIntelligentLeveling)
             {
-                var stoppedStateAvailable = TryGetAutoDutyStoppedState(out _, out var isAlreadyLooping, out var stoppedStateMessage);
+                var stoppedStateAvailable = TryGetAutoDutyStoppedState(out _, out _, out var stoppedStateMessage);
                 if (!stoppedStateAvailable)
                 {
-                    AutoDutyGearStatus = $"Could not verify AutoDuty state before restarting it: {stoppedStateMessage}";
+                    AutoDutyGearStatus = $"Could not verify AutoDuty state before restoring Leveling: {stoppedStateMessage}";
                     return false;
                 }
 
@@ -372,18 +372,15 @@ internal sealed unsafe class DutyAutomationController
                     var player = objectTable.LocalPlayer;
                     var target = player == null
                         ? null
-                        : levelingDutyRequirements.FindHighestLevelEligibleDuty(Math.Min((int)player.Level + 1, 100));
+                        : levelingDutyRequirements.FindHighestLevelEligibleDuty(Math.Min((int)player.Level, 100));
                     resumeTerritory = target?.TerritoryTypeId ?? 0;
                 }
 
-                var restartMessage = isAlreadyLooping
-                    ? "AutoDuty is already running; no duplicate Run request was sent."
-                    : "Could not determine the next Leveling duty.";
-                if (!isAlreadyLooping &&
-                    (resumeTerritory == 0 || !TryRestartAutoDutyLeveling(resumeTerritory, out restartMessage)))
+                var restartMessage = "Could not determine the current-level Leveling bootstrap duty.";
+                if (resumeTerritory == 0 || !TryRestartAutoDutyLeveling(resumeTerritory, out restartMessage))
                 {
                     AutoDutyGearStatus = resumeTerritory == 0
-                        ? "Could not determine the next Leveling duty; AutoDuty remains stopped."
+                        ? "Could not determine a current-level Leveling bootstrap duty; AutoDuty remains stopped."
                         : restartMessage;
                     return false;
                 }

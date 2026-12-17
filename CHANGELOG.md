@@ -7,6 +7,7 @@
 - Restore with a current-level eligible bootstrap territory, call AutoDuty.Run, then call AutoDuty.SetConfig("leveling", "Support") after Run because Run clears LevelingMode. AutoDuty then retains responsibility for choosing Support or Trust based on its own level/Trust roster logic.
 - Read and enable AutoDuty's own PreferTrustOverSupportLeveling setting via SetConfig when needed, then verify the setting through GetConfig.
 - Preserve v0.0.63 queue handoff, queue-pop race guards and adaptive EXP gear Item 52439 protection.
+- Manual Resume now also restores the Support base mode if AutoDuty is already looping, without dispatching a duplicate Run.
 - Stable v0.0.52 unchanged. Build/package CI and in-game validation required.
 
 

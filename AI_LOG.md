@@ -609,3 +609,7 @@
 - Reworked the single resume helper for manual and Intelligent Leveling flows. It chooses the current-level eligible duty as a bootstrap (or current territory if a duty entered during the Stop race), verifies ContentHasPath, invokes Run(bootstrap, 0, false) only when not already looping, then invokes SetConfig("leveling","Support"). It verifies active loop, stopped state, base DutyMode.Support and the Trust preference readback. AutoDuty remains responsible for subsequent duty and Trust/Solo selection.
 - Preserve v0.0.63 manual Stop/queue withdrawal race handling and Item 52439 adaptive gear protection. No separate manual Support/Trust mode selector was added.
 - Bumped testing package to v0.0.64. Stable v0.0.52 unchanged. Build/package CI and live FFXIV client validation pending; AutoDuty does not expose a getter for internal LevelingModeEnum, so status only claims the SetConfig request and available public-state readbacks, not a direct readback of that private mode.
+
+
+- Final review follow-up: manual Resume must not skip Leveling restoration when AutoDuty is already looping (for example, after a user manually restarted it). The common recovery helper now checks current state and sends only SetConfig(leveling=Support) when a loop is already active, avoiding a duplicate Run call while still restoring the automatic Leveling mode.
+- README now documents v0.0.64's AutoDuty-owned Support/Trust recovery instead of implying that the old Support/Trust selection simply survives Run.
