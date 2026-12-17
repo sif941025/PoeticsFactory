@@ -659,14 +659,26 @@ internal sealed unsafe class DutyAutomationController
                 return;
             }
 
-            if (autoDutyLooping)
+            if (autoDutyLooping && !automaticLevelingAutoDutyWasObservedRunning)
+            {
+                // Verify the complete recovery path while AutoDuty is still running,
+                // not only after it has naturally stopped. This prevents a one-way
+                // handoff if Run/SetConfig becomes unavailable after the stop.
+                if (!TryPrepareAutoDutyLevelingRecovery(out var initialRecoveryMessage))
+                {
+                    AutomaticLevelingStatus = $"AutoDuty is still running, but automatic gear handoff is not armed. {initialRecoveryMessage}";
+                    return;
+                }
+
                 automaticLevelingAutoDutyWasObservedRunning = true;
-            else if (!autoDutyStopped)
+                log.Information("Observed active AutoDuty Leveling and preflighted its full stop/recovery IPC path. Natural-stop gear handoff is armed.");
+            }
+            else if (!autoDutyLooping && !autoDutyStopped)
             {
                 AutomaticLevelingStatus = "AutoDuty is transitioning between states. Waiting before evaluating the gear handoff.";
                 return;
             }
-            else if (!automaticLevelingAutoDutyWasObservedRunning)
+            else if (autoDutyStopped && !automaticLevelingAutoDutyWasObservedRunning)
             {
                 AutomaticLevelingStatus = "Waiting to observe AutoDuty Leveling running. Once its loop ends because the next duty's iLvl requirement is not met, Poetics Factory can take over automatically.";
                 return;
