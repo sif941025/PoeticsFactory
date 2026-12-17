@@ -2,12 +2,12 @@
   "Author": "SIF Shifts",
   "Name": "Poetics Factory",
   "InternalName": "PoeticsFactory",
-  "AssemblyVersion": "0.0.66.0",
-  "Description": "Poetics farming with automatic gear handoff when AutoDuty Leveling naturally stops for insufficient item level, then automatic Leveling restoration.",
+  "AssemblyVersion": "0.0.67.0",
+  "Description": "Poetics farming with AutoDuty natural Leveling handoff and authoritative equipped-item detection using Dalamud IGameInventory.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "RepoUrl": "https://github.com/sif941025/PoeticsFactory",
-  "Punchline": "Prepare required gear when AutoDuty Leveling stops, then resume automatic Support/Trust leveling.",
+  "Punchline": "Recognize already-equipped gear reliably, prepare missing Poetics upgrades, and resume AutoDuty Leveling.",
   "Tags": [
     "utility",
     "duty"

@@ -6,7 +6,9 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current development version:** `v0.0.66` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current development version:** `v0.0.67` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+
+**v0.0.67 authoritative equipped-item detection:** the gear planner and equip verifier use Dalamud `IGameInventory.GetInventoryItems(EquippedItems)` as the primary source, keyed by `GameInventoryItem.InventorySlot` and `BaseItemId`, then resolve symbolic links through the native backing item address and cross-check the native EquippedItems container. The same map is used for planning, already-equipped checks, protected-slot checks and owned-count calculations. If a Sage MainHand item such as Item 35779 is already in slot 0, the equip step is marked complete instead of searching the 15 bag/Armoury containers. The header now displays the actual assembly version.
 
 **v0.0.66 AutoDuty Leveling natural-stop handoff:** after you confirm Intelligent Leveling while AutoDuty is running, Poetics Factory observes the AutoDuty Leveling loop. If AutoDuty naturally stops while still configured as Looping with Support/Trust duty mode, and the next level-eligible duty requires a higher live average iLvl, Poetics Factory takes over after the current duty and queue clear. It preflights the complete AutoDuty recovery IPC path while the loop is still running, does not send a redundant Stop after a natural stop, and restores AutoDuty's built-in automatic Support/Trust Leveling after gear verification.
 

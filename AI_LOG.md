@@ -636,3 +636,16 @@
 - After the gear workflow completes and the real average iLvl meets the next duty requirement, restore the AutoDuty Looping Leveling configuration with Run then SetConfig(leveling=Support); AutoDuty itself continues to manage the Support/Trust switch.
 - Updated Leveling UI copy to explain that the checkbox arms observation while AD is running, then allows Poetics Factory to take over after AD's Leveling loop ends.
 - v0.0.65 EquippedItems/native-slot inventory fix retained. Bumped testing package to v0.0.66; Stable v0.0.52 unchanged. Windows build/package and in-game validation pending.
+
+
+### 2026-12-17 — v0.0.67 authoritative equipped-item detection
+
+- User's screenshot shows the Sage weapon in the visible main-hand equipment slot, but Poetics Factory still reported the old "no matching slot in the 15 loaded Inventory/Armoury containers" message for Item 35779.
+- Verified that the v0.0.66 tag source already contains a new mismatch diagnostic that includes `EquippedItems scan found ...`; the exact old message in the screenshot does not match the current v0.0.66 tag source. This points to a stale loaded DLL / stale release installation, but the UI header was also found hard-coded to v0.0.62, so it could not identify the actual assembly loaded.
+- Verified against FFXIVClientStructs that `InventoryItem.Slot` is the inventory slot index and `RaptureGearsetModule.GearsetItemIndex.MainHand=0`. Verified Dalamud API 15 public `IGameInventory.GetInventoryItems(GameInventoryType.EquippedItems)`, `GameInventoryItem.InventorySlot`, `BaseItemId`, and `Address`.
+- Injected `IGameInventory` into ExchangeProfileManager. It is now the primary equipment snapshot source. The backing `InventoryItem*` address is used to resolve symbolic linked items through the existing resolver, then the native EquippedItems container and `InventoryManager.EquippedItemsInventoryType` are used as a cross-check/fallback.
+- Replaced the planner's raw EquippedItems array-only read with the unified map and added a safety gate: if MainHand slot 0 cannot be confirmed, do not plan or purchase equipment from an incomplete equipment scan.
+- Reused the same unified map for IsGearUpgradeEquipped, protected target-slot check, item mismatch diagnostics, and equipped count subtraction. If Item 35779 is in Sage MainHand slot 0, it should be recognized as already equipped and no attempted equip/move should occur.
+- Mismatch diagnostics now report IGameInventory entries/occupied/resolved counts, native container type/loaded/size, resolved gear slot count, matching slot IDs, and missing unequipped copy count.
+- MainWindow now displays the actual assembly version from the compiled assembly, replacing the misleading hard-coded v0.0.62 label.
+- Bumped Testing package to v0.0.67; Stable v0.0.52 unchanged. Windows CI and live Sage main-hand verification pending.

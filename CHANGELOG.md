@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.0.67] - 2026-12-17 (Testing)
+
+- Use Dalamud IGameInventory as the primary equipped-item source, mapping GameInventoryItem.InventorySlot to gearset slots and comparing BaseItemId; resolve symbolic references through the backing native item address.
+- Cross-check and fill with the native EquippedItems container and InventoryManager.EquippedItemsInventoryType.
+- Use the unified equipped-slot map in gear planning, already-equipped checks, protected-slot checks, diagnostics and owned-count calculations.
+- If the MainHand slot cannot be confirmed, abort the automatic gear plan instead of risking a duplicate purchase/equip action.
+- Expand mismatch diagnostics with API/native snapshot counts, container state and exact equipped slot IDs.
+- Display the actual assembly version in the plugin header instead of a hard-coded v0.0.62 label.
+- Retain v0.0.66 AutoDuty natural Leveling-stop handoff and automatic Support/Trust restoration. Stable v0.0.52 unchanged.
+
+
 ## [0.0.66] - 2026-12-17 (Testing)
 
 - Fix the AutoDuty Leveling → Poetics Factory handoff. Once Intelligent Leveling is armed and has observed an active AutoDuty loop, accept its natural transition to IsStopped=true / IsLooping=false when AutoDuty remains configured as Looping with Support/Trust duty mode.
