@@ -294,7 +294,7 @@ internal sealed unsafe class ExchangeProfileManager
             var slotSummary = bestUpgrades.Length == 0
                 ? "No equipped slot has a higher supported Poetics replacement."
                 : string.Join("; ", bestUpgrades.Select(x =>
-                    $"{x.Step.SheetSlot}: {x.CurrentItemLevel} → {x.Step.TargetItemLevel} (+{x.WeightedGain})"));
+                    $"{x.Step.SheetSlotName}: {x.CurrentItemLevel} → {x.Step.TargetItemLevel} (+{x.WeightedGain})"));
             var unavailable = slotsWithoutUpgrade.Count == 0
                 ? string.Empty
                 : $" No better supported item for: {string.Join(", ", slotsWithoutUpgrade)}.";
