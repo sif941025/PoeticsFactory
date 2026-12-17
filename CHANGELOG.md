@@ -3,7 +3,7 @@
 ## [0.0.59] - 2026-12-17 (Testing)
 
 - Fix the equipped average iLvl reconstruction: do not assume `InventoryContainer.Items[arrayIndex]` is indexed by `RaptureGearsetModule.GearsetItemIndex`. Enumerate the EquippedItems container and map each live item by its native `InventoryItem.Slot` value.
-- Resolve item IDs through `InventoryItem.GetItemId()` so the scan respects item flags and symbolic inventory links, then normalize HQ IDs before looking up the game Item sheet.
+- Resolve symbolic EquippedItems references through `InventoryItem.GetLinkedItem()` (up to four links), then call `GetItemId()` on the underlying item so item flags are applied; normalize HQ IDs before looking up the game Item sheet.
 - Determine offhand presence from the actual native slot map and calculate the same 12 weighted active gear slots as AutoDuty (excluding the removed belt and soul crystal; double-weight main hand when no offhand exists).
 - On a mismatch, show the weighted total, each equipped native slot's item ID, item level and weight so the remaining discrepancy can be diagnosed without guessing.
 - Preserve the full-catalogue Poetics candidate scan and v0.0.57 safe between-duty AutoDuty pause / temporary automatic purchase target fixes.
