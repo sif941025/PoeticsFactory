@@ -683,7 +683,7 @@ internal sealed unsafe class DutyAutomationController
                 {
                     if (contentsFinder != null)
                     {
-                        contentsFinder->CancelQueue();
+                        contentsFinder->QueueInfo.CancelQueue();
                         AutomaticLevelingStatus = $"AutoDuty's route and queue helper are stopped. Withdrawing the remaining Duty Finder queue ({queueState}) before gear exchange.";
                     }
                     else
