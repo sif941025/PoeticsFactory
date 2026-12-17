@@ -1,109 +1,10 @@
 # AI_LOG — Poetics Factory 專案持續交接紀錄
 
-## Latest distribution state — v0.0.56 Testing (2026-12-16; mirror manifest rechecked)
-
-- **Current stable channel:** v0.0.52. `GuildhestLooper/main/pluginmaster.json` keeps `AssemblyVersion=0.0.52.0` and Install/Update URLs on the v0.0.52 ZIP.
-- **Current Testing channel:** v0.0.56. The same manifest declares `TestingAssemblyVersion=0.0.56.0` and `DownloadLinkTesting` to `testing-v0.0.56/poetics-factory-latest.zip`.
-- **Versioned source candidate:** `feature/intelligent-leveling-duty-ilvl-controller`; its `PoeticsFactory.csproj` declares Version / AssemblyVersion `0.0.56 / 0.0.56.0`.
-- **Documentation mismatch:** that branch's README and CHANGELOG still show v0.0.55. The v0.0.55 changelog describes the duty-driven Intelligent Leveling controller (actual equipped average iLvl vs highest level-eligible AutoDuty leveling duty, minimal Poetics gear upgrade selection, equip-and-recheck, Porta Decumana shortfall farming, and AutoDuty repair integration). The mirror manifest's v0.0.56 TestingChangelog describes a UI refresh: AutoDuty / Intelligent Leveling is the first tab, simplified header/dependency status, tooltip explanations, and expandable groups for repair, automation, manual exchange, Stylist and party messages.
-- The mirror manifest says Windows build/package validation passed for v0.0.56, but this session has not independently identified the exact v0.0.56 Actions run or verified the release asset checksum. Do not invent either.
-- **Live in-game validation remains required.** Test the v0.0.56 UI and Intelligent Leveling workflow in FFXIV, including AutoDuty pause/resume, iLvl gating, minimal gear selection/equipping, Poetics shortfall farming and repair behavior.
-- The previously documented v0.0.54 branch/PR #12 and Actions run are historical, not the latest Testing channel. Recheck the candidate branch HEAD, PR and Actions before further code changes.
-- This section supersedes the older v0.0.54 "Latest active development state" header below. Historical entries are retained as history.
-
----
-
-
-## Latest active development state — v0.0.54 Enna navigation and multi-item exchange fixes (2026-12-16; build and Release passed; in-game validation pending)
-
-- Current source branch: `fix/vendor-navigation-and-multi-purchase-v0.0.54`.
-- Current branch HEAD: `2775b25dd8364511c63d9e9a2e0d98b933d1231c`.
-- PR #12: [Fix Enna navigation and multi-item Poetics exchange (v0.0.54)](https://github.com/sif941025/PoeticsFactory/pull/12), Open / Draft / not merged. Base: `staging/poetics-v0.0.52-gear-solo-autoduty`.
-- v0.0.54 Release: [testing-v0.0.54](https://github.com/sif941025/PoeticsFactory/releases/tag/testing-v0.0.54). ZIP: [poetics-factory-latest.zip](https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.54/poetics-factory-latest.zip), 134,577 bytes, SHA-256 `39439472b382ef5f648f3a27974ef0893e513b9d4125b88da8a878b4e4589fc8`.
-- GitHub Actions run [49765926919](https://github.com/sif941025/PoeticsFactory/actions/runs/49765926919) succeeded on the final v0.0.54 source SHA: .NET 10 / Dalamud API 15 restore and build, manifest/DLL version verification, ZIP packaging, artifact upload, testing tag update and Release upload all passed.
-- The first attempted build on commit `f4773c434791fad090140db97805580beafb6170` failed with two CS0136 local-variable scope collisions in `ExchangeProfileManager.cs`. Renamed the Currency Exchange-specific locals to `currencyUnavailableName`; final build on `2775b25...` succeeded. Earlier build failures are retained as history and are not the final result.
-- Confirmed screenshot root cause for Hismena: `Augmented Shire Philosopher's Thighboots` (Item ID 16381) is DoM gear shared by base classes THM/ACN and magic jobs. `VendorShopOpener.IsMagicJobItem` omitted THM and ACN (and also CNJ/BLU), causing the plugin to select the DoW menu route. v0.0.54 includes CNJ/THM/ACN/BLU in the DoM classification.
-- Currency Exchange paging now treats the exact live Item ID as authoritative, retries a stale tab-selection state at most twice with a cooldown, and continues the remaining queue if one selected item is not exposed instead of aborting every later item.
-- Multi-item purchasing no longer stops at the initial “shop closed” guard before the same-vendor reopen path. After a verified inventory delivery, the queue advances only when the requested owned quantity is met. The next item can reopen the same vendor's shop. Skipped items are tracked across vendor locations and cause the final overall workflow outcome to be Failed, preventing AutoDuty from resuming as though all selected gear had been acquired.
-- Enna's built-in location is already the Rhalgr's Reach preset: Territory 635, Map 366, coordinates 13.9 / 11.6, NPC Base ID 1019450 with alternate 1036847. v0.0.54 increases the player-side approach clearance, retries transient VNAV movement rejection, locates the NPC even before it becomes targetable, waits before interacting, and logs nearby EventNpc names/Base IDs when Enna cannot be resolved. The exact in-game navigation failure cause is not yet proven because a post-fix live log has not yet been supplied.
-- GuildhestLooper `main/pluginmaster.json` was updated in commit `7b2c38900a51be69c01255a5106fd215d301ef44`: stable `AssemblyVersion` and Install/Update URLs remain at `0.0.52.0` / v0.0.52, while `TestingAssemblyVersion` is `0.0.54.0` and Testing points to the v0.0.54 ZIP. The first mirror-verification run [49766211076](https://github.com/sif941025/GuildhestLooper/actions/runs/49766211076) correctly exposed an outdated assertion that expected the Testing URL to equal the Stable URL. Updated `.github/workflows/poetics-factory-testing.yml` in commit `9eda8991646340771a9d1ab782c4bc64fd8b6476` to validate Install/Update against `poetics-v<stable>` and Testing against `testing-v<testing>` separately. Verification run [49766517440](https://github.com/sif941025/GuildhestLooper/actions/runs/49766517440) succeeded; legacy mirror metadata and standalone stable/testing channel links are now verified.
-- **Live FFXIV validation is still required.** Test Enna auto-navigation to the actual NPC; verify Hismena selects DoM and exposes Item ID 16381; test Armor and Accessories tab switching; then test at least two selected items at the same vendor and multiple vendors. Every purchased item must show both the exact Poetics deduction and the inventory count increase. If a listing is skipped or navigation fails, keep AutoDuty paused and capture the updated Poetics Factory / Dalamud log.
-- The v0.0.52 stable Install/Update channel has not been replaced. The v0.0.54 package is the Testing build only. PoeticsFactory `main` remains the older embedded v0.0.14 mirror; active plugin development is on the branch above.
-
----
-
-## Previous latest development state — v0.0.51 Duty Support in-progress start fix (superseded by v0.0.54)
-
-- Current source branch: `fix/threshold-exchange-resume-loop`.
-- Branch HEAD: `162daf24b85719ff20b5a06a75a174e5b2a0959e`.
-- PR #9: [Fix solo Duty Support continuation (v0.0.51)](https://github.com/sif941025/PoeticsFactory/pull/9), Open / Draft / not merged.
-- User supplied a v0.0.50 screenshot from a live fight against Ultima Weapon with NPC party members. Start was blocked with “In-duty start is available only in a verified solo run of The Porta Decumana.”
-- v0.0.50 checked only ContentFinderCondition ID 830. Duty Support can leave that current ID unset. v0.0.51 also recognizes TerritoryType ID 348 for The Porta Decumana, retaining the requirement that the live in-duty check sees exactly one human party member. Multiplayer and other in-progress duties remain blocked.
-- If a future start is still blocked, the controller now records the current content ID, territory ID and human party-member count for diagnosis.
-- The v0.0.50 gear planner features remain: select/clear the filtered list, set remaining quantities, and protect one normal item / two rings by default. Extra quantities remain available when protection is turned off.
-- GitHub Actions run [49689552022](https://github.com/sif941025/PoeticsFactory/actions/runs/49689552022) succeeded: .NET 10 / Dalamud API 15 restore/build, package verification, artifact upload, testing tag and release.
-- Testing release: [v0.0.51](https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.51); ZIP: [poetics-factory-latest.zip](https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.51/poetics-factory-latest.zip), 125,393 bytes, SHA-256 `4de071392b4b3c1970248fad77a2865bae64e9cd5f6f591681362ac4613e1b5e`.
-- GuildhestLooper `main/pluginmaster.json` updated in commit `991bff0dcf8430a1434caf968256cf225f018383`: v0.0.51.0, API 15, not testing-exclusive, all three links point to the v0.0.51 ZIP. Verification run [49689887848](https://github.com/sif941025/GuildhestLooper/actions/runs/49689887848) succeeded.
-- **Live in-game validation of the v0.0.51 fallback is still pending.** The user should retry the same NPC duty and confirm it starts the current run, then ensure a multiplayer duty remains blocked. CI confirms build/package only.
-- Canonical source is the branch above; PoeticsFactory `main` remains the old embedded v0.0.14 mirror. Historical handoff pointers below are superseded by this current state.
-
----
-
-## Previous latest development state — v0.0.50 solo-duty continuation and gear quantities (superseded by v0.0.51)
-
-- Current source branch: `fix/threshold-exchange-resume-loop`.
-- Branch HEAD: `5389fc43a61ba1e6eefa56014c8d8bebdbf7b5cb`.
-- Base remains the confirmed v0.0.47 purchase branch `test/v0.0.47-currency-exchange-callback`, HEAD `a17f6dbe6ef88ae6695738a630cc8c0197ca1c38`. The user's successful single in-game purchase on v0.0.47 remains the known-good purchase baseline.
-- PR #9: [Continue solo duty and add gear quantities (v0.0.50)](https://github.com/sif941025/PoeticsFactory/pull/9), Open / Draft / not merged.
-- v0.0.50 allows a start inside a verified solo run of The Porta Decumana (ContentFinderCondition 830 with one human party member). Other in-progress duties and multiplayer duties remain blocked. An in-progress solo start attaches to the current duty rather than queuing another one.
-- The Gear planner now has “Select all shown” and “Clear shown selections”; both act only on the current job, level, slot and name filters.
-- Each gear row has a “To acquire” number. The saved target remains the desired total owned count; the UI displays the current missing amount, which decreases when inventory refresh verifies a purchase.
-- Owned-gear protection defaults to on. It limits normal gear to one owned copy and rings to two. Turning it off permits extra copies. Both manual and threshold-triggered purchases use the same missing-count guard.
-- Saved equipment targets are now preserved during profile normalization instead of being forced back to one.
-- Initial CI run [49687245422](https://github.com/sif941025/PoeticsFactory/actions/runs/49687245422) exposed a missing item lookup and use of `Length` on an `IReadOnlyList`; both were fixed before the final push.
-- Final GitHub Actions run [49687601888](https://github.com/sif941025/PoeticsFactory/actions/runs/49687601888) succeeded: .NET 10 / Dalamud API 15 build, package verification, artifact upload, testing tag and release.
-- Testing release: [v0.0.50](https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.50); ZIP: [poetics-factory-latest.zip](https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.50/poetics-factory-latest.zip), 125,250 bytes, SHA-256 `cefded0e45cf1fbcabc9af56ee48a04223a018504f5e6a9f44c2c24988dbe4e2`.
-- GuildhestLooper `main/pluginmaster.json` updated in commit `60a0d51ed504f26b1e410fb48237a2d68f571e24`: AssemblyVersion and TestingAssemblyVersion `0.0.50.0`, both API levels 15, not testing-exclusive, and all three URLs point at the v0.0.50 ZIP. Mirror/manifest verification run [49687990537](https://github.com/sif941025/GuildhestLooper/actions/runs/49687990537) succeeded.
-- **Live FFXIV validation remains outstanding.** CI proves compilation and packaging only. Verify solo mid-run continuation, multiplayer blocking, filtered bulk selection/clear, one-copy/two-ring limits, extra copies with protection disabled, and the remaining count after a verified purchase.
-- Canonical source is the branch above; PoeticsFactory `main` remains the old embedded v0.0.14 mirror. Historical handoff instructions below are superseded; always follow this current state.
-
----
-
-## Previous latest development state — v0.0.49 explicit exchange outcomes (superseded by v0.0.50)
-
-- Current source branch: `fix/threshold-exchange-resume-loop`.
-- Branch HEAD at handoff: `60eb359a01edab85c336b378a382207836b32a2f`.
-- Base remains the confirmed v0.0.47 purchase branch `test/v0.0.47-currency-exchange-callback`, whose HEAD is `a17f6dbe6ef88ae6695738a630cc8c0197ca1c38`. The user's successful single in-game purchase on v0.0.47 remains the known-good purchase baseline.
-- PR #9: [Resume farming after verified Poetics gear exchange (v0.0.49)](https://github.com/sif941025/PoeticsFactory/pull/9), Open / Draft / not merged.
-- v0.0.49 adds `ExchangeProfileManager.GearWorkflowOutcome` with `NotStarted`, `Running`, `Completed`, `NoWork` and `Failed`. `DutyAutomationController` now resumes only for explicit `Completed` or `NoWork` outcomes; it no longer matches English status text. Failed starts, vendor failures and cancellations remain paused.
-- The v0.0.48 threshold latch and farming-mode resume flow are retained; the v0.0.47 validated purchase callback, price checks and inventory/currency verification are unchanged.
-- Push CI run [49681586344](https://github.com/sif941025/PoeticsFactory/actions/runs/49681586344) succeeded: .NET 10 / Dalamud API 15 restore and build, packaged plugin verification, testing artifact upload, tag update and GitHub Release all passed.
-- Testing artifact `PoeticsFactory-v0.0.49`: 121,485 bytes; SHA-256 `744d885adecf47f83c33deb80bf2ee0f02d62fbd13550bb32bee12a738994a17`.
-- Release: https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.49; ZIP: https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.49/poetics-factory-latest.zip.
-- Shared `sif941025/GuildhestLooper/main/pluginmaster.json` updated in commit `a893971b02409de3f15414ecca7b93dfb297f75a`. AssemblyVersion / TestingAssemblyVersion are `0.0.49.0`; both API levels are 15; IsTestingExclusive is false; Install / Update / Testing all point to the v0.0.49 ZIP.
-- GuildhestLooper's first manifest verification run [49682055290](https://github.com/sif941025/GuildhestLooper/actions/runs/49682055290) failed because its legacy-mirror check required the standalone pluginmaster version to equal the archived embedded v0.0.14 mirror. This conflicted with the standalone-source architecture documented in that repository. Updated `.github/workflows/poetics-factory-testing.yml` in commit `2ebd103c47873d21cde67ddce5314ff246ec34ab`: it still verifies and builds the v0.0.14 legacy mirror, while separately checking that pluginmaster points to the matching newer standalone release and API 15. Verification run [49682632165](https://github.com/sif941025/GuildhestLooper/actions/runs/49682632165) succeeded.
-- The complete live FFXIV farm → threshold → all-vendor exchange → same-mode resume flow remains unverified. CI proves compilation and packaging, not in-game behavior.
-- Canonical source is the branch above; `main` remains the handoff-log branch and is not the active plugin source.
----
-
 > **這份檔案是 Poetics Factory 的長期 AI 開發交接紀錄（Source of Truth for AI Handoff）。**
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-16 09:11 (Asia/Taipei)**
-
-## Historical testing state — v0.0.47 (known-good purchase baseline; superseded by v0.0.49)
-
-- Latest tested source base: `test/v0.0.46-eventdata-restore`, commit `14c64f1cd19743da5d391cc0be1b5f89e35791d4` (Poetics Factory v0.0.46).
-- Current fix branch: `test/v0.0.47-currency-exchange-callback`.
-- Current branch HEAD: `a17f6dbe6ef88ae6695738a630cc8c0197ca1c38`.
-- v0.0.47 fixes the Currency Exchange request gate: the game can open the item-bearing SelectYesno dialog while `FireCallback()` returns `false`; the return value is now diagnostic only, and the state machine proceeds to validate the live prompt.
-- The existing item ID, localized item name, Poetics currency, exact total price, native Yes-button dispatch, and dual inventory/currency verification remain required. The purchase request itself is still sent once; it is not retried automatically.
-- v0.0.47 build/package verification: GitHub Actions run `49547556500` — success.
-- Testing release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.47>
-- ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.47/poetics-factory-latest.zip> (120,974 bytes).
-- Shared Dalamud manifest updated to `0.0.47.0` in `sif941025/GuildhestLooper` commit `43a069f43c96bdd372a342fdc76c75baca19e27a`; Install / Update / Testing all point to the v0.0.47 ZIP.
-- Important: CI verifies compilation and packaging only. Live FFXIV validation is still pending. Success must be confirmed by the confirmation dialog closing, Poetics decreasing by the exact price, and the item count increasing by one.
+> Last updated: **2026-12-17 (Asia/Taipei)**
 
 ---
 
@@ -301,18 +202,21 @@
 
 | 項目 | 狀態 | 說明 |
 |---|---|---|
-| Active source | v0.0.49 implemented | Branch `fix/threshold-exchange-resume-loop`, HEAD `60eb359a01edab85c336b378a382207836b32a2f` |
-| PR #9 | Open / Draft | Base `test/v0.0.47-currency-exchange-callback`; not merged |
-| Explicit workflow outcomes | Implemented | Threshold resume uses `Completed` / `NoWork` enum results; failures remain paused |
-| .NET 10 / Dalamud API 15 build | Passed | GitHub Actions run 49681586344 on the active branch HEAD |
-| Testing package | Passed | v0.0.49 artifact 121,485 bytes; SHA-256 recorded above |
-| GitHub Release | Published | `poetics-v0.0.49` |
-| GuildhestLooper pluginmaster | Updated and re-read | AssemblyVersion / TestingAssemblyVersion 0.0.49.0; API levels 15; all links point to v0.0.49 |
-| GuildhestLooper mirror workflow | Passed | Legacy embedded v0.0.14 still verifies/builds; workflow 49682632165 validates the standalone v0.0.49 listing |
-| Known-good purchase path | User-confirmed | One actual single-item purchase succeeded on v0.0.47; v0.0.49 does not change that core |
-| Multi-item / cross-vendor exchange | Pending in-game validation | Verify Armor, Accessories, multiple items and all required vendor locations |
-| Threshold-triggered farm → exchange → resume | Pending in-game validation | Verify the same NPC Support or Party Duty Finder mode resumes |
-| No-work and failure paths | Pending in-game validation | Confirm no-missing-items resumes once and failed/cancelled exchange remains paused |
+| v0.0.42 source code | Implemented | Dispatches a complete, unmodified copy of the registered AtkEvent; logs event-chain details |
+| Purchase confirmation after target changes | Implemented | Purchase queue remains bound to captured vendor profile; no per-tick NPC Target requirement after request |
+| Multi-item purchase after shop close | Implemented | Reopens the same vendor's exchange for the next missing queued item |
+| Developer Tools status | Clarified | Global checked-gear test uses Automatic Purchase; Developer Purchase status is only for single-item tests |
+| .NET 10 / Dalamud API 15 build | Passed | Push run 49526361647 and PR run 49526375211 on SHA c063564… |
+| Plugin package / ZIP | Passed | Release v0.0.42, asset 129,187 bytes |
+| GuildhestLooper pluginmaster | Updated | PoeticsFactory 0.0.42.0; manifest commit e81ea37… |
+| PR #3 | Open / Draft | Head c063564…; not merged |
+| Five vendor catalog | Implemented | Full in-game routes still need verification |
+| Currency Exchange dual AtkValue layouts | Implemented in v0.0.38 | Reads standard 1066/456/1310 and shifted -2 1064/454/1308 |
+| SelectYesno confirmation identity/cost validation | Implemented | Item ID/name/currency/total price still checked before Yes; full AtkEvent preserved |
+| Developer one-item purchase | Pending v0.0.42 in-game test | User's manual Yes click succeeds while plugin click fails; test unmodified AtkEvent path |
+| Accessories single-item purchase | Pending in-game test | Verify page updates, prompt appears, purchase completes |
+| All-vendor cross-series purchase | Pending in-game test | Verify same-vendor reopen and cross-vendor continuation |
+| Threshold-triggered farm → exchange | Pending in-game test | Test after single-item purchase paths pass |
 
 ---
 
@@ -531,110 +435,245 @@
 - **In-game purchase remains unverified.** CI proves compile/package only. The next test should check one missing item with sufficient Poetics, trigger the single production selected-gear exchange, and verify that the native confirmation closes, Poetics decreases by the exact price, and the target item count increases by one. Do not mark success from callback dispatch alone.
 
 
-### 2026-12-15 21:12 Asia/Taipei — v0.0.47 Currency Exchange callback return fix and testing release
+### 2026-12-15 — v0.0.45 native shop crash isolation
 
-- User reported the purchase confirmation dialog remains open and the plugin status says the game rejected the Currency Exchange purchase callback.
-- Started from the actual latest v0.0.46 branch `test/v0.0.46-eventdata-restore` at `14c64f1cd19743da5d391cc0be1b5f89e35791d4`; did not use the older v0.0.44-era branch.
-- Root cause found in v0.0.46 `InclusionShopReader.TryRequestPurchaseConfirmation`: it treated `addon->FireCallback(3, values, true) == false` as a definitive rejection and returned before moving `TickAutomaticPurchase` into `WaitingForConfirmation`. The user's screenshot demonstrated the native item-bearing confirmation can nevertheless be opened by the game.
-- Created `test/v0.0.47-currency-exchange-callback` from the v0.0.46 branch. Changed the Currency Exchange callback bool to diagnostic-only, logged its result, and allowed the existing purchase state machine to wait for the live confirmation dialog. The request is still sent once; no duplicate purchase request was introduced.
-- Retained v0.0.46 safety: validate item-bearing SelectYesno layout, expected Item ID (including supported encoded form), localized item name, Poetics currency and exact total cost; use validated native Yes ButtonClick dispatch with the full AtkEvent and initialized non-null AtkEventData; require both exact currency deduction and inventory increase to count success.
-- Updated version metadata to 0.0.47.0, corrected the in-game header from stale v0.0.44 to v0.0.47, and updated README, CHANGELOG and the release workflow.
-- Build/package CI run `49547556500` succeeded, including manifest/package verification, artifact upload, testing tag move and GitHub Release creation.
-- Release: <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.47>; ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.47/poetics-factory-latest.zip>.
-- Updated GuildhestLooper `pluginmaster.json` to `0.0.47.0` and the v0.0.47 download URL in commit `43a069f43c96bdd372a342fdc76c75baca19e27a`.
-- Live in-game transaction validation remains pending; do not claim the purchase is fixed until the native prompt closes, Poetics decreases by the expected cost, and the item enters inventory.
-
-
-### 2026-12-15 21:14 Asia/Taipei — User confirmed v0.0.47 completed an actual in-game Poetics purchase
-
-- User explicitly reported: 「幹 終於成功購買了」 after installing/testing v0.0.47.
-- Treat this as the first confirmed successful live in-game purchase for the v0.0.47 Currency Exchange callback handoff fix. This supersedes the earlier "live in-game transaction validation pending" status for the basic single-purchase path.
-- Confirmed by user: the plugin successfully completed the purchase. The v0.0.47 fix to treat Currency Exchange `FireCallback()`'s boolean return as diagnostic-only allowed the state machine to continue through the live confirmation flow.
-- The build/package CI had already passed in run `49547556500`; testing release is `poetics-v0.0.47`.
-- Scope of validation: one successful in-game purchase is confirmed. Do not yet claim multi-item queues, Accessories/Armor page switching, all five vendor tiers, multi-vendor routing, or threshold-triggered farming-to-exchange have all been validated unless the user separately confirms those scenarios.
-- Next recommended validation: repeat with one Accessories item (e.g. Augmented Ironworks Earrings of Healing), then one Armor item, and only after those pass test a multi-item / multi-vendor queue.
+- Reviewed the user's uploaded crash pack `crash-20261215202655(1).tspack`. The log shows vendor travel and NPC interaction at Auriana completed; the plugin then opened the Poetics vendor menu, selected the DoM option, and parsed 10 Currency Exchange offers.
+- The selected target was Accessories item ID `8919` (Augmented Ironworks Earrings of Healing). The crash occurred immediately after the plugin attempted to dispatch the Accessories radio-button event on Currency Exchange node 10.
+- Native crash: `C0000005` in `AddonShopExchangeCurrency.ReceiveEvent+0x571`. Managed stack: `InclusionShopReader.TryClickNativeButton` → `TrySelectCurrencyExchangeItemPage` → `VendorShopOpener.Tick` → `ExchangeProfileManager.TickVendorShopOpener` → `Plugin.DrawUI`.
+- This establishes that the observed failure is after NPC interaction, during Currency Exchange page switching; it is not evidence of a navigation or NPC interaction failure.
+- Additional runtime issue identified: the v0.0.44 `Plugin.DrawUI()` callback performs all game-state polling and automation ticks, including native addon event dispatch, from `UiBuilder.Draw`. That callback should only render plugin windows.
+- v0.0.45 mitigation on branch `test/v0.0.45-framework-update`: injected `IFramework`, moved dependency refresh, Poetics/inventory/shop reads, vendor travel, shop opening, native tab selection, purchase/verification ticks, Stylist, vnavmesh and duty automation to `IFramework.Update`; `UiBuilder.Draw` now only calls `windowSystem.Draw()`. The existing purchase validations and native click helper remain unchanged for this isolation test.
+- Updated project/manifest version to `0.0.45.0`, README and CHANGELOG. The build workflow is configured to build and publish only the separate v0.0.45 test branch; v0.0.44 release files are not overwritten.
+- Important uncertainty: the crash stack proves the unsafe call path was entered from `UiBuilder.Draw`, but it does not by itself prove draw-phase reentrancy was the sole cause of the native access violation. If v0.0.45 still crashes on the same tab event while running in `IFramework.Update`, the next investigation must focus on the exact `AtkEventData`/listener payload expected by `AddonShopExchangeCurrency.ReceiveEvent`, or replace this tab interaction with a supported addon callback. Do not claim the client crash is fixed based on compilation alone.
+- Live client validation remains required: open Auriana's exchange, select one Accessories target, confirm the tab switches without a crash, then validate the item confirmation, exact Poetics deduction and inventory increment.
 
 
-### 2026-12-15 22:05 Asia/Taipei — v0.0.48 threshold exchange → automatic farming resume
+### 2026-12-15 — v0.0.46 restore the native event contract removed in v0.0.44
 
-- User requested the threshold workflow to resume farming automatically after the selected Poetics gear has been exchanged.
-- Started from the actual v0.0.47 successful-purchase source branch `test/v0.0.47-currency-exchange-callback` at `a17f6dbe6ef88ae6695738a630cc8c0197ca1c38`, not the stale default `main` plugin source or v0.0.42-era development branch.
-- Created `fix/threshold-exchange-resume-loop`.
-- Modified `DutyAutomationController.cs`: preserve the active farming mode before stopping for threshold exchange; monitor the exchange continuation while farming is stopped; automatically call the normal validated `Start(mode)` path after `Gear exchange workflow completed.` is reported; force-refresh Poetics before resuming; re-arm threshold only when the live balance is below the configured threshold.
-- A threshold with no checked missing gear resumes as a successful no-op. If exchange start fails, a vendor fails, or the workflow is cancelled, farming remains paused rather than skipping the exchange. An explicit `/pf stop` clears the pending resume.
-- Updated v0.0.48 version metadata, UI version, plugin metadata, README, CHANGELOG and the build/release workflow. The workflow now targets this branch and publishes tag `poetics-v0.0.48` after successful build/package verification.
-- Key code commit: `cc55c7c2fe58566a6027aa19fae7d7593b0d3281`; final workflow/release note commit at the time of this log: `6252e5900203c35a69968ab8ade830d98cee711f`.
-- PR #9 opened as Draft against the v0.0.47 source branch: https://github.com/sif941025/PoeticsFactory/pull/9. Not merged.
-- CI push run `49573083424` was still in progress at log time. Release, artifact and pluginmaster are pending CI result and post-build verification.
-- Not yet validated in game. Required live test: start a known farming mode, trigger the threshold, verify current duty completes, verify every selected missing item is delivered and Poetics deducted, then verify the same farming mode queues/starts again. Also test no-missing-items no-op and an exchange failure path.
+- Reviewed the user's second crash pack `crash-20261215204113.tspack`. The plugin log confirms that v0.0.45 loaded at 20:40:59, began the same Auriana route, interacted with the NPC, selected DoM, read 10 live offers, and then crashed at Accessories node 10.
+- New stack: `C0000005` in `AddonShopExchangeCurrency.ReceiveEvent+0x571`; call chain is `TryClickNativeButton` → `TrySelectCurrencyExchangeItemPage` → `VendorShopOpener.Tick` → `ExchangeProfileManager.TickVendorShopOpener` → `Plugin.OnFrameworkUpdate`. The change from Draw to Framework.Update did not fix the crash.
+- Diffed the original v0.0.42 dispatcher against v0.0.44. v0.0.42 validated the addon ReceiveEvent vtable, traversed the registered event chain, selected only a unique non-global ButtonClick owned by that addon, copied the full AtkEvent, created `AtkEventData eventData = default`, and called `selectedEvent->Listener->ReceiveEvent(..., &click, &eventData)`.
+- v0.0.44 replaced this with a direct `addon->ReceiveEvent(..., clickEvent)` call and removed the event-listener ownership/filtering plus the explicit AtkEventData argument. That was not dead code: the generated native signature includes an `AtkEventData*` argument. The null/omitted event-data argument is consistent with the identical native access violation observed in both crash packs.
+- User correctly challenged whether the v0.0.44 cleanup removed something necessary. Confirmed regression: the native event dispatcher lost a required argument and safety checks.
+- v0.0.46 on branch `test/v0.0.46-eventdata-restore`: restored the v0.0.42 dispatcher logic while retaining v0.0.45's IFramework.Update placement and loaded-addon guard. It now passes a valid initialized AtkEventData pointer to the event listener and rejects ambiguous, unrelated, global or malformed event registrations.
+- Version, manifest, README, changelog, workflow and AI log are being updated to 0.0.46. Preserve v0.0.44/v0.0.45 releases; do not overwrite them.
+- Build/CI success cannot establish that the crash is fixed. First live test: one Accessories item at Auriana; verify node 10 switches without crashing. Only after that test a native confirmation, Poetics deduction and inventory increment.
 
 
-### 2026-12-15 22:20 Asia/Taipei — v0.0.48 CI and testing release completed
+### 2026-12-16 — v0.0.53 Automatic Leveling first implementation
 
-- Rechecked GitHub Actions run `49573083424` on branch HEAD `6252e5900203c35a69968ab8ade830d98cee711f`: completed with conclusion `success`.
-- All steps passed: Setup .NET 10, install Dalamud API 15 development assemblies, Restore and build, verify packaged plugin, upload testing plugin package, move testing tag, create GitHub Release and upload package.
-- Artifact `PoeticsFactory-v0.0.48` uploaded, 121,380 bytes; reported SHA-256 `70119acc4648141fe04356551e859878b6a5577445cb5f6e704c244e633c4ca8`.
-- Testing release published at https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.48; ZIP at https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.48/poetics-factory-latest.zip.
-- Updated and re-read GuildhestLooper `main/pluginmaster.json`: Poetics Factory `AssemblyVersion` and `TestingAssemblyVersion` are `0.0.48.0`; Install / Update / Testing URLs all point to the v0.0.48 ZIP. Manifest commit `285434507b1ba2c2ac2f953c7f91fbe069933796`.
-- PR #9 remains Open / Draft / not merged. Source branch HEAD remains `6252e5900203c35a69968ab8ade830d98cee711f`.
-- **Still awaiting user in-game validation.** The successful build/release does not prove the complete farming → threshold → multi-vendor exchange → same-mode resume loop. Test that sequence, and report whether the original NPC Support or Party Duty Finder mode resumes as expected. Also test the no-missing-items branch and a controlled exchange failure.
+- Created development branch `feature/automatic-leveling-v0.0.53-work` from the current v0.0.52 staging head. An earlier branch name was accidentally created from the v0.0.42 merge-base; that stale branch is not used. All v0.0.53 implementation work is on the `-work` branch.
+- Added persisted opt-in Automatic Leveling settings and last-completed milestone state.
+- Added active-job / character-level monitoring for the 50/60/70/80/90 Poetics gear tiers.
+- Added level-specific gear-plan checks and an optional gear-level filter to the production multi-vendor workflow, so the automation does not purchase checked items from unrelated tiers.
+- Added AutoDuty pause request at a newly reached milestone; the state machine waits for the current duty and queue to clear before starting the corresponding gear exchange.
+- Reuses existing transaction validation and multi-vendor workflow. Failed or insufficient-currency exchanges remain paused; successful exchanges follow the existing Stylist/manual-resume path.
+- Added UI setup instructions: select desired items for each gear level in advance, and ensure the selected Gear planner job matches the active combat job.
+- Important limitation: automatic farming for a Poetics shortfall is not implemented in this first slice. The plugin safely stops and reports a failed exchange rather than silently buying partial or wrong-tier gear.
+- Updated project/manifest to 0.0.53. Added the development branch to CI artifact builds only; release/tag steps intentionally remain restricted to the existing release branches.
+- CI and in-game validation are pending. Do not publish a release or claim live functionality until the build passes and the state machine is tested in FFXIV.
 
-### 2026-12-16 08:22 Asia/Taipei — v0.0.49 explicit workflow outcomes and update-chain verification
 
-- Started from the latest AI_LOG handoff and rechecked the active PR #9 branch, the v0.0.48 release state and its pending in-game validation.
-- Updated `ExchangeProfileManager.cs` with stable machine-readable outcomes `NotStarted`, `Running`, `Completed`, `NoWork` and `Failed`. The threshold controller now resumes only after explicit `Completed` or `NoWork`; it no longer relies on English status-string comparisons. Removed the redundant no-work boolean.
-- Kept the v0.0.47 purchase callback, exact item/currency/cost validation and inventory verification unchanged.
-- Updated version metadata, UI label, README, CHANGELOG and release workflow to v0.0.49. Final source commit: `60eb359a01edab85c336b378a382207836b32a2f`; PR #9 remains Draft / open.
-- GitHub Actions run `49681586344` passed build and package verification, uploaded artifact `PoeticsFactory-v0.0.49` (121,485 bytes; SHA-256 `744d885adecf47f83c33deb80bf2ee0f02d62fbd13550bb32bee12a738994a17`), moved the testing tag and published the v0.0.49 release.
-- Updated only the PoeticsFactory entry in GuildhestLooper `main/pluginmaster.json` in commit `a893971b02409de3f15414ecca7b93dfb297f75a`. Re-read it and confirmed version 0.0.49.0, both API levels 15, IsTestingExclusive=false and all three download links matching the v0.0.49 ZIP.
-- The first GuildhestLooper verification run `49682055290` failed on a stale equality requirement between the standalone pluginmaster release and its legacy embedded v0.0.14 mirror. Updated `.github/workflows/poetics-factory-testing.yml` in commit `2ebd103c47873d21cde67ddce5314ff246ec34ab` to verify the legacy mirror internally and validate the standalone release entry independently. The follow-up verification/build run `49682632165` succeeded.
-- Live FFXIV validation remains outstanding: the full threshold → multi-vendor exchange → same-mode resume cycle, the no-work path and a failed/cancelled exchange have not been verified in game. Do not claim those paths are complete from CI alone.
+- Follow-up hardening: the active job abbreviation is now used to build an allowed Item ID set, and that set filters both vendor routing and the actual automatic-purchase queue. This prevents checked gear for a different job at the same milestone from being bought.
+- Follow-up safety: disabling the feature while an AutoDuty pause is already pending no longer abandons the pending exchange state machine.
+- CI run `49759122288` was created for PR validation on commit `16ce7f10212dfca7d9f1b990f9f1735620ee25d7`; it was still `in_progress` at last inspection, with .NET setup pending. Later source changes advanced the branch to `8973fc2eb09bb52ae3d7655e0aacb3f3b6ec5da6`; those latest changes have not yet been confirmed by a completed CI run.
+
+
+- Final review found that vendor-level filtering alone was insufficient because the shared automatic purchase queue still included every checked item in the vendor profile. Fixed this by carrying the allowed active-job Item ID set through the workflow and filtering the actual purchase queue and per-vendor continuation.
+- Latest source/documentation head at this checkpoint: `a7cd05eb62f94423d17d04ef2ceea998b1e00c1a`.
+- PR #11 targets `staging/poetics-v0.0.52-gear-solo-autoduty` and is open as a draft. CI runs `49759122288` and `49759298776` were both cancelled before build steps completed; there is no successful compile/package result yet. Do not describe this branch as build-verified or release-ready.
 
 
 
+### 2026-12-16 — v0.0.55 Intelligent Leveling implementation (PR #13)
 
-### 2026-12-16 08:58 Asia/Taipei — v0.0.50 solo continuation and gear quantity planner
-
-- Resumed from the v0.0.49 AILog/current branch and checked PR #9, the v0.0.49 release, the GuildhestLooper manifest, and its mirror-verification workflow before editing.
-- User requested: allow starting from an already-running solo duty while blocking multiplayer duties; bulk select/clear the currently filtered gear list; add an editable per-item number of copies to acquire; decrement the remaining display after each verified acquisition; default to avoiding duplicate owned gear, with two rings permitted; allow disabling protection for extra copies.
-- Implemented start-in-duty checks against The Porta Decumana's current content ID and the number of human party members. On an accepted in-progress start, the farming controller joins the current duty, initializes its boss approach safety gate, and avoids sending an entry message late.
-- Added current-filter select-all and clear-selection actions, saved in one configuration write per bulk action.
-- Added per-item remaining quantities. Automatic purchasing still requires the existing exact item/price/Poetics checks and a verified inventory increase; remaining count is derived from owned inventory, including equipped and Armory gear.
-- Added default `ProtectOwnedGear=true`: maximum owned target is one per normal equipment item or two per ring. Disabling it allows additional copies. The guard applies to manual and threshold purchase queues. Migration now retains quantity targets and normalizes them to 0–999.
-- Bumped plugin version, manifest, header, README, changelog and testing release workflow to v0.0.50.
-- First push build run `49687245422` failed to compile because a needed local item lookup was removed and the filtered candidate list was treated as an array. Restored the lookup and used the list's Count property. Final push build run `49687601888` passed all build/package/release steps.
-- Testing release published at <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.50>. Download: <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.50/poetics-factory-latest.zip> (125,250 bytes; SHA-256 `cefded0e45cf1fbcabc9af56ee48a04223a018504f5e6a9f44c2c24988dbe4e2`).
-- Updated only the PoeticsFactory entry in GuildhestLooper `main/pluginmaster.json`, commit `60a0d51ed504f26b1e410fb48237a2d68f571e24`; all Install / Update / Testing URLs, version values and API 15 declarations were re-read. Verification run `49687990537` passed.
-- Updated PR #9 title/body with scope, CI/release evidence and outstanding in-game validation. PR remains Open / Draft / not merged; head `5389fc43a61ba1e6eefa56014c8d8bebdbf7b5cb`.
-- Do not claim solo continuation or item-quantity behavior is confirmed in-game until the user tests it. CI confirms only build and release packaging.
+- Created feature branch `feature/intelligent-leveling-duty-ilvl-controller` from `fix/vendor-navigation-and-multi-purchase-v0.0.54`, keeping the earlier vendor/purchase bug-fix PR #12 separate. Draft PR #13 targets the v0.0.54 fix branch: https://github.com/sif941025/PoeticsFactory/pull/13.
+- Replaced the previous character-level 50/60/70/80/90 checklist model with a duty-driven controller. Character Level, item Equip Level, individual Item Level, actual Average Item Level and the duty's required job level / item level are separate values.
+- Added `LevelingDutyRequirementCatalog` based on AutoDuty's LevelingHelper duty list and the two level 50-61 route variants. It checks loaded SkipCutscene or Skippy's MSQ Roulette setting to follow AutoDuty's route. The route state is rechecked every 10 seconds so plugin profile changes do not permanently leave a stale route cached.
+- Added a minimal gear-upgrade planner using the active job's Poetics gear candidates and currently equipped slot item levels. It rebuilds the same weighted 12-slot item-level total used by AutoDuty's InventoryHelper (including the extra main-hand weight if no offhand is equipped) and refuses to plan if its calculated average does not exactly match the game's live `UIState.CurrentItemLevel`. It chooses the largest per-slot gains first to minimize the number of pieces, then rechecks the real game average after equipping.
+- Added per-run purchase target quantities that do not change the saved Gear tab enabled checkboxes or target quantities. The existing multi-vendor exchange and inventory delivery verification are reused. Planned items are automatically moved from inventory / Armoury Chest into their corresponding equipped slots, and the current gearset is refreshed.
+- The controller pauses AutoDuty only when the highest level-eligible leveling duty's minimum item level exceeds the live average. It waits for the active duty and queue to clear, exchanges only the planned pieces, equips them, and resumes AutoDuty only after the game's actual average iLvl meets the requirement. If the newly equipped average is still too low, it replans.
+- If the exchange detects an actual currency shortfall, it uses the configured existing Poetics farming mode for The Porta Decumana (Lv.50) until the shortfall (plus reserve) is covered, then retries the exchange. During this farm, it stops between duties at the configurable lowest-durability threshold (default 50%) and invokes AutoDuty's `/ad repair` active-helper command; farming resumes only after equipped durability reaches at least 99%.
+- AutoDuty's selected Leveling mode still requires explicit user confirmation in Poetics Factory because AutoDuty's public IPC does not provide a getter for the active Leveling mode. Poetics Factory does not switch the user's AutoDuty mode.
+- Updated the Intelligent Leveling UI, configuration schema to version 10, project/assembly/manifest version to 0.0.55, README and CHANGELOG. The CI workflow runs for PR #13 and uploads a test package artifact, but skips publishing tags/releases on pull requests.
+- Initial full build/package verification succeeded on `b8ddbbde825632c18520362fd1f90dc2f0fda4fb` (run `49777812368`). After the route-cache, exact weighted iLvl calculation and currency-shortfall reset changes, follow-up CI run `49779164733` succeeded on the current feature head `ac20810eb000d9af2742e3d8d90f67be8980ef22`. The run completed .NET restore/build, package verification and Actions artifact upload; artifact `16989096768` is `PoeticsFactory-v0.0.55`.
+- No in-game validation has been performed. The game-side pause timing, shop interaction, item equip movement, repair helper transitions and final AutoDuty resume must be tested in FFXIV before merging or publishing a testing-channel release.
 
 
+### 2026-12-17 — v0.0.57 Intelligent Leveling automation deadlock and target-queue fix
 
-### 2026-12-16 09:11 Asia/Taipei — v0.0.51 Duty Support current-duty detection fix
+- Investigated the user's live report: both AutoDuty confirmation and Intelligent Leveling were enabled; AutoDuty stopped, but Poetics Factory did not exchange/equip the level-appropriate gear.
+- Found a purchase-queue inconsistency in ExchangeProfileManager: queue creation allowed temporary Intelligent Leveling target IDs, but three later lookups (verified delivery, shop reopen and next-item selection) required entry.Enabled. Automatically planned items are intentionally saved with Enabled = false so they do not pollute the manual Gear planner, so these lookups silently skipped them. Added one shared IsAutomaticPurchaseTarget predicate and used it consistently across queue construction, workflow vendor selection and all purchase-tick lookups.
+- Found a second, more serious pause-ordering deadlock. AutoDuty's /ad pause changes its route stage to Paused immediately; the AutoDuty implementation skips its normal duty-exit handling while the stage is Paused. The previous Intelligent Leveling code paused AutoDuty as soon as it detected insufficient iLvl, potentially mid-duty, then waited for the duty and queue to clear. That prevented AutoDuty from naturally finishing/exiting the duty and could leave the workflow stuck indefinitely.
+- Corrected the state machine: initial detection only records a pending gear plan. It allows the current AutoDuty duty to finish and waits until the player is outside the duty, area transition is complete and Duty Finder queue state is None. Only then does it re-read the latest combat job level and actual equipped average iLvl, choose the current highest level-eligible AutoDuty duty, rebuild the minimal gear upgrade plan and issue /ad pause in the safe between-duty window.
+- If leveling during the finishing duty already makes the current iLvl sufficient, or the active job/duty/Poetics plan is unsupported, it cancels the pending exchange and leaves AutoDuty running. If AutoDuty was manually stopped before the safe pause point, it does not claim to own or resume that stopped loop.
+- Preserved the complete sequence after safe pause: temporary target set → verified multi-vendor Poetics purchases → automatic equip per slot → verify live slot and actual average iLvl → /ad resume only after the duty requirement is satisfied. If currency is insufficient, the existing The Porta Decumana farming and AutoDuty /ad repair fallback remains active while AutoDuty is paused.
+- Updated version/manifest/changelog/README/workflow to v0.0.57. v0.0.56 remains a prior test release; v0.0.52 stable channel is not changed.
+- AutoDuty pause behavior was checked against its current source implementation (Stage.Paused and the CheckFinishing gate): /ad pause is an immediate route pause, not a queue-to-finish request. This is why waiting until a safe between-duty point is required.
+- Windows build/package CI succeeded on commit `2ae32ef51ab3323538998b8d9a93b71d52fe697c` (run `50013208179`): .NET restore/build, package verification, artifact upload, testing tag move and v0.0.57 GitHub Release all passed. Release asset: `https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.57/poetics-factory-latest.zip` (148,266 bytes).
+- Updated `GuildhestLooper/pluginmaster.json` on commit `34903dc1b1699d413b8e7de1cae003d79f4ec9c6`: TestingAssemblyVersion `0.0.57.0` and DownloadLinkTesting now target the v0.0.57 release; stable AssemblyVersion `0.0.52.0` and stable download URLs remain unchanged. Custom-repository mirror validation passed in GuildhestLooper workflow run `50013425239`.
+- Build and metadata verification are complete. Actual live in-game vendor travel, item purchase, equip confirmation and AutoDuty resume behavior remain unverified until tested by the user in FFXIV.
 
-- User reported with an attached screenshot that v0.0.50 blocked Start while they were already fighting Ultima Weapon with NPC party members in The Porta Decumana.
-- The shown status was the “not verified solo run” branch (not the explicit multiplayer branch). v0.0.50 required current ContentFinderCondition ID 830 and one human party member; Duty Support may not populate the current ContentFinderCondition ID.
-- Added a second exact duty signal: current TerritoryType ID 348 for Porta Decumana, while retaining the check that there is exactly one human party member. The ContentFinderCondition ID path remains supported. Other duties and parties with more than one human member are still blocked.
-- Added an informational log with content ID, territory ID and human party-member count whenever an in-duty start is rejected, so a remaining false rejection can be diagnosed without guessing.
-- Bumped project/manifest/UI/README/changelog/release workflow to v0.0.51.
-- Build and package run `49689552022` succeeded. Release <https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.51>; ZIP <https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.51/poetics-factory-latest.zip> (125,393 bytes; SHA-256 `4de071392b4b3c1970248fad77a2865bae64e9cd5f6f591681362ac4613e1b5e`).
-- Updated GuildhestLooper `pluginmaster.json` in commit `991bff0dcf8430a1434caf968256cf225f018383`; all release links, version numbers and API 15 declarations were re-read. Verification run `49689887848` passed.
-- Updated PR #9; it remains Open / Draft / not merged with head `162daf24b85719ff20b5a06a75a174e5b2a0959e`.
-- The game behavior is still awaiting the user's retest of the same Duty Support run and a multiplayer-blocking check. Do not claim the fix has been confirmed in game yet.
 
-### 2026-12-16 09:35 Asia/Taipei — v0.0.52 gear planner, solo continuation and AutoDuty bridge (staging)
+### 2026-12-17 — v0.0.58 Intelligent Leveling planner diagnostics
 
-- User reported that v0.0.51 still blocked Start while fighting The Ultima Weapon with NPCs. Reviewed the v0.0.51 branch: solo continuation required exactly one detected human party member. Duty Support can yield zero ContentId entries, so changed the check to accept zero or one human player while still requiring an in-duty state and the Porta Decumana ContentFinderCondition/TerritoryType signal. Multiplayer groups and other duties remain blocked. If recognition fails, the UI status now includes detected ContentFinderCondition ID, TerritoryType ID and human count.
-- Added a Gear planner global clear that disables selected items across every saved job, level, slot and vendor profile. It does not change target quantities. Combat jobs are grouped by tank, healer, melee DPS, physical ranged DPS and magical ranged DPS.
-- User chose a manual AutoDuty bridge: outside a duty and with the duty queue clear, pause the active AutoDuty loop, exchange checked missing Poetics gear, and keep AD paused until gear is equipped. When optional Stylist refresh is enabled and reports completed gearset updates, resume AD automatically; otherwise the UI provides a manual Resume AutoDuty button.
-- Checked current AutoDuty source. Its public IPC includes IsLooping/Start/Stop state controls, and /ad pause and /ad resume commands are present; the current public API does not expose a Leveling mode getter/setter. The bridge therefore requires an in-app confirmation that AutoDuty is actively looping in Leveling mode, resets that confirmation at plugin load, and cannot independently verify the selected AD mode. User must choose Leveling inside AutoDuty first.
-- Staging branch: staging/poetics-v0.0.52-gear-solo-autoduty; current source head after the build-workflow and configuration-migration updates: c541d57b14539a9e2fcdb326ca72e83e9e8fd5ec.
-- Project, manifest, UI, README, changelog and build/release workflow are staged at v0.0.52. CI build/package/release validation has not run yet. Live validation of solo continuation, all-page clearing, AD pause/exchange/gearset/resume and purchase safety remains pending.
+- Investigated the screenshot showing The Qitana Ravel requirement iLvl 380, current game average iLvl 369 and the generic no-supported-upgrade message. The planner needs a total weighted increase of `12 × (380 - 369) = 132` iLvl points across the game's 12 weighted equipment slots. Finding a vendor item alone does not establish that the set of currently inferior slots can close this total gap.
+- Confirmed public item data: Augmented Scaevan accessories (e.g., the choker/bracelet/ring) are equip level 70 and item level 400; The Qitana Ravel's minimum average item level is 380. A conditional illustration: replacing three iLvl 390 accessories with iLvl 400 items adds only 30 weighted points, moving 369 to about 371, not 380. User's exact equipped accessory iLvls are not visible in the screenshot, so this is an example, not a claim about their current pieces.
+- Removed the 100-item UI picker cap from the Intelligent Leveling scan by adding `GameDataCatalog.SearchAllEquipmentItems`; the interactive Gear item picker remains capped for UI responsiveness.
+- Added `ExchangeProfileManager.GearPlanDiagnostic`. When no full plan can reach the duty threshold, status/log now reports candidate count, upgradeable slot count, current→target item level per slot, total possible weighted gain, required weighted gain, theoretical maximum average item level and slots without an upgrade. It also distinguishes unavailable/unloaded inventory and mismatch between slot-reconstructed average and the game's live average.
+- Replaced generic no-plan text in initial detection, safe between-duty re-evaluation and post-equip replan failure with the diagnostic. This should establish whether the user's three accessories are recognised but insufficient, or whether the current job/slot filters still exclude them.
+- Updated project/manifest/plugin header/workflow/README/CHANGELOG to v0.0.58. v0.0.57 stays available as a previous testing release; stable v0.0.52 is untouched.
+- The first v0.0.58 CI attempt (`50032292448`) caught one compile-time property-name typo in the new diagnostic formatter (`SheetSlot` instead of `SheetSlotName`); corrected it in commit `dc868e3c7c728ae127bb97219c634b9aba8be98a`.
+- Windows build/package CI then passed on commit `dc868e3c7c728ae127bb97219c634b9aba8be98a` (run `50032691052`): restore/build, package verification, test artifact upload, testing tag move and v0.0.58 Release asset upload succeeded. Asset: `https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.58/poetics-factory-latest.zip` (150,063 bytes).
+- Updated `GuildhestLooper/pluginmaster.json` on commit `bee48800caa6c277560fcf987883bf54d0959458`: TestingAssemblyVersion `0.0.58.0` and DownloadLinkTesting point to the v0.0.58 package; stable `0.0.52.0` URLs remain unchanged. Custom pluginmaster verification has been triggered; live character-specific candidate output and vendor/equip behavior still require FFXIV validation.
 
-### 2026-12-16 09:43 Asia/Taipei — v0.0.52 build, release and manifest verification
 
-- Final staging review found that clearing by Item ID could miss duplicate saved entries in different vendor profiles. Changed the global clear to disable every saved profile entry directly and save once if anything changed. Active branch head: c50f82f75bb063141e8171450875b4af50140f82.
-- Build/package/release workflow run 49694845067 (run 493) succeeded on the final head, including .NET 10 build, manifest/DLL version check, package upload, tag move and GitHub Release upload.
-- Testing release: https://github.com/sif941025/PoeticsFactory/releases/tag/poetics-v0.0.52. ZIP: https://github.com/sif941025/PoeticsFactory/releases/download/poetics-v0.0.52/poetics-factory-latest.zip (128,245 bytes; SHA-256 7d36afee655b002f8aa7d4491f397bde7d0d94427311ce1fd44b9c50558f53bf).
-- GuildhestLooper pluginmaster.json now points Install / Update / Testing to the v0.0.52 package, assembly versions and testing channel are 0.0.52.0. Timestamp refresh commit 46852b8d27c04d57232d1a3746fa2d583b0b99f9; mirror verification run 49695083747 (run 86) succeeded.
-- Updated PR #9 to head c50f82f75bb063141e8171450875b4af50140f82; it remains Open / Draft / not merged. CI confirms build and packaging only. The user's live tests of solo NPC continuation, global clear, gear purchases, AutoDuty Leveling pause/exchange/resume and gearset refresh are still pending.
+### 2026-12-17 — v0.0.59 native equipped-slot mapping fix
+
+- User's v0.0.58 screenshot showed a persistent baseline mismatch: planner calculated 392 while the live game/AutoDuty value was 369, even though the candidate scan found 10 supported Poetics items. The safety check correctly prevented purchases; the equipped slot reconstruction was the problem.
+- Compared FFXIVClientStructs `RaptureGearsetModule.GearsetItemIndex`: MainHand=0, OffHand=1, Head=2, Body=3, Hands=4, removed Belt=5, Legs=6, Feet=7, Ears=8, Neck=9, Wrists=10, RingRight=11, RingLeft=12, SoulStone=13. The existing planner omitted belt/soulstone correctly, but assumed the `InventoryContainer.Items` array index was identical to every gearset slot enum value.
+- The `InventoryItem` struct exposes `Slot` as its native equipped slot, and `GetItemId()` resolves item IDs with item flags. AutoDuty's inventory scan also enumerates equipped items and reads the `Slot` field to distinguish main-hand and offhand, rather than using the array index as a slot identity.
+- Replaced array-index mapping with a dictionary built by enumerating EquippedItems and keying each non-empty item by `InventoryItem.Slot`; symbolic entries are followed through `GetLinkedItem()` (up to four links), then the resolved item is read through `GetItemId()` so flags are applied before normalization and Excel Item lookup. Offhand detection and all per-slot reads now use this native mapping.
+- Kept the 12 weighted active equipment slots, excluding removed belt and soul crystal. Main hand receives weight 2 only when the native OffHand slot is empty. Mismatch diagnostic now includes weighted total and per-slot item ID/iLvl/weight for verification.
+- Updated version/project/manifest/docs/Workflow to v0.0.59. Prior v0.0.58 candidate-untruncated diagnostics and v0.0.57 purchase-target/safe AutoDuty-pause fixes are retained. v0.0.52 stable channel is untouched.
+- The native-slot implementation passed Windows restore/build, package verification, test artifact upload, testing tag move and Release upload on commit `51760de9aa332285bc7488b36a574114c2e2e130` (run `50034484759`). After adding explicit symbolic-link resolution and clarifying its documentation, the latest commit `4607925842d5d03f3176c5ee125bed9c3875daeb` also passed the full Windows build/package/release workflow (run `50034866685`). Latest test ZIP is `https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.59/poetics-factory-latest.zip` (150,880 bytes).
+- Updated `GuildhestLooper/pluginmaster.json` on commit `d812bc70554c321e522c667af1c4545adcb4f0db`: TestingAssemblyVersion `0.0.59.0` and DownloadLinkTesting target the v0.0.59 release; custom repository mirror validation passed in run `50034663512`. Stable version remains `0.0.52.0` and stable URLs are unchanged.
+- Build/package and pluginmaster validation are complete. The user's live game must now confirm whether native-slot reconstruction equals the game-reported 369 and whether the per-slot diagnostics show correct equipped item IDs/iLvls. Do not claim the original 392-vs-369 mismatch is fixed in the user's client until that screenshot is received.
+
+
+### 2026-12-17 — v0.0.60 incremental next-duty Poetics gear loop
+
+- User clarified the intended operating case: the character is outside a duty, AutoDuty Leveling is running but cannot enter the upcoming duty because the live average iLvl is too low. Poetics Factory must immediately take over at that point; the earlier finish-current-duty rule applies only when actually bound by an active duty.
+- Target the next leveling duty unlocked at current combat job level + 1, not merely the highest duty eligible at the current level. This prepares a level 60 job for the level 61 duty with level 60 Shire gear, and analogously level 70→71 (Scaevan), 80→81 (Cryptlurker), 90→91 (Credendum).
+- Replace the all-at-once minimum set calculation with a single-step incremental planner. It identifies the strongest improvement for the weakest supported equipped slot, returns one GearUpgradeStep, purchases and equips it, then the existing verification phase reads the live average and re-runs the planner. Continue until average meets the next duty gate or no supported slot can improve.
+- Root cause of 392 vs 369: item ID 52439 is Halone's Earring. Its Item page says item level and attributes vary by job/current character level, but its static Item sheet value is 690. Summing that static value as though it were a normal iLvl 690 accessory inflated the simulated average. Treat it as level-scaled for slot comparison and stop reconstructing the total average from static Item sheet values. The live UIState.CurrentItemLevel remains the single authority for overall average.
+- Preserve the native equipped-slot mapping and symbolic item link resolution for identifying which item is in each slot. Do not make aggregate plan eligibility depend on a static slot-level sum.
+- Keep Poetics shortfall per single planned item: farm The Porta Decumana until the next piece is affordable, then exchange/equip and continue the loop. Once live average meets the next-duty requirement, resume AutoDuty Leveling.
+- AutoDuty handoff: when already inside a duty, let it finish and wait for area transition/queue to clear; when outside a duty with no active queue and next-duty iLvl gate unsatisfied, pause immediately and start the next-piece workflow.
+- Updated target lookup to characterLevel + 1 and allowed level 100 in the catalog lookup. v0.0.52 stable channel remains unchanged. New build and pluginmaster validation pending; no live result is claimed until the user tests it.
+
+
+### 2026-12-17 — v0.0.61 equipped-item verification and Armoury scan fix
+
+- User reported `Waiting for planned item 35779 to appear in inventory. Item 35779 is not present in the inventory or Armoury Chest yet.` Item 35779 is Augmented Scaevan Magitek Wings, a Sage main-hand weapon (equip Lv.70, iLvl 400, Poetics cost 600).
+- Traced the equip code. `IsGearUpgradeEquipped` used `equipped->Items[TargetGearsetSlotIndex]`, the same invalid assumption about direct container array indexing that had already been removed from planner average reconstruction. If MoveItemSlot had already transferred the item into EquippedItems but the array-index check missed it, the source scan excluded EquippedItems and returned a misleading "not present" message.
+- Replaced equipped-state verification with `InventoryManager.GetInventorySlot(InventoryType.EquippedItems, targetSlot)`, which is the native accessor intended for a specific gearset slot. Resolve symbolic inventory references and item flags before comparing item IDs.
+- Updated source scan to use `InventoryContainer.GetInventorySlot` and the same symbolic-link resolver. Added `InventoryType.ArmoryRings` to support ring replacement; FFXIV stores both rings in one combined Armoury container, not separate left/right containers.
+- Log the MoveItemSlot return code. If no source entry is found, cross-check `GetInventoryItemCount` (checkEquipped + checkArmory) and report whether the game sees a copy but the slot scan misses it or the item was not actually delivered.
+- User also clarified that level-scaling EXP bonus equipment (in current character context, Halone's Earring Item 52439) is to be retained as adaptive leveling gear. The existing v0.0.60 planner already caps its comparison level by character tier instead of treating its static Item sheet level 690 as real, so it remains non-replaceable by same-tier Poetics earrings; preserve that behavior.
+- Updated project/manifest/workflow/docs to v0.0.61. v0.0.52 stable channel remains untouched. Windows .NET 10 build/package/release succeeded on commit `055d2e5049b1e03bfde426052e06073b18bff7df` (run `50043234181`). The v0.0.61 test ZIP (`150,949` bytes) is published at `https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.61/poetics-factory-latest.zip`. Custom pluginmaster mirror verification also passed in GuildhestLooper run `50043588252`; pluginmaster TestingAssemblyVersion is `0.0.61.0`, while stable `0.0.52.0` and its URL remain unchanged.
+- The new code still needs in-game confirmation that the earlier item 35779 false-not-found state is resolved; no live purchase/equip result is claimed yet.
+
+
+### 2026-12-17 — v0.0.62 reliable AutoDuty queue handoff
+
+- User reported AutoDuty still continuing the next duty loop even though Poetics Factory attempted to pause it before gear purchase.
+- Compared AutoDuty's current source. `/ad pause` sets `Stage = Paused`, stops VNav path movement, and sets TaskManager step mode. However the AutoDuty `QueueHelper` is an `ActiveHelperBase<T>` subscribed independently to `Svc.Framework.Update`; its `HelperUpdate` does not gate on `Stage.Paused`. Therefore an already-running Duty Finder / Duty Support helper can continue queue registration while the route is paused. This is the root cause of the observed failure.
+- Replaced Intelligent Leveling's pause dispatch with `/ad stop` at the safe outside-duty point. AutoDuty's `StopAndResetALL` sets `States = None`, aborts TaskManager, and iterates all active helpers calling `StopIfRunning()`, which stops QueueHelper as well as the route. This is intentionally a controlled stop/restart handoff, not a route-only pause.
+- Added StoppingAutoDuty phase. Confirm `AutoDuty.IsStopped` and `!AutoDuty.IsLooping`; for any remaining Pending/Queued/Ready/Accepted queue state call `ContentsFinder.CancelQueue()` and wait for None. Do not start vendor navigation until stop and queue withdrawal are confirmed.
+- Added race guard: if a queued duty enters while AutoDuty is stopping, restart AutoDuty in the current territory using public `AutoDuty.Run` and return to WaitingForDutyExit so the duty can complete normally before another handoff.
+- After a verified gear upgrade reaches the target average, start the next level-eligible territory through public `AutoDuty.Run(territoryType, 0, false)` and verify `AutoDuty.IsLooping == true`. The AutoDuty StopAndReset source does not reset its selected `LevelingModeEnum`, so its user's Support/Trust Leveling choice remains in memory. The run call retains existing DutyMode and loop count (`loops=0` leaves configured LoopTimes unchanged), while setting the current next-duty territory based on current job level + 1.
+- Manual Resume button after an Intelligent Leveling failure now uses the same Run IPC restart rather than `/ad resume`, because `/ad resume` only acts when Stage is Paused and is ineffective after the full Stop command.
+- Stable channel v0.0.52 remains untouched. v0.0.62 Windows build/package and pluginmaster mirror validation pending; in-game verification required.
+
+
+### 2026-12-17 — v0.0.62 final AutoDuty handoff hardening and CI corrections
+
+- Initial v0.0.62 build run `50046936353` failed on three compile diagnostics: two C# definite-assignment errors for `restartMessage` because of short-circuit `||`, and one IPC type signature error because `GetIpcSubscriber<uint,int,bool>` describes two arguments with a bool return rather than three void arguments.
+- Fixed both short-circuit sites by initializing `restartMessage` before the condition. Correct three-argument void IPC subscriber to `GetIpcSubscriber<uint,int,bool,object>` so `InvokeAction(territoryTypeId, 0, false)` maps to AutoDuty IPCProvider.Run(uint,int,bool).
+- Verified current AutoDuty IPCProvider exports `[EzIPC] void Stop()`, `[EzIPC] void Run(uint territoryType,int loops=0,bool bareMode=false)`, `IsStopped()` and `IsLooping()`. Changed stop dispatch from chat command parsing to direct `AutoDuty.Stop` IPC (`GetIpcSubscriber<object>`, `HasAction`, `InvokeAction`).
+- Verified AutoDuty Stage.Stopped calls StopAndResetALL, which sets States=None, aborts TaskManager, stops VNav path and iterates all ActiveHelpers calling StopIfRunning. QueueHelper is an independent Framework.Update ActiveHelper, so this full stop is required; `/ad pause` only pauses the route and does not stop QueueHelper.
+- Verified `AutoDuty.Run` IPC signature in AutoDuty IPCProvider is three arguments `(uint territoryType, int loops=0, bool bareMode=false)`; public Run delegates to `Plugin.Run(... startFromZero:true, bareMode:...)`. `StopAndResetALL` does not reset the selected LevelingModeEnum, so restarting using current+1 territory retains the user's Support/Trust Leveling choice.
+- Verified FFXIVClientStructs `ContentsFinder.QueueInfo` exposes `CancelQueue()` (send queue-withdraw packet). Changed call to `contentsFinder->QueueInfo.CancelQueue()` and added a two-second retry throttle plus 15-second timeout so it does not send a cancel packet every Framework.Update frame or hang forever.
+- Final implementation: safe outside-duty handoff → AutoDuty.Stop IPC → confirm IsStopped=true and IsLooping=false → cancel/await outstanding queue withdrawal → start vendor exchange. Queue-pop race restarts current territory and lets duty complete. After gear threshold, AutoDuty.Run next level territory and verify looping=true. Any IPC failure leaves AutoDuty stopped and displays explicit recoverable status.
+- Current validation pending on latest commit. Do not claim this works in-game until user test confirms AutoDuty's next duty no longer queues during vendor exchange and resumes afterward.
+
+
+### 2026-12-17 — v0.0.63 manual AutoDuty handoff and adaptive gear protection
+
+- Found a remaining route in the manual AutoDuty gear-exchange bridge that still sent `/ad pause` and immediately started the vendor workflow. This was not protected by the v0.0.62 Intelligent Leveling full-stop fix.
+- Replaced the manual bridge with the same controlled handoff: determine the next level-eligible duty, invoke public `AutoDuty.Stop`, wait for `IsStopped=true` and `IsLooping=false`, withdraw any race-created Duty Finder queue at a two-second throttle, and start the vendor workflow only after queue state is None.
+- Added a duty-pop race guard. If a duty begins while the stop is being confirmed, the exchange is abandoned and AutoDuty is restarted for the current territory; no vendor/equipment operation runs inside the duty.
+- Made manual recovery idempotent: before issuing `AutoDuty.Run`, check whether AutoDuty is already looping so a delayed stop acknowledgement cannot create a duplicate route.
+- Added explicit protection for adaptive EXP leveling gear Item 52439: the automatic planner never selects the protected equipped slot, protected item ID cannot be used as a planned equip target, and the equip routine refuses to displace that item from its slot.
+- Updated development version, manifest and testing workflow to v0.0.63. Stable v0.0.52 remains unchanged.
+- CI build/package result for the final history-preserving commit is pending. Live FFXIV testing is still required to verify actual AD queue shutdown, exchange and restart behavior.
+
+
+### 2026-12-17 — v0.0.64 restore AutoDuty's own automatic Support/Trust Leveling
+
+- User clarified the intended behavior: AutoDuty owns the leveling strategy. Support/Duty Support is the base leveling mode before the Trust threshold; after level 70, AutoDuty's own `PreferTrustOverSupportLeveling` option selects Trust Solo when the Trust roster can run the same highest relevant duty, otherwise AutoDuty falls back to Support. Poetics Factory must not expose three manual party-mode choices or implement its own level switch.
+- Verified current public AutoDuty IPC source: `GetConfig(string)`, `SetConfig(string, object)`, `Run(uint territoryType, int loops=0, bool bareMode=false)`, `Stop()`, `IsStopped()`, `IsLooping()`, `ContentHasPath(uint)`, and `SetLevelingMode(int)`. AutoDuty's special `SetConfig("leveling", "Support")` handler synchronizes DutyMode.Support and Plugin.LevelingModeEnum.Support. The profile setting is readable as `Meta.PreferTrustOverSupportLeveling`.
+- Critical call order: the public AutoDuty.Run IPC first sets AutoDutyModeEnum=Looping; that setter clears LevelingModeEnum and CurrentTerritoryContent. Therefore do NOT call SetConfig("leveling","Support") before Run. Bootstrap Run with a valid current-level eligible territory, then immediately call SetConfig("leveling","Support") so the base Leveling state is restored before AutoDuty advances its loop. Its built-in LoopTasks subsequently performs the Support→Trust selection.
+- Added a preflight before either manual or Intelligent Leveling stops AutoDuty. Require Stop, Run, SetConfig, GetConfig, IsStopped, IsLooping and ContentHasPath; require AutoDuty's AutoDutyModeEnum=Looping; verify the Trust preference. If PreferTrustOverSupportLeveling is false, enable it through AutoDuty.SetConfig and read it back before stopping. If any required IPC is missing, leave AutoDuty running and do not start a handoff.
+- Reworked the single resume helper for manual and Intelligent Leveling flows. It chooses the current-level eligible duty as a bootstrap (or current territory if a duty entered during the Stop race), verifies ContentHasPath, invokes Run(bootstrap, 0, false) only when not already looping, then invokes SetConfig("leveling","Support"). It verifies active loop, stopped state, base DutyMode.Support and the Trust preference readback. AutoDuty remains responsible for subsequent duty and Trust/Solo selection.
+- Preserve v0.0.63 manual Stop/queue withdrawal race handling and Item 52439 adaptive gear protection. No separate manual Support/Trust mode selector was added.
+- Windows .NET 10 build, package verification, testing ZIP upload, testing tag move and GitHub Release all passed on final code commit `0f032d4997abb0f83cfbe5bed510fbca896dac6a` (workflow run `50054599466`). Final test ZIP is `https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.64/poetics-factory-latest.zip` (156,390 bytes). Testing manifest updated on GuildhestLooper commit `bf122e67513119e512357b72cc86d1386e6d0a75`; mirror verification run `50054935920` was still in progress at this note. Stable v0.0.52 unchanged. Live FFXIV client validation is still required; AutoDuty does not expose a getter for internal LevelingModeEnum, so status only claims the SetConfig request and available public-state readbacks, not a direct readback of that private mode.
+
+
+- Final review follow-up: manual Resume must not skip Leveling restoration when AutoDuty is already looping (for example, after a user manually restarted it). The common recovery helper now checks current state and sends only SetConfig(leveling=Support) when a loop is already active, avoiding a duplicate Run call while still restoring the automatic Leveling mode.
+- README now documents v0.0.64's AutoDuty-owned Support/Trust recovery instead of implying that the old Support/Trust selection simply survives Run.
+
+
+### 2026-12-17 — v0.0.65 locate planned gear in EquippedItems
+
+- User screenshot showed the game counter reporting 1 copy of planned Item 35779 while Poetics Factory could not find it in 15 loaded Inventory/Armoury containers. This is consistent with the inventory counter's `checkEquipped: true` flag counting EquippedItems while `TryEquipGearUpgrade` only scanned Inventory1–4 and the 11 Armoury containers.
+- Added an explicit EquippedItems scan using each `InventoryItem.Slot` as the native gear slot. The same native-slot lookup now backs `IsGearUpgradeEquipped` and the protected-target-slot guard, rather than relying only on a separate accessor interpretation.
+- If the planned item is already equipped in its target native slot, mark the step complete without attempting a move. If it is equipped in another slot, keep it out of the source-container move path and report the exact native slot(s); do not move a worn item as if it were in inventory.
+- After symbolic-link resolution, fall back to raw `InventoryItem.ItemId` if `GetItemId()` returns zero. Keep normalization for HQ IDs.
+- Expanded mismatch diagnostics to show equipped matches and the number of non-equipped copies implied by the game counter but not located in the bag/Armoury scan.
+- Bumped testing package to v0.0.65. Stable v0.0.52 unchanged. Build/package CI and live inventory test pending.
+
+
+### 2026-12-17 — v0.0.66 connect AutoDuty natural Leveling stop to Poetics gear preparation
+
+- User clarified that Poetics Factory's own farming works; the broken integration is specifically the transition from AutoDuty Leveling ending to automatic Poetics gear preparation.
+- Root cause: `UpdateAutomaticLeveling` and `PauseAutoDutyAtSafeExchangePoint` both required `AutoDuty.IsLooping=true`. Once AutoDuty completes its Leveling loop because no next duty can be registered, it reports `IsStopped=true / IsLooping=false`; Poetics Factory displayed "AutoDuty is not currently looping" and refused to take over.
+- Added a runtime observed-running latch. After the user confirms AutoDuty Leveling and enables Intelligent Leveling, the plugin only arms after it actually observes AutoDuty looping. It then checks AutoDuty's public configuration (`Meta.AutoDutyModeEnum=Looping`, `Meta.DutyModeEnum=Support/Trust`) and requires Stop/Run/SetConfig/GetConfig/status/path IPC recovery to pass while AutoDuty is still active. If recovery IPCs are unavailable, it leaves AD running rather than waiting until after a stop.
+- When a previously observed AutoDuty Leveling loop naturally transitions to stopped, the plugin now checks the live job level, the next level-eligible duty, the unsynced average iLvl and a non-empty supported gear plan. It adopts the natural stopped state only when the next duty's requirement is higher; it does not issue another AutoDuty.Stop.
+- If AD stopped while a duty is still active, wait for it to end before checking real iLvl. If a duty had already popped after the natural stop, wait it out. For a Stop requested by Poetics Factory while AD was still looping, keep the existing race rescue and restart current territory if a duty pops.
+- If the current live average already meets the next duty requirement, no gear purchase is triggered. If there is no supported gear plan, the plugin does not buy unrelated items.
+- After the gear workflow completes and the real average iLvl meets the next duty requirement, restore the AutoDuty Looping Leveling configuration with Run then SetConfig(leveling=Support); AutoDuty itself continues to manage the Support/Trust switch.
+- Updated Leveling UI copy to explain that the checkbox arms observation while AD is running, then allows Poetics Factory to take over after AD's Leveling loop ends.
+- v0.0.65 EquippedItems/native-slot inventory fix retained. Bumped testing package to v0.0.66; Stable v0.0.52 unchanged. Windows build/package and in-game validation pending.
+
+
+### 2026-12-17 — v0.0.67 authoritative equipped-item detection
+
+- User's screenshot shows the Sage weapon in the visible main-hand equipment slot, but Poetics Factory still reported the old "no matching slot in the 15 loaded Inventory/Armoury containers" message for Item 35779.
+- Verified that the v0.0.66 tag source already contains a new mismatch diagnostic that includes `EquippedItems scan found ...`; the exact old message in the screenshot does not match the current v0.0.66 tag source. This points to a stale loaded DLL / stale release installation, but the UI header was also found hard-coded to v0.0.62, so it could not identify the actual assembly loaded.
+- Verified against FFXIVClientStructs that `InventoryItem.Slot` is the inventory slot index and `RaptureGearsetModule.GearsetItemIndex.MainHand=0`. Verified Dalamud API 15 public `IGameInventory.GetInventoryItems(GameInventoryType.EquippedItems)`, `GameInventoryItem.InventorySlot`, `BaseItemId`, and `Address`.
+- Injected `IGameInventory` into ExchangeProfileManager. It is now the primary equipment snapshot source. The backing `InventoryItem*` address is used to resolve symbolic linked items through the existing resolver, then the native EquippedItems container and `InventoryManager.EquippedItemsInventoryType` are used as a cross-check/fallback.
+- Replaced the planner's raw EquippedItems array-only read with the unified map and added a safety gate: if MainHand slot 0 cannot be confirmed, do not plan or purchase equipment from an incomplete equipment scan.
+- Reused the same unified map for IsGearUpgradeEquipped, protected target-slot check, item mismatch diagnostics, and equipped count subtraction. If Item 35779 is in Sage MainHand slot 0, it should be recognized as already equipped and no attempted equip/move should occur.
+- Mismatch diagnostics now report IGameInventory entries/occupied/resolved counts, native container type/loaded/size, resolved gear slot count, matching slot IDs, and missing unequipped copy count.
+- MainWindow now displays the actual assembly version from the compiled assembly, replacing the misleading hard-coded v0.0.62 label.
+- Bumped Testing package to v0.0.67; Stable v0.0.52 unchanged. Windows CI and live Sage main-hand verification pending.
+
+
+### 2026-12-17 23:16 (Asia/Taipei) — v0.0.67 external tester/download audit
+
+- Checked GitHub Release asset counters after publishing `testing-v0.0.67` at 2026-12-17 22:20:18 Asia/Taipei.
+- Latest test package `testing-v0.0.67/poetics-factory-latest.zip`: **1 download** at audit time.
+- Testing releases `v0.0.53` through `v0.0.67`: **15 release assets, 27 aggregate downloads**. Per-release counts are low (1–3 each); the same person can download multiple versions, so this is not a unique-player count.
+- Other recent release counts: `v0.0.66` = 2, `v0.0.65` = 1, `v0.0.64` = 2, `v0.0.63` = 2, `v0.0.62` = 2, `v0.0.61` = 2, `v0.0.60` = 2, `v0.0.59` = 1, `v0.0.58` = 2, `v0.0.57` = 3, `v0.0.56` = 1, `v0.0.55` = 2, `v0.0.54` = 2, `v0.0.53` = 2.
+- Repository community signals at audit time: **0 stars, 0 forks, 0 watchers**.
+- PR #13 (Intelligent Leveling) had **0 issue comments, 0 inline review comments and 0 review submissions**. The repository issue list contained no player-created bug report for the current test. No external in-game test result or confirmation was found.
+- GitHub traffic views/clones endpoints were not available through the connected GitHub access path; no view/unique-clone numbers are claimed.
+- Interpretation: the releases are being downloaded, but current evidence does **not** establish that a player other than the project owner downloaded v0.0.67, installed it, or completed an in-game test. Treat the current external tester count as **unconfirmed**, not zero and not one confirmed tester.
+- v0.0.67 CI/package/Release and Dalamud Testing mirror validation passed. Stable remains `0.0.52.0`. Live validation of Sage MainHand Item 35779 and the AutoDuty natural-stop → Poetics gear handoff is still pending.
+- Follow-up: solicit explicit testers and require a short feedback report (Dalamud plugin version shown in UI, job/level, Item ID/slot, AutoDuty status, and full Poetics Factory diagnostic). Recheck release download counters after testers install; ask them to open a GitHub issue or comment on PR #13 so external feedback can be distinguished from anonymous asset downloads.
+
+
+### 2026-12-17 2026-12-17 23:27 Asia/Taipei — Published public Beta v0.0.67 and enabled normal Dalamud installation
+
+- User clarified the desired release channel: publish a player-accessible **Beta** and make it installable from Dalamud, not only leave it in the opt-in Testing channel.
+- Confirmed the custom repository manifest previously exposed Stable `0.0.52.0` in the regular Install/Update fields while `TestingAssemblyVersion=0.0.67.0` was only available as a Testing build. This meant regular Dalamud users still saw the old version unless they opted in to Testing.
+- Created a dedicated Beta build workflow: `.github/workflows/publish-beta.yml`, on branch `beta/poetics-factory-v0.0.67`. The workflow runs Windows .NET 10, installs Dalamud API 15 development assemblies, builds and verifies the packaged assembly/manifest version, uploads an artifact, and publishes a GitHub prerelease.
+- Workflow run `50087526760` completed successfully. Published GitHub prerelease **Poetics Factory v0.0.67 Beta** at https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.67. ZIP: https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.67/poetics-factory-latest.zip (160,033 bytes).
+- Updated the SIF Shifts shared custom Dalamud repository in GuildhestLooper `main/pluginmaster.json`: `Name=Poetics Factory (Beta)`, `AssemblyVersion=0.0.67.0`, `DownloadLinkInstall` and `DownloadLinkUpdate` point to `beta-v0.0.67`, `IsTestingExclusive=false`. The historical `TestingAssemblyVersion`/Testing URL are retained at 0.0.67 but are not newer than the regular Beta release; normal players do not need the Testing opt-in.
+- Updated `.github/workflows/poetics-factory-testing.yml` so its mirror validator expects the public `beta-v{version}` URL for regular Install/Update and preserves the historical Testing URL check.
+- Updated SIF Shifts website home/product pages and the legacy mirror README to show v0.0.67 Public Beta, direct ZIP link and the shared Dalamud repository URL.
+- Updated the standalone repository README to explain installation: in FFXIV run `/xlsettings`, go to Experimental, add https://raw.githubusercontent.com/sif941025/GuildhestLooper/main/pluginmaster.json under Custom Plugin Repositories, save, then run `/xlplugins` and search for `Poetics Factory (Beta)`. No Testing opt-in is needed.
+- Distribution scope: this is a public Beta in the SIF Shifts **custom Dalamud repository**, not yet accepted into the official Dalamud mainline repository. Players must add the custom repository URL once; after that the plugin is available through Dalamud's plugin installer.
+- Beta notice: experimental release; live FFXIV verification is still required for AutoDuty Leveling natural-stop → Poetics exchange → automatic Leveling restore and equipped-slot detection for Sage Item 35779.
