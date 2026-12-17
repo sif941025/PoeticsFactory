@@ -2,12 +2,12 @@
   "Author": "SIF Shifts",
   "Name": "Poetics Factory",
   "InternalName": "PoeticsFactory",
-  "AssemblyVersion": "0.0.62.0",
-  "Description": "Poetics farming, incremental gear upgrades and reliable AutoDuty queue handoff with Leveling-mode restart.",
+  "AssemblyVersion": "0.0.63.0",
+  "Description": "Poetics farming, incremental gear upgrades, adaptive leveling gear protection and reliable AutoDuty handoff.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "RepoUrl": "https://github.com/sif941025/PoeticsFactory",
-  "Punchline": "Stop AutoDuty's route and queue helper for Poetics upgrades, then restart its existing Leveling mode after gear verification.",
+  "Punchline": "Stop AutoDuty's route and queue helper before Poetics gear exchange; preserve adaptive leveling equipment.",
   "Tags": [
     "utility",
     "duty"

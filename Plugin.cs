@@ -182,7 +182,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.62 loaded. Intelligent Leveling invokes AutoDuty.Stop IPC to stop the route and active queue helpers, verifies the stopped state, withdraws any pending Duty Finder queue, and restarts the existing Support/Trust Leveling mode through AutoDuty.Run after gear verification. Gear is upgraded one Poetics slot at a time using the game's live average iLvl. Currency shortfalls use Porta Decumana farming and AutoDuty repair before the same Leveling loop resumes.");
+        log.Information("Poetics Factory v0.0.63 loaded. Both Intelligent Leveling and the manual AutoDuty gear bridge use AutoDuty.Stop, verify route/queue-helper shutdown and Duty Finder withdrawal before gear exchange, protect adaptive leveling gear Item 52439, then restart the existing Leveling mode through AutoDuty.Run.");
     }
 
     /// <summary>

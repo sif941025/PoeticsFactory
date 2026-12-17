@@ -73,6 +73,7 @@ internal sealed unsafe class DutyAutomationController
     private DateTime autoDutyStopRequestedUtc = DateTime.MinValue;
     private DateTime lastDutyFinderCancelAttemptUtc = DateTime.MinValue;
     private bool autoDutyStylistRefreshRequested;
+    private bool manualAutoDutyStopPending;
     private bool automaticLevelingPauseRequested;
     private bool automaticLevelingExchangeStarted;
     private int automaticLevelingTargetGearLevel;
@@ -123,6 +124,7 @@ internal sealed unsafe class DutyAutomationController
         !enabled &&
         !exchangeProfiles.IsGearWorkflowRunning &&
         !stylist.IsUpdatePending &&
+        !manualAutoDutyStopPending &&
         intelligentLevelingPhase is IntelligentLevelingPhase.Idle or IntelligentLevelingPhase.Failed;
     public string AutomaticLevelingStatus { get; private set; } = "Automatic Leveling is disabled.";
 
@@ -272,29 +274,45 @@ internal sealed unsafe class DutyAutomationController
             return false;
         }
 
+        var player = objectTable.LocalPlayer;
+        var nextDuty = player == null
+            ? null
+            : levelingDutyRequirements.FindHighestLevelEligibleDuty(Math.Min((int)player.Level + 1, 100));
+        if (nextDuty == null || nextDuty.TerritoryTypeId == 0)
+        {
+            AutoDutyGearStatus = "Could not determine the next Leveling duty. AutoDuty was not stopped and no exchange was started.";
+            return false;
+        }
+
         try
         {
-            commandManager.ProcessCommand("/ad pause");
+            // /ad pause only pauses the route; AutoDuty's independent QueueHelper can
+            // continue registering duties. Stop the complete AutoDuty loop instead.
+            var stop = pluginInterface.GetIpcSubscriber<object>("AutoDuty.Stop");
+            if (!stop.HasAction)
+                throw new InvalidOperationException("AutoDuty.Stop IPC is unavailable.");
+            stop.InvokeAction();
+
+            autoDutyStoppedForIntelligentLeveling = true;
+            intelligentResumeTerritoryTypeId = nextDuty.TerritoryTypeId;
+            autoDutyPausedForGearExchange = true;
+            manualAutoDutyStopPending = true;
+            autoDutyStopRequestedUtc = DateTime.UtcNow;
+            lastDutyFinderCancelAttemptUtc = DateTime.MinValue;
+            autoDutyStylistRefreshRequested = false;
+
+            AutoDutyGearStatus = "Stopping AutoDuty and its queue helper. Waiting for the Duty Finder queue to withdraw before starting the gear exchange.";
+            log.Information(
+                "Manual AutoDuty gear exchange requested a full AutoDuty.Stop for next Leveling duty {DutyName} (territory {TerritoryType}). Exchange is blocked until AutoDuty is stopped and the queue is clear.",
+                nextDuty.Name, nextDuty.TerritoryTypeId);
+            return true;
         }
         catch (Exception ex)
         {
-            AutoDutyGearStatus = "Could not pause AutoDuty. No gear exchange was started.";
-            log.Warning(ex, "Could not dispatch /ad pause before the AutoDuty gear exchange.");
+            AutoDutyGearStatus = "Could not stop AutoDuty safely. No gear exchange was started.";
+            log.Warning(ex, "Could not dispatch AutoDuty.Stop before the manual gear exchange.");
             return false;
         }
-
-        autoDutyPausedForGearExchange = true;
-        autoDutyStylistRefreshRequested = false;
-        if (!exchangeProfiles.StartGearExchangeWorkflow(out var message))
-        {
-            AutoDutyGearStatus = $"AutoDuty was paused, but the gear exchange did not start: {message}";
-            ResumeAutoDutyAfterGearExchange();
-            return false;
-        }
-
-        AutoDutyGearStatus = "AutoDuty paused. Exchanging the checked gear across the required Poetics vendors.";
-        log.Information("Paused AutoDuty outside duty and started the selected Poetics gear exchange.");
-        return true;
     }
 
     public bool ResumeAutoDutyAfterGearExchange()
@@ -323,10 +341,25 @@ internal sealed unsafe class DutyAutomationController
             return false;
         }
 
+        var currentContentsFinder = ContentsFinder.Instance();
+        if (currentContentsFinder == null ||
+            currentContentsFinder->QueueInfo.QueueState != ContentsFinderQueueState.None)
+        {
+            AutoDutyGearStatus = "Withdraw the active Duty Finder queue before resuming AutoDuty.";
+            return false;
+        }
+
         try
         {
             if (autoDutyStoppedForIntelligentLeveling)
             {
+                var stoppedStateAvailable = TryGetAutoDutyStoppedState(out _, out var isAlreadyLooping, out var stoppedStateMessage);
+                if (!stoppedStateAvailable)
+                {
+                    AutoDutyGearStatus = $"Could not verify AutoDuty state before restarting it: {stoppedStateMessage}";
+                    return false;
+                }
+
                 var resumeTerritory = intelligentResumeTerritoryTypeId;
                 if (resumeTerritory == 0)
                 {
@@ -337,8 +370,11 @@ internal sealed unsafe class DutyAutomationController
                     resumeTerritory = target?.TerritoryTypeId ?? 0;
                 }
 
-                var restartMessage = "Could not determine the next Leveling duty.";
-                if (resumeTerritory == 0 || !TryRestartAutoDutyLeveling(resumeTerritory, out restartMessage))
+                var restartMessage = isAlreadyLooping
+                    ? "AutoDuty is already running; no duplicate Run request was sent."
+                    : "Could not determine the next Leveling duty.";
+                if (!isAlreadyLooping &&
+                    (resumeTerritory == 0 || !TryRestartAutoDutyLeveling(resumeTerritory, out restartMessage)))
                 {
                     AutoDutyGearStatus = resumeTerritory == 0
                         ? "Could not determine the next Leveling duty; AutoDuty remains stopped."
@@ -370,6 +406,7 @@ internal sealed unsafe class DutyAutomationController
             automaticLevelingTargetGearLevel = 0;
             autoDutyPausedForGearExchange = false;
             autoDutyStoppedForIntelligentLeveling = false;
+            manualAutoDutyStopPending = false;
             intelligentResumeTerritoryTypeId = 0;
             autoDutyStylistRefreshRequested = false;
             intelligentLevelingPhase = IntelligentLevelingPhase.Idle;
@@ -396,7 +433,16 @@ internal sealed unsafe class DutyAutomationController
         if (intelligentLevelingPhase != IntelligentLevelingPhase.Idle)
             return;
 
-        if (!autoDutyPausedForGearExchange || exchangeProfiles.IsGearWorkflowRunning)
+        if (!autoDutyPausedForGearExchange)
+            return;
+
+        if (manualAutoDutyStopPending)
+        {
+            UpdateManualAutoDutyStopHandoff();
+            return;
+        }
+
+        if (exchangeProfiles.IsGearWorkflowRunning)
             return;
 
         if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.NoWork)
@@ -448,6 +494,100 @@ internal sealed unsafe class DutyAutomationController
         }
 
         AutoDutyGearStatus = $"Check the gearsets, then resume AutoDuty when ready. {stylist.Status}";
+    }
+
+    private void UpdateManualAutoDutyStopHandoff()
+    {
+        var now = DateTime.UtcNow;
+        var contentsFinder = ContentsFinder.Instance();
+        var queueState = contentsFinder == null
+            ? ContentsFinderQueueState.None
+            : contentsFinder->QueueInfo.QueueState;
+
+        // If the queue pops into a duty during the stop handoff, do not exchange
+        // gear inside the duty. Restore AutoDuty for the current territory instead.
+        if (condition[ConditionFlag.BoundByDuty] || queueState == ContentsFinderQueueState.InContent)
+        {
+            var currentTerritory = clientState.TerritoryType;
+            var restartMessage = "Could not restart AutoDuty in the duty that just started.";
+            manualAutoDutyStopPending = false;
+            if (currentTerritory != 0 && TryRestartAutoDutyLeveling(currentTerritory, out restartMessage))
+            {
+                autoDutyPausedForGearExchange = false;
+                autoDutyStoppedForIntelligentLeveling = false;
+                intelligentResumeTerritoryTypeId = 0;
+                AutoDutyGearStatus = $"A duty entered during the stop handoff. AutoDuty was restarted for the current duty; no gear exchange was started. {restartMessage}";
+            }
+            else
+            {
+                AutoDutyGearStatus = $"A duty entered during the stop handoff. No gear exchange was started and AutoDuty remains stopped. {restartMessage}";
+            }
+            log.Warning("Cancelled manual gear exchange because a duty entered during AutoDuty stop handoff.");
+            return;
+        }
+
+        if (queueState != ContentsFinderQueueState.None)
+        {
+            if (contentsFinder != null &&
+                now - lastDutyFinderCancelAttemptUtc >= TimeSpan.FromSeconds(2))
+            {
+                contentsFinder->QueueInfo.CancelQueue();
+                lastDutyFinderCancelAttemptUtc = now;
+                log.Information("Requested Duty Finder queue withdrawal during manual AutoDuty gear handoff. Queue state: {QueueState}.", queueState);
+            }
+
+            if (now - autoDutyStopRequestedUtc > TimeSpan.FromSeconds(15))
+            {
+                manualAutoDutyStopPending = false;
+                AutoDutyGearStatus = $"AutoDuty stopped, but the Duty Finder queue did not clear ({queueState}). No gear exchange was started. Withdraw the queue manually before retrying.";
+                log.Warning("Manual AutoDuty gear exchange timed out waiting for queue withdrawal. Queue state: {QueueState}.", queueState);
+                return;
+            }
+
+            AutoDutyGearStatus = $"AutoDuty stopped. Waiting for the Duty Finder queue to withdraw ({queueState}); gear exchange has not started.";
+            return;
+        }
+
+        if (!TryGetAutoDutyStoppedState(out var isStopped, out var isLooping, out var stateMessage))
+        {
+            if (now - autoDutyStopRequestedUtc > TimeSpan.FromSeconds(15))
+            {
+                manualAutoDutyStopPending = false;
+                AutoDutyGearStatus = $"Could not verify AutoDuty stopped state. No gear exchange was started. {stateMessage}";
+            }
+            else
+            {
+                AutoDutyGearStatus = $"Waiting to verify that AutoDuty and its queue helper have stopped. {stateMessage}";
+            }
+            return;
+        }
+
+        if (!isStopped || isLooping)
+        {
+            if (now - autoDutyStopRequestedUtc > TimeSpan.FromSeconds(8))
+            {
+                manualAutoDutyStopPending = false;
+                AutoDutyGearStatus = "AutoDuty did not confirm its stopped state. No gear exchange was started; use AutoDuty's own controls to verify it is stopped.";
+                log.Warning("AutoDuty did not enter its stopped state after the manual gear exchange stop request.");
+            }
+            else
+            {
+                AutoDutyGearStatus = "Waiting for AutoDuty route and active queue helper to stop. Gear exchange is blocked.";
+            }
+            return;
+        }
+
+        if (!exchangeProfiles.StartGearExchangeWorkflow(out var message))
+        {
+            manualAutoDutyStopPending = false;
+            AutoDutyGearStatus = $"AutoDuty stopped, but the gear exchange could not start: {message}";
+            ResumeAutoDutyAfterGearExchange();
+            return;
+        }
+
+        manualAutoDutyStopPending = false;
+        AutoDutyGearStatus = "AutoDuty and its queue helper are stopped; Duty Finder queue is clear. Exchanging the checked gear.";
+        log.Information("Started manual Poetics gear exchange only after AutoDuty stop and queue withdrawal were verified.");
     }
 
     private void UpdateAutomaticLeveling()

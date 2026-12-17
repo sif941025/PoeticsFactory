@@ -132,6 +132,11 @@ internal sealed unsafe class ExchangeProfileManager
     public int PlannedVendorCount => configuration.ExchangeProfiles
         .Count(x => x.Items.Any(i => i.ItemId > 0 && i.Enabled));
 
+    private const uint ProtectedAdaptiveLevelingGearItemId = 52439;
+
+    private static bool IsProtectedAdaptiveLevelingGear(uint itemId) =>
+        itemId == ProtectedAdaptiveLevelingGearItemId;
+
     public bool CanPlanItem(GameItemRecord item) => PoeticsVendorCatalog.IsSupportedPoeticsGear(item);
 
     /// <summary>
@@ -178,6 +183,7 @@ internal sealed unsafe class ExchangeProfileManager
 
         var allJobCandidates = catalog.SearchAllEquipmentItems(equipLevelTier, jobAbbreviation);
         var candidates = allJobCandidates
+            .Where(item => !IsProtectedAdaptiveLevelingGear(item.ItemId))
             .Where(PoeticsVendorCatalog.IsSupportedPoeticsGear)
             .Where(item => item.ItemLevel > 0)
             .ToArray();
@@ -268,6 +274,12 @@ internal sealed unsafe class ExchangeProfileManager
             var slotIndex = (int)gearsetSlot;
             var currentItemId = equippedItemIdsBySlot.GetValueOrDefault(slotIndex);
             var currentSlotItemLevel = equippedItemLevelsBySlot.GetValueOrDefault(slotIndex);
+            if (IsProtectedAdaptiveLevelingGear(currentItemId))
+            {
+                slotsWithoutUpgrade.Add($"{sheetSlot}: protected adaptive leveling item {currentItemId}, iLvl {currentSlotItemLevel}");
+                continue;
+            }
+
             var best = candidates
                 .Where(item => item.Slots.Contains(sheetSlot))
                 .Where(item => item.ItemLevel > currentSlotItemLevel)
@@ -369,6 +381,13 @@ internal sealed unsafe class ExchangeProfileManager
     public bool TryEquipGearUpgrade(GearUpgradeStep step, out string message)
     {
         message = string.Empty;
+        if (IsProtectedAdaptiveLevelingGear(step.ItemId))
+        {
+            message = $"Item {step.ItemId} is protected adaptive leveling gear and cannot be automatically equipped over another item.";
+            log.Warning("Blocked an automatic equip request for protected adaptive leveling item {ItemId}.", step.ItemId);
+            return false;
+        }
+
         if (IsGearUpgradeEquipped(step))
         {
             message = $"Already equipped: {step.ItemId} in {step.SheetSlotName}.";
@@ -379,6 +398,18 @@ internal sealed unsafe class ExchangeProfileManager
         if (inventory == null)
         {
             message = "Inventory manager is unavailable; cannot equip the planned item.";
+            return false;
+        }
+
+        var currentSlotItem = inventory->GetInventorySlot(
+            InventoryType.EquippedItems,
+            step.TargetGearsetSlotIndex);
+        if (TryResolveInventoryItemId(currentSlotItem, out var currentSlotItemId) &&
+            IsProtectedAdaptiveLevelingGear(currentSlotItemId))
+        {
+            message = $"Target slot {step.SheetSlotName} contains protected adaptive leveling item {currentSlotItemId}; automatic replacement was blocked.";
+            log.Warning("Blocked automatic replacement of protected adaptive leveling item {ItemId} in slot {Slot}.",
+                currentSlotItemId, step.SheetSlotName);
             return false;
         }
 
