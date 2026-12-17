@@ -6,9 +6,9 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current development version:** `v0.0.61` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current development version:** `v0.0.62` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
-**v0.0.61 equipment verification fix:** use the game's native equipment-slot accessor to verify each newly equipped item instead of assuming the EquippedItems container array index matches the gearset slot. Resolve symbolic inventory links; scan all supported Armoury containers, including the combined rings container. The v0.0.60 incremental workflow and adaptive leveling earring handling are retained.
+**v0.0.62 AutoDuty queue handoff fix:** `/ad pause` alone does not stop AutoDuty's independent queue helper. Intelligent Leveling now performs a verified full AutoDuty stop (including active queue helpers), cancels an outstanding Duty Finder registration, then exchanges and equips gear. When the live average iLvl meets the next duty requirement, it restarts AutoDuty with the same Support/Trust Leveling mode via public IPC. Existing one-piece-at-a-time gear upgrades and native equipment-slot verification are retained.
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
