@@ -6,9 +6,9 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current development version:** `v0.0.58` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current development version:** `v0.0.59` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
-**v0.0.58 Intelligent Leveling diagnostics:** scans the complete game-data candidate set (not the Gear picker’s 100-row display limit), calculates the best eligible upgrade per equipped slot and reports each slot’s current/target iLvl, total possible gain, remaining gap and maximum reachable average when the selected duty cannot be met. Previous v0.0.57 purchase-target and safe between-duty AutoDuty-pause fixes are retained. Build/package CI passed; in-game vendor/equip validation remains required.
+**v0.0.59 equipped-slot calculation fix:** reads each equipped item using its native `InventoryItem.Slot` and resolved `GetItemId()` rather than assuming the container array index equals the gearset slot. Rebuilds the actual 12-slot weighted average (excluding removed belt and soul crystal, applying the two-handed main-hand weight) and compares it with the game value. Detailed per-slot diagnostics remain available when values differ. v0.0.57 safe between-duty pause and automatic purchase target fixes are retained. Build/package CI passed; live character validation remains required.
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
