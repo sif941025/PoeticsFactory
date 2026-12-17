@@ -71,6 +71,7 @@ internal sealed unsafe class DutyAutomationController
     private bool autoDutyStoppedForIntelligentLeveling;
     private uint intelligentResumeTerritoryTypeId;
     private DateTime autoDutyStopRequestedUtc = DateTime.MinValue;
+    private DateTime lastDutyFinderCancelAttemptUtc = DateTime.MinValue;
     private bool autoDutyStylistRefreshRequested;
     private bool automaticLevelingPauseRequested;
     private bool automaticLevelingExchangeStarted;
@@ -682,15 +683,24 @@ internal sealed unsafe class DutyAutomationController
 
                 if (queueState != ContentsFinderQueueState.None)
                 {
-                    if (contentsFinder != null)
+                    if (now - autoDutyStopRequestedUtc > TimeSpan.FromSeconds(15))
+                    {
+                        FailIntelligentLeveling(
+                            $"AutoDuty has stopped, but the Duty Finder queue did not clear after cancellation (state: {queueState}). No exchange was started; verify the in-game queue before retrying.");
+                        return;
+                    }
+
+                    if (contentsFinder != null &&
+                        (lastDutyFinderCancelAttemptUtc == DateTime.MinValue ||
+                         now - lastDutyFinderCancelAttemptUtc >= TimeSpan.FromSeconds(2)))
                     {
                         contentsFinder->QueueInfo.CancelQueue();
-                        AutomaticLevelingStatus = $"AutoDuty's route and queue helper are stopped. Withdrawing the remaining Duty Finder queue ({queueState}) before gear exchange.";
+                        lastDutyFinderCancelAttemptUtc = now;
+                        log.Information("Requested Duty Finder queue cancellation while AutoDuty is stopped. Queue state: {QueueState}.", queueState);
                     }
-                    else
-                    {
-                        AutomaticLevelingStatus = $"Waiting for the Duty Finder queue to clear ({queueState}).";
-                    }
+
+                    AutomaticLevelingStatus =
+                        $"AutoDuty's route and queue helper are stopped. Waiting for the Duty Finder queue to withdraw ({queueState}).";
                     return;
                 }
 
@@ -980,12 +990,16 @@ internal sealed unsafe class DutyAutomationController
             intelligentNextActionUtc = DateTime.MinValue;
             intelligentPhaseStartedUtc = DateTime.UtcNow;
             autoDutyStopRequestedUtc = DateTime.UtcNow;
+            lastDutyFinderCancelAttemptUtc = DateTime.MinValue;
 
-            // /ad pause only freezes AutoDuty's route TaskManager. Its independent
-            // QueueHelper Framework.Update task can continue registering the next
-            // duty. /ad stop runs StopAndResetALL and stops all ActiveHelpers, including
-            // QueueHelper; the selected LevelingMode remains in memory.
-            commandManager.ProcessCommand("/ad stop");
+            // AutoDuty's public Stop IPC sets Stage.Stopped. That runs StopAndResetALL,
+            // which aborts the route TaskManager and stops every ActiveHelper, including
+            // the independent QueueHelper Framework.Update task. Unlike /ad pause,
+            // this prevents the next duty from being registered while we exchange gear.
+            var stop = pluginInterface.GetIpcSubscriber<object>("AutoDuty.Stop");
+            if (!stop.HasAction)
+                throw new InvalidOperationException("AutoDuty.Stop IPC is unavailable.");
+            stop.InvokeAction();
             autoDutyStoppedForIntelligentLeveling = true;
             autoDutyPausedForGearExchange = true;
             intelligentLevelingPhase = IntelligentLevelingPhase.StoppingAutoDuty;
@@ -1001,8 +1015,8 @@ internal sealed unsafe class DutyAutomationController
         catch (Exception ex)
         {
             CancelPendingIntelligentLeveling(
-                "Could not stop AutoDuty safely. No gear exchange was started.");
-            log.Warning(ex, "Intelligent Leveling could not dispatch the full AutoDuty stop.");
+                "Could not stop AutoDuty safely through its public Stop IPC. No gear exchange was started.");
+            log.Warning(ex, "Intelligent Leveling could not dispatch AutoDuty.Stop.");
         }
     }
 
