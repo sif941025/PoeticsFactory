@@ -6,7 +6,8 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current development version:** `v0.0.67` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Public Beta:** `v0.0.67` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
+[Download Poetics Factory v0.0.67 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.67/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.67)
 
 **v0.0.67 authoritative equipped-item detection:** the gear planner and equip verifier use Dalamud `IGameInventory.GetInventoryItems(EquippedItems)` as the primary source, keyed by `GameInventoryItem.InventorySlot` and `BaseItemId`, then resolve symbolic links through the native backing item address and cross-check the native EquippedItems container. The same map is used for planning, already-equipped checks, protected-slot checks and owned-count calculations. If a Sage MainHand item such as Item 35779 is already in slot 0, the equip step is marked complete instead of searching the 15 bag/Armoury containers. The header now displays the actual assembly version.
 
@@ -25,7 +26,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Development `v0.0.57` |
+| **Poetics Factory (Beta)** | The Porta Decumana Poetics farming and AutoDuty gear handoff | Public Beta `v0.0.67` |
 
 ## Features
 
@@ -39,7 +40,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - Scans the currently open Item Exchange page, matches live offers to selected items, and calculates inventory gaps and currency costs.
 - Starts a multi-vendor gear exchange automatically when the configured Poetics trigger is reached: it finishes the current duty, stops re-queueing, visits each built-in vendor needed by the checked gear list, switches Weapons / Armor / Accessories tabs, purchases missing items and verifies inventory.
 - Provides one production entry point for an immediate selected-gear exchange across all required vendors, as well as the configured Poetics threshold trigger.
-- Adds Intelligent Leveling: reads the active job level and actual equipped average iLvl, compares them with AutoDuty's level-eligible duty requirements, calculates the smallest Poetics upgrade set, exchanges and equips it automatically, and verifies the live average iLvl before resuming AutoDuty. If currency is short, it farms The Porta Decumana (Lv.50) and repairs between runs by calling AutoDuty's own repair command. AutoDuty must already be in Leveling mode; its public API does not expose a getter for that setting.
+- Adds Intelligent Leveling: observes AutoDuty's active Leveling loop, detects when that loop naturally ends at an item-level gate, prepares the minimum supported Poetics gear upgrades, and restores AutoDuty's automatic Support/Trust Leveling after live average iLvl verification. AutoDuty remains responsible for its level-based Support-to-Trust selection. If currency is short, Poetics Factory farms The Porta Decumana (Lv.50) and repairs between runs.
 - Removes the separate Developer Tools window and single-item/live-offer test controls. Purchase actions replay the native event registered on the actual button, require the UI addon to be fully loaded, and verify both the Poetics deduction and delivered inventory item before reporting success.
 - Uses cutscene-aware VNAV approach and hands movement back to BossMod.
 - Supports role-based commendation in Party mode.
@@ -57,6 +58,10 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 
 Plugins must be enabled and loaded; merely installed is not sufficient.
 
+## Public Beta and Dalamud installation
+
+Poetics Factory v0.0.67 is distributed as a public Beta through the SIF Shifts shared Dalamud custom repository. It is a pre-release build, not a stable release. Players can also download the ZIP directly from the Beta release link above.
+
 ## Install in Dalamud (shared custom repository)
 
 Repository URL:
@@ -66,9 +71,12 @@ Repository URL:
 1. In FFXIV, open Dalamud settings with `/xlsettings`.
 2. Open the **Experimental** tab.
 3. Paste the repository URL into **Custom Plugin Repositories** and save.
-4. Open `/xlplugins`, search for **Poetics Factory**, and enable testing builds if prompted.
+4. Open `/xlplugins` and search for **Poetics Factory (Beta)**.
+5. Install it directly from the custom repository. You do **not** need to enable Dalamud's Testing-plugin option for the public Beta channel.
 
 Both SIF Shifts plugins use the same custom repository URL.
+
+> **Beta notice:** the natural AutoDuty Leveling handoff and equipped-item verification are still being validated in live FFXIV. Report the exact plugin version shown in the window and include the complete Poetics Factory diagnostic when reporting problems.
 
 ## Commands
 
