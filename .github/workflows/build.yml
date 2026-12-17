@@ -111,11 +111,11 @@ jobs:
             - Check lowest equipped durability between farming duties and invoke AutoDuty's /ad repair helper at the configurable threshold (default 50%). Resume farming after repair is verified.
             - Match the Level 50-61 duty path to AutoDuty's current SkipCutscene / Skippy route selection.
             - AutoDuty must already be running in Leveling mode and that selection must be manually confirmed; Poetics Factory only detects AutoDuty's running-loop IPC. If the character is outside a duty and the next duty cannot queue because of insufficient iLvl, take over immediately. If already inside a duty, allow it to finish and wait until the queue clears before pausing.
-            - Build and package validation passed. Actual in-game navigation, purchase, equipping, repair and AutoDuty resume behavior still require FFXIV testing.
+            - Windows build/package validation is pending for this commit. Actual in-game queue stop, navigation, purchase, equipping, repair and AutoDuty restart behavior still require FFXIV testing.
 
             - UI refinement from v0.0.56: AutoDuty / Intelligent Leveling is the first tab; detailed explanations and secondary settings are in tooltips or expandable sections.
             - Fix temporary Intelligent Leveling purchase targets being skipped by later purchase-queue lookups when not manually checked in the Gear planner.
-            - Let the current AutoDuty duty finish before pausing. The /ad pause command immediately freezes the route, so the plugin waits for the duty and queue to clear, recalculates the plan at the latest level/iLvl, pauses between duties, exchanges, equips and verifies upgrades, then resumes AutoDuty.
+            - At a safe between-duty handoff, stop AutoDuty fully (including its queue helper) before purchasing and equipping. If already inside a duty, let it finish normally; then withdraw the remaining queue before vendor navigation.
             - Intelligent Leveling scans all matching job/equip-level game-data gear without the 100-row Gear UI limit.
             - When an upgrade plan cannot reach the target average iLvl, report candidate count, per-slot current/target iLvl gains, total possible weighted gain, required gain and maximum reachable average instead of a generic no-plan message.
             - Duty Support start detection recognizes Porta Decumana's TerritoryType when the current ContentFinderCondition ID is unset; multiplayer duties remain blocked.
