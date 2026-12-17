@@ -2,12 +2,12 @@
   "Author": "SIF Shifts",
   "Name": "Poetics Factory",
   "InternalName": "PoeticsFactory",
-  "AssemblyVersion": "0.0.61.0",
-  "Description": "Poetics farming, incremental gear upgrades, native-slot equipment verification and AutoDuty resume.",
+  "AssemblyVersion": "0.0.62.0",
+  "Description": "Poetics farming, incremental gear upgrades and reliable AutoDuty queue handoff with Leveling-mode restart.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "RepoUrl": "https://github.com/sif941025/PoeticsFactory",
-  "Punchline": "Buy and equip Poetics upgrades one slot at a time, verifying the actual equipped slot before continuing.",
+  "Punchline": "Stop AutoDuty's route and queue helper for Poetics upgrades, then restart its existing Leveling mode after gear verification.",
   "Tags": [
     "utility",
     "duty"
