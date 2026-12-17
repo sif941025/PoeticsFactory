@@ -497,7 +497,7 @@ internal sealed unsafe class DutyAutomationController
             if (plan.Count == 0)
             {
                 AutomaticLevelingStatus =
-                    $"{targetDuty.Name} requires iLvl {targetDuty.RequiredItemLevel}; current average is {currentAverageItemLevel}. No supported Poetics gear subset can close this gap at the current job level, so AutoDuty is left running.";
+                    $"{targetDuty.Name} requires iLvl {targetDuty.RequiredItemLevel}; current average is {currentAverageItemLevel}. {exchangeProfiles.GearPlanDiagnostic} AutoDuty is left running.";
                 return;
             }
 
@@ -738,7 +738,7 @@ internal sealed unsafe class DutyAutomationController
                 if (nextPlan.Count == 0)
                 {
                     FailIntelligentLeveling(
-                        $"After equipping, average iLvl is {actualAverage}, still below {intelligentTargetDuty?.Name}'s requirement ({requiredAverage}); no further supported Poetics upgrade is available. AutoDuty remains paused.");
+                        $"After equipping, average iLvl is {actualAverage}, still below {intelligentTargetDuty?.Name}'s requirement ({requiredAverage}). {exchangeProfiles.GearPlanDiagnostic} AutoDuty remains paused.");
                     return;
                 }
 
@@ -814,7 +814,7 @@ internal sealed unsafe class DutyAutomationController
         if (latestPlan.Count == 0)
         {
             CancelPendingIntelligentLeveling(
-                $"{targetDuty.Name} requires iLvl {targetDuty.RequiredItemLevel}; current average is {currentAverageItemLevel}. No supported Poetics upgrade plan is available. AutoDuty continues.");
+                $"{targetDuty.Name} requires iLvl {targetDuty.RequiredItemLevel}; current average is {currentAverageItemLevel}. {exchangeProfiles.GearPlanDiagnostic} AutoDuty continues.");
             return;
         }
 
