@@ -182,7 +182,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.55 loaded. Intelligent Leveling checks AutoDuty duty iLvl requirements, calculates minimal Poetics upgrades, verifies equipment, and reuses AutoDuty repair during Porta Decumana farming.");
+        log.Information("Poetics Factory v0.0.57 loaded. Intelligent Leveling waits for a safe between-duty pause, calculates and buys minimum Poetics upgrades, equips and verifies gear, then resumes AutoDuty; Poetics shortfalls use Porta Decumana farming and AutoDuty repair.");
     }
 
     /// <summary>
