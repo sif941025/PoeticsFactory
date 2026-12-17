@@ -517,7 +517,11 @@ internal sealed unsafe class DutyAutomationController
                     return;
                 }
 
-                commandManager.ProcessCommand("/ad pause");
+                // Do not pause AutoDuty while the character is inside a duty.
+                // AutoDuty's /ad pause freezes its route immediately; its own
+                // completion handler will not exit a duty while Stage.Paused.
+                // Wait until the current duty and queue have cleared, then pause
+                // in the safe between-duty window before the next leveling run.
                 intelligentTargetDuty = targetDuty;
                 intelligentGearPlan = plan;
                 intelligentEquipCursor = 0;
@@ -525,12 +529,11 @@ internal sealed unsafe class DutyAutomationController
                 intelligentNextActionUtc = DateTime.MinValue;
                 intelligentPhaseStartedUtc = now;
                 intelligentLevelingPhase = IntelligentLevelingPhase.WaitingForDutyExit;
-                autoDutyPausedForGearExchange = true;
-                AutoDutyGearStatus = $"AutoDuty pause requested for {targetDuty.Name}.";
+                AutoDutyGearStatus = $"Intelligent Leveling detected a gear requirement for {targetDuty.Name}.";
                 AutomaticLevelingStatus =
-                    $"AutoDuty pause requested. Waiting for the current duty and queue to clear before upgrading {plan.Count} slot(s) for {targetDuty.Name} (iLvl {targetDuty.RequiredItemLevel}).";
+                    $"Gear upgrade needed for {targetDuty.Name}. Let the current duty finish; AutoDuty will pause safely after you exit and the queue clears, then automatic exchange will begin.";
                 log.Information(
-                    "Intelligent Leveling paused AutoDuty for {DutyName}: job level {CharacterLevel}, average iLvl {CurrentItemLevel}, required iLvl {RequiredItemLevel}, planned slots {SlotCount}.",
+                    "Intelligent Leveling scheduled a safe between-duty AutoDuty pause for {DutyName}: job level {CharacterLevel}, average iLvl {CurrentItemLevel}, required iLvl {RequiredItemLevel}, planned slots {SlotCount}.",
                     targetDuty.Name, characterLevel, currentAverageItemLevel, targetDuty.RequiredItemLevel, plan.Count);
             }
             catch (Exception ex)
@@ -550,15 +553,27 @@ internal sealed unsafe class DutyAutomationController
                 var queueState = contentsFinder == null
                     ? ContentsFinderQueueState.None
                     : contentsFinder->QueueInfo.QueueState;
-                if (condition[ConditionFlag.BoundByDuty] ||
-                    condition[ConditionFlag.BetweenAreas] ||
-                    queueState != ContentsFinderQueueState.None)
+
+                if (condition[ConditionFlag.BoundByDuty])
                 {
-                    AutomaticLevelingStatus = $"AutoDuty is paused for {intelligentTargetDuty?.Name ?? "the next leveling duty"}. Waiting for the duty and queue to clear.";
+                    AutomaticLevelingStatus =
+                        $"AutoDuty is finishing {intelligentTargetDuty?.Name ?? "the current duty"}. Gear exchange will start after the duty is complete.";
                     return;
                 }
 
-                StartIntelligentGearExchange();
+                if (condition[ConditionFlag.BetweenAreas])
+                {
+                    AutomaticLevelingStatus = "Waiting for the duty transition to finish before pausing AutoDuty.";
+                    return;
+                }
+
+                if (queueState != ContentsFinderQueueState.None)
+                {
+                    AutomaticLevelingStatus = $"Waiting for the Duty Finder queue to clear before starting the gear exchange (queue: {queueState}).";
+                    return;
+                }
+
+                PauseAutoDutyAtSafeExchangePoint();
                 return;
             }
 
@@ -742,6 +757,115 @@ internal sealed unsafe class DutyAutomationController
             default:
                 return;
         }
+    }
+
+    private void PauseAutoDutyAtSafeExchangePoint()
+    {
+        var player = objectTable.LocalPlayer;
+        if (player == null)
+        {
+            AutomaticLevelingStatus = "Waiting for local player data before preparing the gear exchange.";
+            return;
+        }
+
+        var characterLevel = (int)player.Level;
+        var activeJob = exchangeProfiles.Jobs.FirstOrDefault(job => job.Id == player.ClassJob.RowId);
+        if (activeJob == null)
+        {
+            CancelPendingIntelligentLeveling(
+                $"The active combat job (ID {player.ClassJob.RowId}) is not available. AutoDuty remains running; no gear exchange was started.");
+            return;
+        }
+
+        var targetDuty = levelingDutyRequirements.FindHighestLevelEligibleDuty(characterLevel);
+        if (targetDuty == null)
+        {
+            CancelPendingIntelligentLeveling(
+                $"No supported AutoDuty Leveling duty requirement is available for {activeJob.Name} Lv.{characterLevel}. AutoDuty remains running.");
+            return;
+        }
+
+        var currentAverageItemLevel = exchangeProfiles.CurrentAverageItemLevel;
+        if (currentAverageItemLevel <= 0)
+        {
+            AutomaticLevelingStatus = "Waiting for the game to report the equipped average iLvl before preparing the exchange.";
+            return;
+        }
+
+        if (currentAverageItemLevel >= targetDuty.RequiredItemLevel)
+        {
+            CancelPendingIntelligentLeveling(
+                $"{activeJob.Name} Lv.{characterLevel}: average iLvl {currentAverageItemLevel} already meets {targetDuty.Name} ({targetDuty.RequiredItemLevel}). AutoDuty continues.");
+            return;
+        }
+
+        if (characterLevel < 50)
+        {
+            CancelPendingIntelligentLeveling(
+                $"{activeJob.Name} Lv.{characterLevel} is below Poetics gear equip level 50. AutoDuty continues without a gear exchange.");
+            return;
+        }
+
+        // A duty may grant a level while the player is finishing it. Rebuild the
+        // minimum-upgrade plan at the safe exchange point using the latest job level
+        // and actual average iLvl, not the values captured before that duty.
+        var latestPlan = exchangeProfiles.BuildMinimalGearUpgradePlan(
+            characterLevel, activeJob.Abbreviation, targetDuty.RequiredItemLevel);
+        if (latestPlan.Count == 0)
+        {
+            CancelPendingIntelligentLeveling(
+                $"{targetDuty.Name} requires iLvl {targetDuty.RequiredItemLevel}; current average is {currentAverageItemLevel}. No supported Poetics upgrade plan is available. AutoDuty continues.");
+            return;
+        }
+
+        try
+        {
+            var isLooping = pluginInterface.GetIpcSubscriber<bool>("AutoDuty.IsLooping");
+            if (!isLooping.HasFunction || !isLooping.InvokeFunc())
+            {
+                CancelPendingIntelligentLeveling(
+                    "AutoDuty stopped before a safe exchange point was reached. No gear exchange was started; start AutoDuty Leveling again when ready.");
+                return;
+            }
+
+            commandManager.ProcessCommand("/ad pause");
+            autoDutyPausedForGearExchange = true;
+            intelligentTargetDuty = targetDuty;
+            intelligentGearPlan = latestPlan;
+            intelligentEquipCursor = 0;
+            intelligentEquipAttemptsForCurrentStep = 0;
+            intelligentNextActionUtc = DateTime.MinValue;
+            intelligentPhaseStartedUtc = DateTime.UtcNow;
+
+            AutomaticLevelingStatus =
+                $"AutoDuty safely paused between duties. Preparing {latestPlan.Count} minimum gear upgrade(s) for {targetDuty.Name} (iLvl {targetDuty.RequiredItemLevel}).";
+            AutoDutyGearStatus = AutomaticLevelingStatus;
+            log.Information(
+                "Intelligent Leveling paused AutoDuty between duties for {DutyName}: job level {CharacterLevel}, average iLvl {CurrentItemLevel}, required iLvl {RequiredItemLevel}, planned slots {SlotCount}.",
+                targetDuty.Name, characterLevel, currentAverageItemLevel, targetDuty.RequiredItemLevel, latestPlan.Count);
+
+            StartIntelligentGearExchange();
+        }
+        catch (Exception ex)
+        {
+            CancelPendingIntelligentLeveling(
+                "Could not safely pause AutoDuty between duties. No gear exchange was started.");
+            log.Warning(ex, "Intelligent Leveling could not pause AutoDuty at the safe exchange point.");
+        }
+    }
+
+    private void CancelPendingIntelligentLeveling(string reason)
+    {
+        intelligentLevelingPhase = IntelligentLevelingPhase.Idle;
+        intelligentTargetDuty = null;
+        intelligentGearPlan = [];
+        intelligentEquipCursor = 0;
+        intelligentEquipAttemptsForCurrentStep = 0;
+        autoDutyPausedForGearExchange = false;
+        nextAutomaticLevelingPollUtc = DateTime.UtcNow.AddSeconds(5);
+        AutoDutyGearStatus = reason;
+        AutomaticLevelingStatus = reason;
+        log.Information("Intelligent Leveling did not take control of AutoDuty: {Reason}", reason);
     }
 
     private void StartIntelligentGearExchange()
