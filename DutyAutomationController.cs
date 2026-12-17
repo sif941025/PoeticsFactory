@@ -74,6 +74,8 @@ internal sealed unsafe class DutyAutomationController
     private DateTime lastDutyFinderCancelAttemptUtc = DateTime.MinValue;
     private bool autoDutyStylistRefreshRequested;
     private bool manualAutoDutyStopPending;
+    private bool automaticLevelingAutoDutyWasObservedRunning;
+    private bool intelligentAutoDutyStopWasRequested;
     private bool automaticLevelingPauseRequested;
     private bool automaticLevelingExchangeStarted;
     private int automaticLevelingTargetGearLevel;
@@ -409,6 +411,8 @@ internal sealed unsafe class DutyAutomationController
             automaticLevelingTargetGearLevel = 0;
             autoDutyPausedForGearExchange = false;
             autoDutyStoppedForIntelligentLeveling = false;
+            intelligentAutoDutyStopWasRequested = false;
+            automaticLevelingAutoDutyWasObservedRunning = true;
             manualAutoDutyStopPending = false;
             intelligentResumeTerritoryTypeId = 0;
             autoDutyStylistRefreshRequested = false;
@@ -597,7 +601,10 @@ internal sealed unsafe class DutyAutomationController
     {
         var phaseActive = intelligentLevelingPhase != IntelligentLevelingPhase.Idle;
         if (!phaseActive && !configuration.AutomaticLevelingEnabled)
+        {
+            automaticLevelingAutoDutyWasObservedRunning = false;
             return;
+        }
 
         if (intelligentLevelingPhase == IntelligentLevelingPhase.Failed)
             return;
@@ -615,7 +622,8 @@ internal sealed unsafe class DutyAutomationController
         {
             if (!configuration.AutoDutyLevelingModeConfirmed)
             {
-                AutomaticLevelingStatus = "Confirm in this plugin that AutoDuty is actively running in Leveling mode. The mode itself cannot be queried through AutoDuty's public IPC.";
+                automaticLevelingAutoDutyWasObservedRunning = false;
+                AutomaticLevelingStatus = "Confirm in this plugin that AutoDuty is configured for Leveling while its loop is active. Poetics Factory will then watch for the Leveling loop to end.";
                 return;
             }
 
@@ -639,6 +647,32 @@ internal sealed unsafe class DutyAutomationController
                 return;
             }
 
+            if (!TryGetAutoDutyLevelingConfiguration(out var levelingModeMessage))
+            {
+                AutomaticLevelingStatus = $"Waiting for confirmed AutoDuty Leveling configuration. {levelingModeMessage}";
+                return;
+            }
+
+            if (!TryGetAutoDutyStoppedState(out var autoDutyStopped, out var autoDutyLooping, out var autoDutyStateMessage))
+            {
+                AutomaticLevelingStatus = $"Could not read AutoDuty's run state. {autoDutyStateMessage}";
+                return;
+            }
+
+            if (autoDutyLooping)
+                automaticLevelingAutoDutyWasObservedRunning = true;
+            else if (!autoDutyStopped)
+            {
+                AutomaticLevelingStatus = "AutoDuty is transitioning between states. Waiting before evaluating the gear handoff.";
+                return;
+            }
+            else if (!automaticLevelingAutoDutyWasObservedRunning)
+            {
+                AutomaticLevelingStatus = "Waiting to observe AutoDuty Leveling running. Once its loop ends because the next duty's iLvl requirement is not met, Poetics Factory can take over automatically.";
+                return;
+            }
+
+            var autoDutyLevelingEnded = autoDutyStopped && !autoDutyLooping;
             var targetDuty = levelingDutyRequirements.FindHighestLevelEligibleDuty(Math.Min(characterLevel + 1, 100));
             if (targetDuty == null)
             {
@@ -654,22 +688,10 @@ internal sealed unsafe class DutyAutomationController
             // the duty and the Duty Finder queue is clear.
             if (condition[ConditionFlag.BoundByDuty])
             {
-                try
-                {
-                    var isLooping = pluginInterface.GetIpcSubscriber<bool>("AutoDuty.IsLooping");
-                    if (!isLooping.HasFunction || !isLooping.InvokeFunc())
-                    {
-                        AutomaticLevelingStatus = "A duty is active, but AutoDuty is not currently looping. No leveling gear action was scheduled.";
-                        return;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    AutomaticLevelingStatus = "Could not verify the active AutoDuty loop. No leveling gear action was scheduled.";
-                    log.Warning(ex, "Intelligent Leveling could not confirm AutoDuty while the character was inside a duty.");
-                    return;
-                }
-
+                // AutoDuty can complete its Leveling loop while the last registered duty
+                // is still active. Keep the handoff pending until that duty exits; never
+                // plan gear from the duty-synced average item level.
+                intelligentAutoDutyStopWasRequested = false;
                 intelligentTargetDuty = targetDuty;
                 intelligentGearPlan = [];
                 intelligentEquipCursor = 0;
@@ -695,8 +717,9 @@ internal sealed unsafe class DutyAutomationController
 
             if (currentAverageItemLevel >= targetDuty.RequiredItemLevel)
             {
-                AutomaticLevelingStatus =
-                    $"{activeJob.Name} Lv.{characterLevel} · next duty {targetDuty.Name}: live average iLvl {currentAverageItemLevel} meets the requirement ({targetDuty.RequiredItemLevel}). AutoDuty continues without an exchange.";
+                AutomaticLevelingStatus = autoDutyLevelingEnded
+                    ? $"{activeJob.Name} Lv.{characterLevel} · next duty {targetDuty.Name}: live average iLvl {currentAverageItemLevel} meets the requirement ({targetDuty.RequiredItemLevel}). AutoDuty's Leveling loop has ended, but no Poetics gear exchange is required."
+                    : $"{activeJob.Name} Lv.{characterLevel} · next duty {targetDuty.Name}: live average iLvl {currentAverageItemLevel} meets the requirement ({targetDuty.RequiredItemLevel}). AutoDuty continues without an exchange.";
                 return;
             }
 
@@ -725,10 +748,13 @@ internal sealed unsafe class DutyAutomationController
 
             try
             {
-                var isLooping = pluginInterface.GetIpcSubscriber<bool>("AutoDuty.IsLooping");
-                if (!isLooping.HasFunction || !isLooping.InvokeFunc())
+                // AutoDuty can stop its Leveling loop when it cannot register the next
+                // duty because the live average iLvl is too low. If this plugin observed
+                // that same Leveling loop running earlier, it can safely adopt the stopped
+                // state and take over the gear preparation.
+                if (!autoDutyLooping && !autoDutyLevelingEnded)
                 {
-                    AutomaticLevelingStatus = "AutoDuty is not currently looping. Start its Leveling mode first; Poetics Factory will not start or change that mode for you.";
+                    AutomaticLevelingStatus = "AutoDuty has not reached a confirmed Leveling stop state. No gear handoff was started.";
                     return;
                 }
 
@@ -747,8 +773,11 @@ internal sealed unsafe class DutyAutomationController
                 intelligentEquipAttemptsForCurrentStep = 0;
                 intelligentNextActionUtc = DateTime.MinValue;
                 intelligentPhaseStartedUtc = now;
+                intelligentAutoDutyStopWasRequested = false;
                 intelligentLevelingPhase = IntelligentLevelingPhase.WaitingForDutyExit;
-                AutoDutyGearStatus = $"Intelligent Leveling detected a gear requirement for {targetDuty.Name}.";
+                AutoDutyGearStatus = autoDutyLevelingEnded
+                    ? $"AutoDuty Leveling ended. Poetics Factory is taking over to prepare gear for {targetDuty.Name}."
+                    : $"Intelligent Leveling detected a gear requirement for {targetDuty.Name}.";
                 AutomaticLevelingStatus =
                     $"Next duty {targetDuty.Name} requires iLvl {targetDuty.RequiredItemLevel}; live average is {currentAverageItemLevel}. Poetics Factory will stop AutoDuty, upgrade gear, then restore AutoDuty Leveling. AutoDuty will choose Support or Trust using its own level and preference settings.";
                 log.Information(
@@ -805,13 +834,20 @@ internal sealed unsafe class DutyAutomationController
 
                 if (condition[ConditionFlag.BoundByDuty] || queueState == ContentsFinderQueueState.InContent)
                 {
-                    // Race protection: a queue can pop between the last outside-duty
-                    // check and AutoDuty's Stop command. Restart its current territory
-                    // so AutoDuty can finish and leave this duty normally.
+                    if (!intelligentAutoDutyStopWasRequested)
+                    {
+                        AutomaticLevelingStatus = "AutoDuty's Leveling loop had already ended, but a duty is still active. Waiting for that duty to finish before exchanging gear.";
+                        return;
+                    }
+
+                    // A queue can pop between the last outside-duty check and a Stop
+                    // command issued by Poetics Factory. Restart the current territory
+                    // so AutoDuty can finish this duty normally.
                     var currentTerritory = clientState.TerritoryType;
                     if (TryRestartAutoDutyLeveling(currentTerritory, out var restartMessage))
                     {
                         autoDutyStoppedForIntelligentLeveling = false;
+                        intelligentAutoDutyStopWasRequested = false;
                         autoDutyPausedForGearExchange = false;
                         intelligentResumeTerritoryTypeId = intelligentTargetDuty?.TerritoryTypeId ?? currentTerritory;
                         intelligentLevelingPhase = IntelligentLevelingPhase.WaitingForDutyExit;
@@ -1123,11 +1159,19 @@ internal sealed unsafe class DutyAutomationController
 
         try
         {
-            var isLooping = pluginInterface.GetIpcSubscriber<bool>("AutoDuty.IsLooping");
-            if (!isLooping.HasFunction || !isLooping.InvokeFunc())
+            if (!TryGetAutoDutyStoppedState(out var autoDutyIsStopped, out var autoDutyIsLooping, out var autoDutyStateMessage))
             {
                 CancelPendingIntelligentLeveling(
-                    "AutoDuty stopped before the gear handoff. No exchange was started; start AutoDuty Leveling again when ready.");
+                    $"Could not verify AutoDuty before the gear handoff. No exchange was started. {autoDutyStateMessage}");
+                return;
+            }
+
+            var autoDutyAlreadyStopped = autoDutyIsStopped && !autoDutyIsLooping;
+            if (!autoDutyIsLooping &&
+                !(autoDutyAlreadyStopped && automaticLevelingAutoDutyWasObservedRunning))
+            {
+                CancelPendingIntelligentLeveling(
+                    "AutoDuty is neither running nor a previously observed Leveling loop that has naturally stopped. No exchange was started.");
                 return;
             }
 
@@ -1152,16 +1196,28 @@ internal sealed unsafe class DutyAutomationController
             // which aborts the route TaskManager and stops every ActiveHelper, including
             // the independent QueueHelper Framework.Update task. Unlike /ad pause,
             // this prevents the next duty from being registered while we exchange gear.
-            var stop = pluginInterface.GetIpcSubscriber<object>("AutoDuty.Stop");
-            if (!stop.HasAction)
-                throw new InvalidOperationException("AutoDuty.Stop IPC is unavailable.");
-            stop.InvokeAction();
+            if (autoDutyIsLooping)
+            {
+                var stop = pluginInterface.GetIpcSubscriber<object>("AutoDuty.Stop");
+                if (!stop.HasAction)
+                    throw new InvalidOperationException("AutoDuty.Stop IPC is unavailable.");
+                stop.InvokeAction();
+                intelligentAutoDutyStopWasRequested = true;
+                AutomaticLevelingStatus =
+                    $"Stopping AutoDuty and its active queue helper before upgrading gear for {targetDuty.Name} (iLvl {targetDuty.RequiredItemLevel}).";
+                log.Information("Requested AutoDuty.Stop for an active Leveling loop before gear handoff.");
+            }
+            else
+            {
+                intelligentAutoDutyStopWasRequested = false;
+                AutomaticLevelingStatus =
+                    $"AutoDuty's Leveling loop already ended. Adopting the stopped state and starting the gear handoff for {targetDuty.Name} (iLvl {targetDuty.RequiredItemLevel}).";
+                log.Information("Adopted the naturally stopped AutoDuty Leveling loop for gear handoff; no duplicate Stop was sent.");
+            }
+
             autoDutyStoppedForIntelligentLeveling = true;
             autoDutyPausedForGearExchange = true;
             intelligentLevelingPhase = IntelligentLevelingPhase.StoppingAutoDuty;
-
-            AutomaticLevelingStatus =
-                $"Stopping AutoDuty and its active queue helper before upgrading gear for {targetDuty.Name} (iLvl {targetDuty.RequiredItemLevel}).";
             AutoDutyGearStatus = AutomaticLevelingStatus;
             log.Information(
                 "Intelligent Leveling requested a full AutoDuty stop (including active queue helpers) for {DutyName}: job level {CharacterLevel}, average iLvl {CurrentItemLevel}, required iLvl {RequiredItemLevel}, next territory {TerritoryType}, planned slots {SlotCount}.",
@@ -1173,6 +1229,41 @@ internal sealed unsafe class DutyAutomationController
             CancelPendingIntelligentLeveling(
                 "Could not stop AutoDuty safely through its public Stop IPC. No gear exchange was started.");
             log.Warning(ex, "Intelligent Leveling could not dispatch AutoDuty.Stop.");
+        }
+    }
+
+    private bool TryGetAutoDutyLevelingConfiguration(out string message)
+    {
+        message = string.Empty;
+        try
+        {
+            var getConfig = pluginInterface.GetIpcSubscriber<string, string>("AutoDuty.GetConfig");
+            if (!getConfig.HasFunction)
+            {
+                message = "AutoDuty.GetConfig IPC is unavailable.";
+                return false;
+            }
+
+            var autoDutyMode = getConfig.InvokeFunc("Meta.AutoDutyModeEnum");
+            var dutyMode = getConfig.InvokeFunc("Meta.DutyModeEnum");
+            var isLoopingMode = string.Equals(autoDutyMode, "Looping", StringComparison.OrdinalIgnoreCase);
+            var isLevelingDutyMode =
+                string.Equals(dutyMode, "Support", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(dutyMode, "Trust", StringComparison.OrdinalIgnoreCase);
+
+            if (!isLoopingMode || !isLevelingDutyMode)
+            {
+                message = $"AutoDuty must remain configured for Leveling (AutoDutyMode=Looping and DutyMode=Support/Trust). Current values: AutoDutyMode={autoDutyMode}, DutyMode={dutyMode}.";
+                return false;
+            }
+
+            return true;
+        }
+        catch (Exception ex)
+        {
+            message = $"Could not read AutoDuty's Leveling configuration: {ex.Message}";
+            log.Warning(ex, "Could not verify AutoDuty's configured Leveling mode.");
+            return false;
         }
     }
 
@@ -1201,6 +1292,14 @@ internal sealed unsafe class DutyAutomationController
             if (!string.Equals(autoDutyMode, "Looping", StringComparison.OrdinalIgnoreCase))
             {
                 message = $"AutoDuty is configured as '{autoDutyMode}', not Looping. Select AutoDuty Leveling first; no stop command was sent.";
+                return false;
+            }
+
+            var autoDutyDutyMode = getConfig.InvokeFunc("Meta.DutyModeEnum");
+            if (!string.Equals(autoDutyDutyMode, "Support", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(autoDutyDutyMode, "Trust", StringComparison.OrdinalIgnoreCase))
+            {
+                message = $"AutoDuty's duty mode is '{autoDutyDutyMode}', not Support/Trust Leveling. No handoff was started.";
                 return false;
             }
 
@@ -1375,6 +1474,7 @@ internal sealed unsafe class DutyAutomationController
         intelligentEquipAttemptsForCurrentStep = 0;
         autoDutyPausedForGearExchange = false;
         autoDutyStoppedForIntelligentLeveling = false;
+        intelligentAutoDutyStopWasRequested = false;
         intelligentResumeTerritoryTypeId = 0;
         nextAutomaticLevelingPollUtc = DateTime.UtcNow.AddSeconds(5);
         AutoDutyGearStatus = reason;
@@ -1572,6 +1672,8 @@ internal sealed unsafe class DutyAutomationController
 
             autoDutyPausedForGearExchange = false;
             autoDutyStoppedForIntelligentLeveling = false;
+            intelligentAutoDutyStopWasRequested = false;
+            automaticLevelingAutoDutyWasObservedRunning = true;
             intelligentResumeTerritoryTypeId = 0;
             automaticLevelingPauseRequested = false;
             automaticLevelingExchangeStarted = false;

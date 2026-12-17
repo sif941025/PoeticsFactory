@@ -545,16 +545,16 @@ internal sealed class MainWindow : Window
     private void DrawLevelingTab()
     {
         ImGui.Spacing();
-        DrawSection("AutoDuty", "AutoDuty remains responsible for selecting and running Leveling duties. Confirm its mode before enabling the Poetics Factory bridge.");
+        DrawSection("AutoDuty", "Poetics Factory watches AutoDuty's Leveling loop. When AutoDuty naturally stops because the next duty needs better gear, Poetics Factory takes over the gear exchange and then restores Leveling.");
 
         var confirmed = configuration.AutoDutyLevelingModeConfirmed;
-        if (ImGui.Checkbox("AutoDuty is set to Leveling and actively running", ref confirmed))
+        if (ImGui.Checkbox("Confirm AutoDuty is configured for Leveling (confirm while running)", ref confirmed))
         {
             configuration.AutoDutyLevelingModeConfirmed = confirmed;
             saveConfiguration();
         }
         ImGui.TextColored(confirmed ? GoodColor : WarningColor,
-            confirmed ? "AutoDuty mode confirmed" : "Set AutoDuty to Leveling mode, start its loop, then confirm here.");
+            confirmed ? "AutoDuty Leveling handoff armed" : "Set AutoDuty to Leveling, start its loop, then confirm here. Poetics Factory watches for the loop to stop.");
 
         ImGui.Spacing();
         DrawSection("Intelligent Leveling", "Automatically calculates and buys only the Poetics upgrades needed for the next eligible AutoDuty duty.");
@@ -586,8 +586,8 @@ internal sealed class MainWindow : Window
 
         if (ImGui.CollapsingHeader("How Intelligent Leveling works"))
         {
-            ImGui.TextWrapped("The plugin reads your current combat job level and the game's actual equipped average iLvl, then checks the next level-eligible AutoDuty duty. It calculates the smallest Poetics gear upgrade set, pauses AutoDuty after the current duty, purchases and equips the items, and verifies the new average iLvl.");
-            ImGui.TextWrapped("When Poetics are insufficient, it farms The Porta Decumana (Lv.50) in the selected NPC or Party mode, repairs between runs when needed, and retries. AutoDuty resumes only after the required average iLvl is verified.");
+            ImGui.TextWrapped("The plugin observes AutoDuty's Leveling loop after you confirm it. If AutoDuty naturally stops because no next duty can be registered at the current average iLvl, Poetics Factory checks the next level-eligible duty, waits until you are outside any duty and queue, then takes over the gear exchange.");
+            ImGui.TextWrapped("When Poetics are insufficient, Poetics Factory farms The Porta Decumana (Lv.50) in the selected NPC or Party mode, repairs between runs when needed, and retries. Once the required average iLvl is verified, it restores AutoDuty's built-in Support/Trust Leveling mode.");
             ImGui.TextDisabled("Character Level, gear Equip Level, item Item Level and equipped Average iLvl are evaluated separately.");
         }
 
