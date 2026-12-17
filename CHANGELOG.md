@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.57] - 2026-12-17 (Testing)
+
+- Fix the Intelligent Leveling purchase queue so temporary automatic gear targets are recognised throughout purchase processing, inventory verification and vendor shop reopening. Players no longer need to pre-check Intelligent Leveling items in the manual Gear planner.
+- Do not issue AutoDuty /ad pause while the player is inside a duty. AutoDuty pause immediately freezes its current route and prevents its normal duty-exit handling; Intelligent Leveling now waits until the current duty finishes and the Duty Finder queue clears.
+- Pause AutoDuty only during the safe between-duty window, then re-read the active job level and actual equipped average iLvl and rebuild the minimum-upgrade plan before starting vendor navigation.
+- Preserve the complete sequence: calculate required Poetics gear, exchange across the built-in vendors, automatically equip each upgrade, verify the equipped slots and actual average iLvl, and resume the existing AutoDuty Leveling loop only after the requirement is met.
+- If the duty-level requirement is already met after the current duty, keep AutoDuty running and skip the exchange.
+- Build/package CI and custom plugin-repository metadata verification passed. Actual in-game navigation, vendor purchases, equipping and AutoDuty resume still require live validation.
+
 ## [0.0.55] - 2026-12-16 (Development)
 
 - Replace level 50/60/70/80/90 milestone checks with a duty-driven Intelligent Leveling controller. It reads the active job's character level and the game's actual equipped average iLvl, then compares them with the minimum job level and minimum item level of AutoDuty's highest level-eligible leveling duty.
