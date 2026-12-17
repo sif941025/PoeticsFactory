@@ -22,6 +22,7 @@ internal sealed unsafe class DutyAutomationController
     {
         Idle,
         WaitingForDutyExit,
+        StoppingAutoDuty,
         Exchanging,
         FarmingPoetics,
         Repairing,
@@ -67,6 +68,9 @@ internal sealed unsafe class DutyAutomationController
     private bool thresholdTriggerSuppressed;
     private bool resumeAfterGearExchange;
     private bool autoDutyPausedForGearExchange;
+    private bool autoDutyStoppedForIntelligentLeveling;
+    private uint intelligentResumeTerritoryTypeId;
+    private DateTime autoDutyStopRequestedUtc = DateTime.MinValue;
     private bool autoDutyStylistRefreshRequested;
     private bool automaticLevelingPauseRequested;
     private bool automaticLevelingExchangeStarted;
@@ -320,7 +324,31 @@ internal sealed unsafe class DutyAutomationController
 
         try
         {
-            commandManager.ProcessCommand("/ad resume");
+            if (autoDutyStoppedForIntelligentLeveling)
+            {
+                var resumeTerritory = intelligentResumeTerritoryTypeId;
+                if (resumeTerritory == 0)
+                {
+                    var player = objectTable.LocalPlayer;
+                    var target = player == null
+                        ? null
+                        : levelingDutyRequirements.FindHighestLevelEligibleDuty(Math.Min((int)player.Level + 1, 100));
+                    resumeTerritory = target?.TerritoryTypeId ?? 0;
+                }
+
+                if (resumeTerritory == 0 || !TryRestartAutoDutyLeveling(resumeTerritory, out var restartMessage))
+                {
+                    AutoDutyGearStatus = resumeTerritory == 0
+                        ? "Could not determine the next Leveling duty; AutoDuty remains stopped."
+                        : restartMessage;
+                    return false;
+                }
+            }
+            else
+            {
+                commandManager.ProcessCommand("/ad resume");
+            }
+
             if (automaticLevelingTargetGearLevel > 0 &&
                 exchangeProfiles.WorkflowOutcome is ExchangeProfileManager.GearWorkflowOutcome.Completed or ExchangeProfileManager.GearWorkflowOutcome.NoWork)
             {
@@ -339,6 +367,8 @@ internal sealed unsafe class DutyAutomationController
             automaticLevelingExchangeStarted = false;
             automaticLevelingTargetGearLevel = 0;
             autoDutyPausedForGearExchange = false;
+            autoDutyStoppedForIntelligentLeveling = false;
+            intelligentResumeTerritoryTypeId = 0;
             autoDutyStylistRefreshRequested = false;
             intelligentLevelingPhase = IntelligentLevelingPhase.Idle;
             intelligentTargetDuty = null;
@@ -607,13 +637,88 @@ internal sealed unsafe class DutyAutomationController
                     return;
                 }
 
-                if (queueState != ContentsFinderQueueState.None)
+                if (queueState == ContentsFinderQueueState.InContent)
                 {
-                    AutomaticLevelingStatus = $"Waiting for the Duty Finder queue to clear before starting the gear exchange (queue: {queueState}).";
+                    AutomaticLevelingStatus = "A duty has just started. AutoDuty will be allowed to finish it before the gear handoff.";
                     return;
                 }
 
                 PauseAutoDutyAtSafeExchangePoint();
+                return;
+            }
+
+            case IntelligentLevelingPhase.StoppingAutoDuty:
+            {
+                var contentsFinder = ContentsFinder.Instance();
+                var queueState = contentsFinder == null
+                    ? ContentsFinderQueueState.None
+                    : contentsFinder->QueueInfo.QueueState;
+
+                if (condition[ConditionFlag.BoundByDuty] || queueState == ContentsFinderQueueState.InContent)
+                {
+                    // Race protection: a queue can pop between the last outside-duty
+                    // check and AutoDuty's Stop command. Restart its current territory
+                    // so AutoDuty can finish and leave this duty normally.
+                    var currentTerritory = clientState.TerritoryType;
+                    if (TryRestartAutoDutyLeveling(currentTerritory, out var restartMessage))
+                    {
+                        autoDutyStoppedForIntelligentLeveling = false;
+                        autoDutyPausedForGearExchange = false;
+                        intelligentResumeTerritoryTypeId = intelligentTargetDuty?.TerritoryTypeId ?? currentTerritory;
+                        intelligentLevelingPhase = IntelligentLevelingPhase.WaitingForDutyExit;
+                        AutomaticLevelingStatus = $"A duty entered just as AutoDuty was stopping. {restartMessage} Let this duty finish before the gear exchange.";
+                        return;
+                    }
+
+                    FailIntelligentLeveling(
+                        $"A duty entered during the AutoDuty handoff and AutoDuty could not be restarted to finish it. {restartMessage}");
+                    return;
+                }
+
+                if (condition[ConditionFlag.BetweenAreas])
+                {
+                    AutomaticLevelingStatus = "AutoDuty's route is stopped. Waiting for the area transition to finish before exchanging gear.";
+                    return;
+                }
+
+                if (queueState != ContentsFinderQueueState.None)
+                {
+                    if (contentsFinder != null)
+                    {
+                        contentsFinder->CancelQueue();
+                        AutomaticLevelingStatus = $"AutoDuty's route and queue helper are stopped. Withdrawing the remaining Duty Finder queue ({queueState}) before gear exchange.";
+                    }
+                    else
+                    {
+                        AutomaticLevelingStatus = $"Waiting for the Duty Finder queue to clear ({queueState}).";
+                    }
+                    return;
+                }
+
+                if (!TryGetAutoDutyStoppedState(out var isStopped, out var isLooping, out var stateMessage))
+                {
+                    FailIntelligentLeveling($"Could not verify AutoDuty's stopped state. {stateMessage}");
+                    return;
+                }
+
+                if (!isStopped || isLooping)
+                {
+                    if (now - autoDutyStopRequestedUtc > TimeSpan.FromSeconds(8))
+                    {
+                        FailIntelligentLeveling("AutoDuty did not enter its stopped state after the stop request. No vendor workflow was started.");
+                        return;
+                    }
+
+                    AutomaticLevelingStatus = "Waiting for AutoDuty to stop its route and active queue helper.";
+                    return;
+                }
+
+                autoDutyPausedForGearExchange = true;
+                AutomaticLevelingStatus = "AutoDuty and its active queue helper are stopped. Starting the Poetics gear exchange.";
+                log.Information(
+                    "Confirmed AutoDuty stopped before Intelligent Leveling exchange. Target duty {DutyName}, territory {TerritoryType}.",
+                    intelligentTargetDuty?.Name ?? "Unknown", intelligentResumeTerritoryTypeId);
+                StartIntelligentGearExchange();
                 return;
             }
 
@@ -864,36 +969,105 @@ internal sealed unsafe class DutyAutomationController
             if (!isLooping.HasFunction || !isLooping.InvokeFunc())
             {
                 CancelPendingIntelligentLeveling(
-                    "AutoDuty stopped before a safe exchange point was reached. No gear exchange was started; start AutoDuty Leveling again when ready.");
+                    "AutoDuty stopped before the gear handoff. No exchange was started; start AutoDuty Leveling again when ready.");
                 return;
             }
 
-            commandManager.ProcessCommand("/ad pause");
+            intelligentTargetDuty = targetDuty;
+            intelligentGearPlan = latestPlan;
+            intelligentResumeTerritoryTypeId = targetDuty.TerritoryTypeId;
+            intelligentEquipCursor = 0;
+            intelligentEquipAttemptsForCurrentStep = 0;
+            intelligentNextActionUtc = DateTime.MinValue;
+            intelligentPhaseStartedUtc = DateTime.UtcNow;
+            autoDutyStopRequestedUtc = DateTime.UtcNow;
+
+            // /ad pause only freezes AutoDuty's route TaskManager. Its independent
+            // QueueHelper Framework.Update task can continue registering the next
+            // duty. /ad stop runs StopAndResetALL and stops all ActiveHelpers, including
+            // QueueHelper; the selected LevelingMode remains in memory.
+            commandManager.ProcessCommand("/ad stop");
+            autoDutyStoppedForIntelligentLeveling = true;
+            autoDutyPausedForGearExchange = true;
+            intelligentLevelingPhase = IntelligentLevelingPhase.StoppingAutoDuty;
+
+            AutomaticLevelingStatus =
+                $"Stopping AutoDuty and its active queue helper before upgrading gear for {targetDuty.Name} (iLvl {targetDuty.RequiredItemLevel}).";
+            AutoDutyGearStatus = AutomaticLevelingStatus;
+            log.Information(
+                "Intelligent Leveling requested a full AutoDuty stop (including active queue helpers) for {DutyName}: job level {CharacterLevel}, average iLvl {CurrentItemLevel}, required iLvl {RequiredItemLevel}, next territory {TerritoryType}, planned slots {SlotCount}.",
+                targetDuty.Name, characterLevel, currentAverageItemLevel, targetDuty.RequiredItemLevel,
+                targetDuty.TerritoryTypeId, latestPlan.Count);
         }
         catch (Exception ex)
         {
             CancelPendingIntelligentLeveling(
-                "Could not safely pause AutoDuty between duties. No gear exchange was started.");
-            log.Warning(ex, "Intelligent Leveling could not pause AutoDuty at the safe exchange point.");
-            return;
+                "Could not stop AutoDuty safely. No gear exchange was started.");
+            log.Warning(ex, "Intelligent Leveling could not dispatch the full AutoDuty stop.");
         }
+    }
 
-        autoDutyPausedForGearExchange = true;
-        intelligentTargetDuty = targetDuty;
-        intelligentGearPlan = latestPlan;
-        intelligentEquipCursor = 0;
-        intelligentEquipAttemptsForCurrentStep = 0;
-        intelligentNextActionUtc = DateTime.MinValue;
-        intelligentPhaseStartedUtc = DateTime.UtcNow;
+    private bool TryGetAutoDutyStoppedState(out bool isStopped, out bool isLooping, out string message)
+    {
+        isStopped = false;
+        isLooping = false;
+        message = string.Empty;
+        try
+        {
+            var stopped = pluginInterface.GetIpcSubscriber<bool>("AutoDuty.IsStopped");
+            var looping = pluginInterface.GetIpcSubscriber<bool>("AutoDuty.IsLooping");
+            if (!stopped.HasFunction || !looping.HasFunction)
+            {
+                message = "AutoDuty.IsStopped or AutoDuty.IsLooping IPC is unavailable.";
+                return false;
+            }
 
-        AutomaticLevelingStatus =
-            $"AutoDuty safely paused between duties. Preparing {latestPlan.Count} minimum gear upgrade(s) for {targetDuty.Name} (iLvl {targetDuty.RequiredItemLevel}).";
-        AutoDutyGearStatus = AutomaticLevelingStatus;
-        log.Information(
-            "Intelligent Leveling paused AutoDuty between duties for {DutyName}: job level {CharacterLevel}, average iLvl {CurrentItemLevel}, required iLvl {RequiredItemLevel}, planned slots {SlotCount}.",
-            targetDuty.Name, characterLevel, currentAverageItemLevel, targetDuty.RequiredItemLevel, latestPlan.Count);
+            isStopped = stopped.InvokeFunc();
+            isLooping = looping.InvokeFunc();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            message = ex.Message;
+            log.Warning(ex, "Could not query AutoDuty stopped/looping state.");
+            return false;
+        }
+    }
 
-        StartIntelligentGearExchange();
+    private bool TryRestartAutoDutyLeveling(uint territoryTypeId, out string message)
+    {
+        message = string.Empty;
+        try
+        {
+            var run = pluginInterface.GetIpcSubscriber<uint, int, bool>("AutoDuty.Run");
+            if (!run.HasFunction)
+            {
+                message = "AutoDuty.Run IPC is unavailable; AutoDuty remains stopped.";
+                return false;
+            }
+
+            // AutoDuty Stop clears active route helpers but does not clear its selected
+            // LevelingModeEnum. Run with the next level-eligible duty restarts the same
+            // configured Support/Trust duty mode and the existing leveling selection.
+            run.InvokeAction(territoryTypeId, 0, false);
+
+            var looping = pluginInterface.GetIpcSubscriber<bool>("AutoDuty.IsLooping");
+            if (!looping.HasFunction || !looping.InvokeFunc())
+            {
+                message = "AutoDuty.Run was dispatched, but AutoDuty.IsLooping did not become true.";
+                return false;
+            }
+
+            message = $"AutoDuty Leveling restarted for territory {territoryTypeId}.";
+            log.Information("Restarted AutoDuty Leveling through AutoDuty.Run for territory {TerritoryType}.", territoryTypeId);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            message = $"Could not restart AutoDuty Leveling: {ex.Message}";
+            log.Warning(ex, "Could not restart AutoDuty through its public Run IPC for territory {TerritoryType}.", territoryTypeId);
+            return false;
+        }
     }
 
     private void CancelPendingIntelligentLeveling(string reason)
@@ -1083,8 +1257,23 @@ internal sealed unsafe class DutyAutomationController
     {
         try
         {
-            commandManager.ProcessCommand("/ad resume");
+            var player = objectTable.LocalPlayer;
+            var latestDuty = player == null
+                ? intelligentTargetDuty
+                : levelingDutyRequirements.FindHighestLevelEligibleDuty(Math.Min((int)player.Level + 1, 100));
+            var territoryTypeId = latestDuty?.TerritoryTypeId ?? intelligentResumeTerritoryTypeId;
+            if (territoryTypeId == 0 || !TryRestartAutoDutyLeveling(territoryTypeId, out var restartMessage))
+            {
+                FailIntelligentLeveling(
+                    territoryTypeId == 0
+                        ? "Gear requirement passed, but the next AutoDuty Leveling territory could not be determined. AutoDuty remains stopped."
+                        : $"Gear requirement passed, but AutoDuty could not be restarted. {restartMessage}");
+                return;
+            }
+
             autoDutyPausedForGearExchange = false;
+            autoDutyStoppedForIntelligentLeveling = false;
+            intelligentResumeTerritoryTypeId = 0;
             automaticLevelingPauseRequested = false;
             automaticLevelingExchangeStarted = false;
             automaticLevelingTargetGearLevel = 0;
