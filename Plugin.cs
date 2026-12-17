@@ -47,7 +47,8 @@ public sealed class Plugin : IDalamudPlugin
         IObjectTable objectTable,
         ITargetManager targetManager,
         IPartyList partyList,
-        IDataManager dataManager)
+        IDataManager dataManager,
+        IGameInventory gameInventory)
     {
         this.pluginInterface = pluginInterface;
         this.commandManager = commandManager;
@@ -147,7 +148,7 @@ public sealed class Plugin : IDalamudPlugin
         var vendorNavigation = new VendorNavigationController(
             clientState, objectTable, travelService, dependencies, vendorShopOpener, log);
         exchangeProfiles = new ExchangeProfileManager(
-            configuration, clientState, targetManager, log, SaveConfiguration,
+            configuration, gameInventory, clientState, targetManager, log, SaveConfiguration,
             gameDataCatalog, inclusionShopReader, poeticsBalance, travelService, dependencies, vendorNavigation, vendorShopOpener);
         var commendation = new AutoCommendation(sigScanner, partyList, objectTable, clientState, log, Print);
         automation = new DutyAutomationController(
@@ -182,7 +183,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.66 loaded. Both Intelligent Leveling and the manual AutoDuty gear bridge use AutoDuty.Stop, verify route/queue-helper shutdown and Duty Finder withdrawal before gear exchange, protect adaptive leveling gear Item 52439, then restart the existing Leveling mode through AutoDuty.Run.");
+        log.Information("Poetics Factory v0.0.67 loaded. Both Intelligent Leveling and the manual AutoDuty gear bridge use AutoDuty.Stop, verify route/queue-helper shutdown and Duty Finder withdrawal before gear exchange, protect adaptive leveling gear Item 52439, then restart the existing Leveling mode through AutoDuty.Run.");
     }
 
     /// <summary>

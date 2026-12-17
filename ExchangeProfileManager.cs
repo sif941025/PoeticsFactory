@@ -195,10 +195,6 @@ internal sealed unsafe class ExchangeProfileManager
         if (inventory == null)
             return Reject($"Found {candidates.Length} supported Poetics item(s), but the game inventory manager is unavailable.");
 
-        var equipped = inventory->GetInventoryContainer(InventoryType.EquippedItems);
-        if (equipped == null || !equipped->IsLoaded)
-            return Reject($"Found {candidates.Length} supported Poetics item(s), but the equipped-items container is not loaded.");
-
         var slots = new[]
         {
             (RaptureGearsetModule.GearsetItemIndex.MainHand, "MainHand"),
@@ -215,47 +211,28 @@ internal sealed unsafe class ExchangeProfileManager
             (RaptureGearsetModule.GearsetItemIndex.RingRight, "FingerR")
         };
 
-        // Map each equipped item by its native slot, resolve symbolic links, and
-        // read its item row only for per-slot upgrade ranking. Never sum these
-        // static item levels to replace the game's live average.
-        var equippedItemIdsBySlot = new Dictionary<int, uint>();
+        // Use Dalamud's supported inventory snapshot first, with a native
+        // EquippedItems cross-check/fallback. Never plan against an empty or
+        // unreadable equipment snapshot: that could buy a weapon already worn.
+        var equippedItemIdsBySlot = ReadEquippedItemsByNativeSlot(inventory, out var equippedDiagnostic);
         var equippedItemLevelsBySlot = new Dictionary<int, int>();
         var activeSlotIndices = slots.Select(x => (int)x.Item1).ToHashSet();
 
-        for (var arrayIndex = 0; arrayIndex < equipped->Size; arrayIndex++)
+        var mainHandIndex = (int)RaptureGearsetModule.GearsetItemIndex.MainHand;
+        if (!equippedItemIdsBySlot.ContainsKey(mainHandIndex))
+            return Reject($"Could not confirm the equipped main-hand slot. No gear purchase will be planned from an incomplete equipment scan. {equippedDiagnostic}");
+
+        foreach (var nativeSlotIndex in activeSlotIndices)
         {
-            var inventoryItem = &equipped->Items[arrayIndex];
-            var nativeSlotIndex = (int)inventoryItem->Slot;
-            if (!activeSlotIndices.Contains(nativeSlotIndex))
+            if (!equippedItemIdsBySlot.TryGetValue(nativeSlotIndex, out var itemId) || itemId == 0)
                 continue;
-
-            var resolvedItem = inventoryItem;
-            var symbolicDepth = 0;
-            while (resolvedItem != null && resolvedItem->IsSymbolic && symbolicDepth < 4)
-            {
-                resolvedItem = resolvedItem->GetLinkedItem();
-                symbolicDepth++;
-            }
-
-            if (resolvedItem == null || resolvedItem->IsSymbolic)
-                return Reject($"Could not resolve the equipped item link for native slot {nativeSlotIndex}.");
-
-            var itemId = NormalizeItemId(resolvedItem->GetItemId());
-            if (itemId == 0)
-                continue;
-
-            if (!equippedItemIdsBySlot.TryAdd(nativeSlotIndex, itemId))
-                return Reject($"The equipped-items container reported multiple items for native slot {nativeSlotIndex}.");
 
             var item = catalog.FindItem(itemId);
             if (item == null)
-                return Reject($"Could not resolve equipped Item ID {itemId} from the game Item sheet (slot {nativeSlotIndex}).");
+                return Reject($"Could not resolve equipped Item ID {itemId} from the game Item sheet (slot {nativeSlotIndex}). {equippedDiagnostic}");
 
             // Halone's Earring (52439) displays a static Item sheet level of 690,
             // but its effective stats/item level scale with the character's level.
-            // Clamp its comparison level to the highest standard item level for the
-            // current expansion tier so it is not treated as a literal iLvl 690 item
-            // on a level 70-99 character.
             var currentSlotItemLevel = item.ItemId == 52439
                 ? Math.Min(item.ItemLevel, GetStandardTierItemLevelCap(characterLevel, nativeSlotIndex))
                 : item.ItemLevel;
@@ -365,55 +342,129 @@ internal sealed unsafe class ExchangeProfileManager
         return itemId > 0;
     }
 
+    private static bool TryGetGameInventoryItemId(GameInventoryItem item, out uint itemId)
+    {
+        itemId = 0;
+        if (item.IsEmpty)
+            return false;
+
+        // Resolve the backing native inventory item first so symbolic links are
+        // followed exactly as they are in the native EquippedItems container.
+        var address = item.Address;
+        if (address != 0 &&
+            TryResolveInventoryItemId((InventoryItem*)address, out itemId))
+            return true;
+
+        itemId = NormalizeItemId(item.BaseItemId);
+        return itemId > 0;
+    }
+
     /// <summary>
-    /// Scans the actual equipped container by each item's native Slot. The
-    /// game inventory counter includes EquippedItems when checkEquipped=true,
-    /// so this container must be checked separately from the 15 bag/Armoury ones.
+    /// Reads equipped gear using Dalamud's public IGameInventory API first,
+    /// keyed by GameInventoryItem.InventorySlot (GearsetItemIndex values).
+    /// The native EquippedItems container fills missing slots and resolves
+    /// symbolic links if the public snapshot did not expose the item ID.
     /// </summary>
-    private static bool TryGetEquippedItemIdInNativeSlot(
+    private Dictionary<int, uint> ReadEquippedItemsByNativeSlot(
+        InventoryManager* inventory,
+        out string diagnostic)
+    {
+        var equippedBySlot = new Dictionary<int, uint>();
+        var apiEntryCount = 0;
+        var apiOccupiedCount = 0;
+        var apiResolvedCount = 0;
+        var apiReadError = string.Empty;
+        var nativeContainerLoaded = false;
+        var nativeContainerSize = 0;
+        var nativeContainerType = InventoryType.EquippedItems;
+
+        try
+        {
+            var snapshot = gameInventory.GetInventoryItems(GameInventoryType.EquippedItems);
+            apiEntryCount = snapshot.Length;
+            foreach (var equippedItem in snapshot)
+            {
+                if (equippedItem.IsEmpty)
+                    continue;
+
+                apiOccupiedCount++;
+                if (!TryGetGameInventoryItemId(equippedItem, out var itemId) || itemId == 0)
+                    continue;
+
+                apiResolvedCount++;
+                equippedBySlot[(int)equippedItem.InventorySlot] = itemId;
+            }
+        }
+        catch (Exception ex)
+        {
+            apiReadError = ex.Message;
+            log.Warning(ex, "Dalamud IGameInventory could not read EquippedItems.");
+        }
+
+        if (inventory != null)
+        {
+            nativeContainerType = inventory->EquippedItemsInventoryType;
+            if (nativeContainerType == InventoryType.Invalid)
+                nativeContainerType = InventoryType.EquippedItems;
+
+            var types = new HashSet<InventoryType>
+            {
+                InventoryType.EquippedItems,
+                nativeContainerType
+            };
+
+            foreach (var type in types)
+            {
+                var container = inventory->GetInventoryContainer(type);
+                if (container == null || !container->IsLoaded)
+                    continue;
+
+                nativeContainerLoaded = true;
+                nativeContainerSize = Math.Max(nativeContainerSize, container->Size);
+                for (var arrayIndex = 0; arrayIndex < container->Size; arrayIndex++)
+                {
+                    var equippedItem = container->GetInventorySlot(arrayIndex);
+                    if (equippedItem == null)
+                        continue;
+
+                    var slotIndex = (int)equippedItem->Slot;
+                    if (slotIndex is < 0 or > 13 || equippedBySlot.ContainsKey(slotIndex))
+                        continue;
+
+                    if (TryResolveInventoryItemId(equippedItem, out var itemId) && itemId > 0)
+                        equippedBySlot[slotIndex] = itemId;
+                }
+            }
+        }
+
+        diagnostic =
+            $"IGameInventory EquippedItems entries={apiEntryCount}, occupied={apiOccupiedCount}, resolved={apiResolvedCount}; " +
+            $"native type={nativeContainerType}, loaded={nativeContainerLoaded}, size={nativeContainerSize}, " +
+            $"resolved gear slots={equippedBySlot.Count}" +
+            (string.IsNullOrWhiteSpace(apiReadError) ? string.Empty : $"; API error={apiReadError}");
+        return equippedBySlot;
+    }
+
+    private bool TryGetEquippedItemIdInNativeSlot(
         InventoryManager* inventory,
         int nativeSlotIndex,
         out uint itemId)
     {
-        itemId = 0;
-        if (inventory == null)
-            return false;
-
-        var equipped = inventory->GetInventoryContainer(InventoryType.EquippedItems);
-        if (equipped == null || !equipped->IsLoaded)
-            return false;
-
-        for (var arrayIndex = 0; arrayIndex < equipped->Size; arrayIndex++)
-        {
-            var equippedItem = &equipped->Items[arrayIndex];
-            if ((int)equippedItem->Slot != nativeSlotIndex)
-                continue;
-
-            return TryResolveInventoryItemId(equippedItem, out itemId);
-        }
-
-        return false;
+        var equipped = ReadEquippedItemsByNativeSlot(inventory, out _);
+        return equipped.TryGetValue(nativeSlotIndex, out itemId);
     }
 
-    private static List<int> FindEquippedNativeSlots(InventoryManager* inventory, uint itemId)
+    private List<int> FindEquippedNativeSlots(InventoryManager* inventory, uint itemId)
     {
-        var slots = new List<int>();
-        if (inventory == null || itemId == 0)
-            return slots;
+        if (itemId == 0)
+            return [];
 
-        var equipped = inventory->GetInventoryContainer(InventoryType.EquippedItems);
-        if (equipped == null || !equipped->IsLoaded)
-            return slots;
-
-        for (var arrayIndex = 0; arrayIndex < equipped->Size; arrayIndex++)
-        {
-            var equippedItem = &equipped->Items[arrayIndex];
-            if (TryResolveInventoryItemId(equippedItem, out var equippedItemId) &&
-                equippedItemId == itemId)
-                slots.Add((int)equippedItem->Slot);
-        }
-
-        return slots;
+        var equipped = ReadEquippedItemsByNativeSlot(inventory, out _);
+        return equipped
+            .Where(pair => pair.Value == itemId)
+            .Select(pair => pair.Key)
+            .OrderBy(slot => slot)
+            .ToList();
     }
 
     public bool IsGearUpgradeEquipped(GearUpgradeStep step)
@@ -523,23 +574,29 @@ internal sealed unsafe class ExchangeProfileManager
         // Cross-check the same game inventory counter used by the purchase workflow.
         // If it sees an item but the container scan cannot locate it, report a scan
         // mismatch rather than falsely claiming that the exchange did not deliver it.
-        var equippedSlots = FindEquippedNativeSlots(inventory, step.ItemId);
-        if (equippedSlots.Contains(step.TargetGearsetSlotIndex))
+        var equippedMap = ReadEquippedItemsByNativeSlot(inventory, out var equippedScanDiagnostic);
+        var equippedSlots = equippedMap
+            .Where(pair => pair.Value == step.ItemId)
+            .Select(pair => pair.Key)
+            .OrderBy(slot => slot)
+            .ToList();
+        if (equippedMap.TryGetValue(step.TargetGearsetSlotIndex, out var targetSlotItemId) &&
+            targetSlotItemId == step.ItemId)
         {
-            message = $"Item {step.ItemId} is already equipped in {step.SheetSlotName} (native slot {step.TargetGearsetSlotIndex}).";
+            message = $"Item {step.ItemId} is already equipped in {step.SheetSlotName} (gearset slot {step.TargetGearsetSlotIndex}).";
             return true;
         }
 
         var gameOwnedCount = inventory->GetInventoryItemCount(
             step.ItemId, false, checkEquipped: true, checkArmory: true);
         var equippedSummary = equippedSlots.Count > 0
-            ? $" The item is already equipped in native slot(s): {string.Join(", ", equippedSlots)}."
+            ? $" Matching equipped slot(s): {string.Join(", ", equippedSlots)}."
             : string.Empty;
         var unequippedCount = Math.Max(0, gameOwnedCount - equippedSlots.Count);
 
         message = gameOwnedCount > 0
-            ? $"The game inventory counter reports {gameOwnedCount} copy/copies of item {step.ItemId}, but no matching slot was found in the {scannedContainers} loaded Inventory/Armoury containers. EquippedItems scan found {equippedSlots.Count} matching equipped copy/copies.{equippedSummary} Unequipped copies not located: {unequippedCount}. Unresolved symbolic entries: {unresolvedSymbolicItems}. The item may be equipped in another slot or the bag scan may be incomplete."
-            : $"Item {step.ItemId} is not currently reported in inventory, equipped gear or Armoury Chest (scanned {scannedContainers} loaded containers). The exchange may not have delivered it yet.";
+            ? $"Game inventory count={gameOwnedCount} for Item {step.ItemId}, but no match was found in {scannedContainers} loaded bag/Armoury containers. Equipped match count={equippedSlots.Count}.{equippedSummary} Unlocated unequipped copies={unequippedCount}. {equippedScanDiagnostic} Unresolved symbolic bag entries={unresolvedSymbolicItems}."
+            : $"Item {step.ItemId} is not reported in inventory or Armoury Chest. {equippedScanDiagnostic} The exchange may not have delivered it yet.";
         return false;
     }
 
@@ -548,21 +605,7 @@ internal sealed unsafe class ExchangeProfileManager
 
     private int GetUnequippedOwnedCount(uint itemId)
     {
-        var equippedCount = 0;
-        var inventory = InventoryManager.Instance();
-        if (inventory != null)
-        {
-            var equipped = inventory->GetInventoryContainer(InventoryType.EquippedItems);
-            if (equipped != null && equipped->IsLoaded)
-            {
-                for (ushort slot = 0; slot < equipped->Size; slot++)
-                {
-                    if (NormalizeItemId(equipped->Items[slot].ItemId) == itemId)
-                        equippedCount++;
-                }
-            }
-        }
-
+        var equippedCount = FindEquippedNativeSlots(InventoryManager.Instance(), itemId).Count;
         return Math.Max(0, GetOwnedCount(itemId) - equippedCount);
     }
 
