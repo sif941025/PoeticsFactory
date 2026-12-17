@@ -1,4 +1,5 @@
 using System.Numerics;
+using Dalamud.Game.Inventory;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
