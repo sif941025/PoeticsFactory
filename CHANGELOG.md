@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.0.61] - 2026-12-17 (Testing)
+
+- Fix the false "planned item not present in inventory or Armoury Chest" state after an equipment move. The previous verifier indexed EquippedItems.Items[targetSlot] directly and could miss an item that had already moved into its native equipment slot.
+- Verify the target slot through InventoryManager.GetInventorySlot(InventoryType.EquippedItems, targetGearsetSlot) and resolve the item's symbolic link and item flags before comparing IDs.
+- Scan all relevant Armoury source containers using the container accessor and resolved item IDs. Add InventoryType.ArmoryRings, which stores both ring slots and was missing from the previous source list.
+- Log the native MoveItemSlot result and report a more useful distinction when the game's inventory count sees an item but the container scan cannot locate it versus when no copy has been delivered.
+- Preserve v0.0.60 incremental one-piece-at-a-time upgrades, next-level duty target selection, game-reported average iLvl as the overall baseline, and adaptive Halone's Earring (Item 52439) handling.
+- Windows .NET build/package CI and custom pluginmaster validation pending. Actual in-game purchase/equip/resume verification remains required.
+
+# Changelog
+
 ## [0.0.60] - 2026-12-17 (Testing)
 
 - Replace all-at-once average simulation with an incremental single-slot upgrade loop. When the game's live average iLvl is below the next duty requirement, find the best eligible Poetics replacement for the weakest equipped slot and return exactly one purchase/equip step.
