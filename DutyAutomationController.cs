@@ -471,6 +471,46 @@ internal sealed unsafe class DutyAutomationController
                 return;
             }
 
+            // While inside a duty, FFXIV applies level sync to equipped gear.
+            // UIState.CurrentItemLevel therefore reports the sync-capped average,
+            // while the Item sheet scan below reads the underlying unsynced item levels.
+            // Do not compare those two different representations or build a purchase plan
+            // from the duty-synced value. Defer all iLvl evaluation until AutoDuty exits
+            // the duty and the Duty Finder queue is clear.
+            if (condition[ConditionFlag.BoundByDuty])
+            {
+                try
+                {
+                    var isLooping = pluginInterface.GetIpcSubscriber<bool>("AutoDuty.IsLooping");
+                    if (!isLooping.HasFunction || !isLooping.InvokeFunc())
+                    {
+                        AutomaticLevelingStatus = "A duty is active, but AutoDuty is not currently looping. No leveling gear action was scheduled.";
+                        return;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    AutomaticLevelingStatus = "Could not verify the active AutoDuty loop. No leveling gear action was scheduled.";
+                    log.Warning(ex, "Intelligent Leveling could not confirm AutoDuty while the character was inside a duty.");
+                    return;
+                }
+
+                intelligentTargetDuty = targetDuty;
+                intelligentGearPlan = [];
+                intelligentEquipCursor = 0;
+                intelligentEquipAttemptsForCurrentStep = 0;
+                intelligentNextActionUtc = DateTime.MinValue;
+                intelligentPhaseStartedUtc = now;
+                intelligentLevelingPhase = IntelligentLevelingPhase.WaitingForDutyExit;
+                AutoDutyGearStatus = $"Waiting to evaluate unsynced gear for {targetDuty.Name}.";
+                AutomaticLevelingStatus =
+                    $"{targetDuty.Name}: the current duty applies level sync, so the displayed average iLvl {exchangeProfiles.CurrentAverageItemLevel} is temporarily reduced. The plugin will recalculate after the duty ends and sync is removed; no gear will be purchased from the synced value.";
+                log.Information(
+                    "Intelligent Leveling deferred gear evaluation until after the active duty because the game may be reporting a level-synced average. Target duty {DutyName}, required iLvl {RequiredItemLevel}.",
+                    targetDuty.Name, targetDuty.RequiredItemLevel);
+                return;
+            }
+
             var currentAverageItemLevel = exchangeProfiles.CurrentAverageItemLevel;
             if (currentAverageItemLevel <= 0)
             {
@@ -557,7 +597,7 @@ internal sealed unsafe class DutyAutomationController
                 if (condition[ConditionFlag.BoundByDuty])
                 {
                     AutomaticLevelingStatus =
-                        $"AutoDuty is finishing {intelligentTargetDuty?.Name ?? "the current duty"}. Gear exchange will start after the duty is complete.";
+                        $"The current duty is still active ({intelligentTargetDuty?.Name ?? "AutoDuty Leveling"}). Its displayed average may be level-synced; gear will be evaluated only after leaving the duty.";
                     return;
                 }
 
