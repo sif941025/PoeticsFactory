@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.0.62] - 2026-12-17 (Testing)
+
+- Fix AutoDuty continuing to queue the next duty after Poetics Factory requested `/ad pause`. AutoDuty's pause command only changes its route Stage and pauses TaskManager; its independent ActiveHelper QueueHelper remains subscribed to Framework.Update and can continue registering the next duty.
+- At the safe outside-duty handoff, Poetics Factory now issues `/ad stop`, which runs AutoDuty's full StopAndReset path and stops all active helpers including QueueHelper. It then verifies `AutoDuty.IsStopped == true` and `AutoDuty.IsLooping == false` before opening the vendor exchange workflow.
+- If a Duty Finder registration is still pending/queued/ready/accepted after AutoDuty stops, call the game's `ContentsFinder.CancelQueue()` and wait for the queue state to return to None before beginning the exchange.
+- Protect the queue-pop race: if the queue enters a duty between the outside-duty check and AutoDuty stop, restart AutoDuty in the current territory and let that duty finish normally; only then make a new safe handoff attempt.
+- After all required gear is purchased/equipped and the live average iLvl meets the next level-eligible duty requirement, invoke AutoDuty's public `AutoDuty.Run(territoryType, 0, false)` IPC to restart the same configured Support/Trust duty mode. AutoDuty's `StopAndResetALL` does not clear its selected LevelingModeEnum, so the Leveling choice remains intact; the territory argument is refreshed from current job level + 1.
+- If the restart IPC is unavailable or does not set `AutoDuty.IsLooping`, keep AutoDuty stopped and report the failure rather than claiming it resumed. The manual recovery button uses the same controlled restart path after an Intelligent Leveling failure.
+- Preserve v0.0.60 incremental one-piece gear upgrades, live UIState average iLvl, adaptive Halone's Earring handling, per-item Poetics shortfall farming, and v0.0.61 native equip verification / Armoury Rings scan.
+- Windows build/package CI, release upload and custom pluginmaster validation pending. In-game validation must confirm AutoDuty stops its queue helper and restarts with the selected Leveling mode.
+
+# Changelog
+
 ## [0.0.61] - 2026-12-17 (Testing)
 
 - Fix the false "planned item not present in inventory or Armoury Chest" state after an equipment move. The previous verifier indexed EquippedItems.Items[targetSlot] directly and could miss an item that had already moved into its native equipment slot.
