@@ -86,7 +86,7 @@ internal sealed class LevelingDutyRequirementCatalog
 
     public LevelingDutyRequirement? FindHighestLevelEligibleDuty(int characterLevel)
     {
-        if (characterLevel < 15 || characterLevel >= 100)
+        if (characterLevel < 15 || characterLevel > 100)
             return null;
 
         var usePortaPath = ShouldUsePortaDecumanaPath();
