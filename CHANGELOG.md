@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.45] - 2026-12-15 (Testing)
+
+- Moved all per-frame game-state work out of `UiBuilder.Draw` and onto Dalamud's `IFramework.Update` event: currency/inventory refresh, vendor travel, NPC/shop state machine, Currency Exchange page selection, purchase confirmation/verification, Stylist updates, vnavmesh ticking and duty automation.
+- Kept `UiBuilder.Draw` strictly for `WindowSystem.Draw()`. Native addon event dispatch is no longer initiated from the plugin's ImGui rendering callback.
+- This directly addresses the v0.0.44 crash trace: `AddonShopExchangeCurrency.ReceiveEvent` access violation while changing to the Accessories radio tab from the `UiBuilder.Draw` call stack.
+- Preserved the v0.0.44 purchase validation, currency/inventory verification, bounded confirmation retry rules, vendor routing and all existing user settings.
+- Build/package CI can verify compilation and packaging only. Live testing is still required to confirm the Accessories tab can be switched without crashing on the user's client and that purchases complete correctly.
+
+
 ## [0.0.44] - 2026-12-15 (Testing)
 
 - Removed the separate Developer Tools window, Developer Mode gates, one-item test purchases, live-offer test buttons, VNAV diagnostic button, manual scan/refresh test controls and the unfinished Commands tab/configuration. Kept the production gear planner, vendor routing, automatic exchange and one manual selected-gear workflow action.
