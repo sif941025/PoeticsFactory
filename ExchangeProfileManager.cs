@@ -192,8 +192,6 @@ internal sealed unsafe class ExchangeProfileManager
         if (equipped == null || !equipped->IsLoaded)
             return Reject($"Found {candidates.Length} supported Poetics candidate(s), but the equipped-items container is not loaded.");
 
-        var offHandIndex = (int)RaptureGearsetModule.GearsetItemIndex.OffHand;
-        var hasOffHand = offHandIndex < equipped->Size && equipped->Items[offHandIndex].ItemId != 0;
         var slots = new[]
         {
             (RaptureGearsetModule.GearsetItemIndex.MainHand, "MainHand"),
@@ -210,28 +208,61 @@ internal sealed unsafe class ExchangeProfileManager
             (RaptureGearsetModule.GearsetItemIndex.RingRight, "FingerR")
         };
 
-        // The client and AutoDuty use 13 physical item slots but calculate average
-        // iLvl across 12 weighted slots; a missing offhand gives the main hand a
-        // second weight. Keep the planner's baseline equal to the live client value.
+        // Do not assume InventoryContainer.Items[arrayIndex] is the same as the
+        // native gearset slot index. InventoryItem.Slot is the authoritative
+        // equipped slot, and GetItemId() resolves item flags / symbolic links.
+        // This mirrors AutoDuty's own inventory scan, which enumerates the
+        // EquippedItems container and reads each InventoryItem.Slot.
+        var equippedItemIdsBySlot = new Dictionary<int, uint>();
+        var equippedItemLevelsBySlot = new Dictionary<int, int>();
+        var activeSlotIndices = slots.Select(x => (int)x.Item1).ToHashSet();
+
+        for (var arrayIndex = 0; arrayIndex < equipped->Size; arrayIndex++)
+        {
+            var inventoryItem = equipped->Items[arrayIndex];
+            var itemId = NormalizeItemId(inventoryItem.GetItemId());
+            if (itemId == 0)
+                continue;
+
+            var nativeSlotIndex = (int)inventoryItem.Slot;
+            if (!activeSlotIndices.Contains(nativeSlotIndex))
+                continue;
+
+            if (!equippedItemIdsBySlot.TryAdd(nativeSlotIndex, itemId))
+            {
+                return Reject(
+                    $"The equipped-items container reported more than one item for native slot {nativeSlotIndex}. Refusing to calculate a potentially incorrect average.");
+            }
+
+            var item = catalog.FindItem(itemId);
+            if (item == null)
+            {
+                return Reject(
+                    $"Could not resolve currently equipped item ID {itemId} from container index {arrayIndex}, native slot {nativeSlotIndex} in the game Item sheet.");
+            }
+
+            equippedItemLevelsBySlot[nativeSlotIndex] = item.ItemLevel;
+        }
+
+        var offHandIndex = (int)RaptureGearsetModule.GearsetItemIndex.OffHand;
+        var hasOffHand = equippedItemIdsBySlot.TryGetValue(offHandIndex, out var offHandItemId) &&
+                         offHandItemId != 0;
+
+        // Rebuild the game's 12 weighted slots. The removed Belt slot (5) and
+        // SoulStone slot (13) are intentionally excluded. A missing offhand
+        // gives the main hand one additional weight, matching AutoDuty.
         var currentSlotItemLevels = new Dictionary<int, int>();
+        var currentSlotItemIds = new Dictionary<int, uint>();
         var currentWeightedItemLevelTotal = 0;
         foreach (var (gearsetSlot, sheetSlot) in slots)
         {
             var slotIndex = (int)gearsetSlot;
-            if (slotIndex < 0 || slotIndex >= equipped->Size)
-                return Reject($"The equipped-items container is missing slot {sheetSlot} (index {slotIndex}).");
+            var currentItemId = equippedItemIdsBySlot.GetValueOrDefault(slotIndex);
+            var currentSlotItemLevel = equippedItemLevelsBySlot.GetValueOrDefault(slotIndex);
 
-            var currentItemId = NormalizeItemId(equipped->Items[slotIndex].ItemId);
-            var currentSlotItemLevel = 0;
-            if (currentItemId != 0)
-            {
-                var currentItem = catalog.FindItem(currentItemId);
-                if (currentItem == null)
-                    return Reject($"Could not resolve currently equipped item ID {currentItemId} in slot {sheetSlot}; refusing to calculate a potentially incorrect average.");
-                currentSlotItemLevel = currentItem.ItemLevel;
-            }
-
+            currentSlotItemIds[slotIndex] = currentItemId;
             currentSlotItemLevels[slotIndex] = currentSlotItemLevel;
+
             var weight = gearsetSlot == RaptureGearsetModule.GearsetItemIndex.MainHand && !hasOffHand
                 ? 2
                 : 1;
@@ -241,8 +272,16 @@ internal sealed unsafe class ExchangeProfileManager
         var calculatedAverage = currentWeightedItemLevelTotal / 12;
         if (calculatedAverage != currentAverage)
         {
+            var equippedSummary = string.Join("; ", slots.Select(x =>
+            {
+                var index = (int)x.Item1;
+                var itemId = currentSlotItemIds.GetValueOrDefault(index);
+                var itemLevel = currentSlotItemLevels.GetValueOrDefault(index);
+                var weight = x.Item1 == RaptureGearsetModule.GearsetItemIndex.MainHand && !hasOffHand ? 2 : 1;
+                return $"{x.Item2}: item {itemId}, iLvl {itemLevel}, weight {weight}";
+            }));
             return Reject(
-                $"The planner calculated average iLvl {calculatedAverage} from equipped slots, but the game reports {currentAverage}. Candidate scan found {candidates.Length} supported Poetics item(s); refusing to plan until the item-level data matches.");
+                $"The planner calculated average iLvl {calculatedAverage} (weighted total {currentWeightedItemLevelTotal}/12) from native equipped slots, but the game reports {currentAverage}. Candidate scan found {candidates.Length} supported Poetics item(s). Slots: {equippedSummary}. Refusing to plan until the item-level data matches.");
         }
 
         var possibleUpgrades = new List<(GearUpgradeStep Step, int CurrentItemLevel, int WeightedGain, string ItemName)>();
