@@ -79,7 +79,7 @@ jobs:
       - name: Upload testing plugin package
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.57
+          name: PoeticsFactory-v0.0.58
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
@@ -87,18 +87,18 @@ jobs:
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/fix/vendor-navigation-and-multi-purchase-v0.0.54' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty' || github.ref == 'refs/heads/feature/intelligent-leveling-duty-ilvl-controller')
         shell: pwsh
         run: |
-          git tag --force testing-v0.0.57 $env:GITHUB_SHA
-          git push origin --force refs/tags/testing-v0.0.57
+          git tag --force testing-v0.0.58 $env:GITHUB_SHA
+          git push origin --force refs/tags/testing-v0.0.58
 
       - name: Create GitHub Release and upload plugin package
         if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/fix/vendor-navigation-and-multi-purchase-v0.0.54' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty' || github.ref == 'refs/heads/feature/intelligent-leveling-duty-ilvl-controller')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: testing-v0.0.57
-          name: Poetics Factory v0.0.57 (Testing)
+          tag_name: testing-v0.0.58
+          name: Poetics Factory v0.0.58 (Testing)
           target_commitish: ${{ github.sha }}
           body: |
-            Poetics Factory v0.0.57 Intelligent Leveling automation fix.
+            Poetics Factory v0.0.58 Intelligent Leveling planner diagnostics.
 
             - Replace fixed level 50/60/70/80/90 gear milestones with a duty-driven controller. Read the active job's character level and the game's actual equipped average item level, then compare them against AutoDuty's highest level-eligible leveling duty requirements.
             - Calculate the smallest set of supported Poetics gear upgrades needed to meet the target duty's minimum average iLvl. Keep character level, gear equip level, individual item level and average item level separate.
@@ -112,7 +112,9 @@ jobs:
 
             - UI refinement from v0.0.56: AutoDuty / Intelligent Leveling is the first tab; detailed explanations and secondary settings are in tooltips or expandable sections.
             - Fix temporary Intelligent Leveling purchase targets being skipped by later purchase-queue lookups when not manually checked in the Gear planner.
-            - Let the current AutoDuty duty finish before pausing. The /ad pause command immediately freezes the route, so the plugin now waits for the duty and queue to clear, recalculates the plan at the latest level/iLvl, pauses between duties, completes vendor exchange, equips and verifies the upgrades, then resumes AutoDuty.
+            - Let the current AutoDuty duty finish before pausing. The /ad pause command immediately freezes the route, so the plugin waits for the duty and queue to clear, recalculates the plan at the latest level/iLvl, pauses between duties, exchanges, equips and verifies upgrades, then resumes AutoDuty.
+            - Intelligent Leveling scans all matching job/equip-level game-data gear without the 100-row Gear UI limit.
+            - When an upgrade plan cannot reach the target average iLvl, report candidate count, per-slot current/target iLvl gains, total possible weighted gain, required gain and maximum reachable average instead of a generic no-plan message.
             - Duty Support start detection recognizes Porta Decumana's TerritoryType when the current ContentFinderCondition ID is unset; multiplayer duties remain blocked.
 
             - Automatic Poetics gear exchange for the currently visible Item Exchange page.
