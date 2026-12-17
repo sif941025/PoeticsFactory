@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.0.46] - 2026-12-15 (Testing)
+
+- Restored the validated native button-event dispatcher from v0.0.42 after v0.0.44's simplified dispatcher caused a reproducible native crash in `AddonShopExchangeCurrency.ReceiveEvent`.
+- The dispatcher now verifies the addon's ReceiveEvent virtual function, walks the button node's registered event chain, and accepts only one non-global `ButtonClick` whose listener belongs to the same addon and whose parameter is valid.
+- Copies and preserves the complete `AtkEvent` payload, initializes `AtkEventData eventData = default`, and passes `&eventData` to the listener's `ReceiveEvent`. It no longer calls `addon->ReceiveEvent(...)` with the event data omitted.
+- Retains the v0.0.45 `IFramework.Update` execution context and keeps `UiBuilder.Draw` limited to window rendering.
+- This restores code that was removed during the v0.0.44 purchase-core cleanup; no NPC navigation, vendor selection, inventory/currency verification or purchasing features were removed in this fix.
+- Build/package CI verifies compilation and packaging only. Live in-game validation is still required to confirm the Accessories page switch no longer crashes.
+
+## [0.0.45] - 2026-12-15 (Testing)
+
+- Moved all per-frame game-state work out of `UiBuilder.Draw` and onto Dalamud's `IFramework.Update` event: currency/inventory refresh, vendor travel, NPC/shop state machine, Currency Exchange page selection, purchase confirmation/verification, Stylist updates, vnavmesh ticking and duty automation.
+- Kept `UiBuilder.Draw` strictly for `WindowSystem.Draw()`. Native addon event dispatch is no longer initiated from the plugin's ImGui rendering callback.
+- This directly addresses the v0.0.44 crash trace: `AddonShopExchangeCurrency.ReceiveEvent` access violation while changing to the Accessories radio tab from the `UiBuilder.Draw` call stack.
+- Preserved the v0.0.44 purchase validation, currency/inventory verification, bounded confirmation retry rules, vendor routing and all existing user settings.
+- Build/package CI can verify compilation and packaging only. Live testing is still required to confirm the Accessories tab can be switched without crashing on the user's client and that purchases complete correctly.
+
+
 ## [0.0.44] - 2026-12-15 (Testing)
 
 - Removed the separate Developer Tools window, Developer Mode gates, one-item test purchases, live-offer test buttons, VNAV diagnostic button, manual scan/refresh test controls and the unfinished Commands tab/configuration. Kept the production gear planner, vendor routing, automatic exchange and one manual selected-gear workflow action.

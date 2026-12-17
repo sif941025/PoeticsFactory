@@ -16,6 +16,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly ICommandManager commandManager;
     private readonly IChatGui chatGui;
     private readonly IPluginLog log;
+    private readonly IFramework framework;
     private readonly IDutyState dutyState;
     private readonly IClientState clientState;
     private readonly WindowSystem windowSystem = new("PoeticsFactory");
@@ -37,6 +38,7 @@ public sealed class Plugin : IDalamudPlugin
         ICommandManager commandManager,
         IChatGui chatGui,
         IPluginLog log,
+        IFramework framework,
         ICondition condition,
         IGameGui gameGui,
         IClientState clientState,
@@ -51,6 +53,7 @@ public sealed class Plugin : IDalamudPlugin
         this.commandManager = commandManager;
         this.chatGui = chatGui;
         this.log = log;
+        this.framework = framework;
         this.clientState = clientState;
         this.dutyState = dutyState;
 
@@ -142,13 +145,19 @@ public sealed class Plugin : IDalamudPlugin
         });
 
         dutyState.DutyCompleted += OnDutyCompleted;
+        framework.Update += OnFrameworkUpdate;
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.44 loaded. NPC Duty Support, Party Duty Finder, Stylist integration, and live Poetics balance are available.");
+        log.Information("Poetics Factory v0.0.46 loaded. Native ButtonClick dispatch uses the validated listener and initialized AtkEventData payload; automation runs on IFramework.Update.");
     }
 
-    private void DrawUI()
+    /// <summary>
+    /// Runs game-state polling, navigation and native addon interactions on the game's
+    /// framework update thread. These operations must not execute from UiBuilder.Draw,
+    /// which is reserved for rendering plugin windows.
+    /// </summary>
+    private void OnFrameworkUpdate(IFramework framework)
     {
         var now = DateTime.UtcNow;
         if (now >= nextDependencyRefreshUtc)
@@ -168,6 +177,13 @@ public sealed class Plugin : IDalamudPlugin
         stylist.Update();
         dependencies.TickVnav();
         automation.Update();
+    }
+
+    /// <summary>
+    /// Draw callback is intentionally limited to ImGui/window rendering.
+    /// </summary>
+    private void DrawUI()
+    {
         windowSystem.Draw();
     }
 
@@ -252,6 +268,7 @@ public sealed class Plugin : IDalamudPlugin
     public void Dispose()
     {
         dutyState.DutyCompleted -= OnDutyCompleted;
+        framework.Update -= OnFrameworkUpdate;
         pluginInterface.UiBuilder.Draw -= DrawUI;
         pluginInterface.UiBuilder.OpenMainUi -= OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi -= OpenMainUi;
