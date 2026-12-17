@@ -330,18 +330,40 @@ internal sealed unsafe class ExchangeProfileManager
         };
     }
 
+    private static bool TryResolveInventoryItemId(InventoryItem* inventoryItem, out uint itemId)
+    {
+        itemId = 0;
+        if (inventoryItem == null)
+            return false;
+
+        var resolvedItem = inventoryItem;
+        var linkDepth = 0;
+        while (resolvedItem != null && resolvedItem->IsSymbolic && linkDepth < 4)
+        {
+            resolvedItem = resolvedItem->GetLinkedItem();
+            linkDepth++;
+        }
+
+        if (resolvedItem == null || resolvedItem->IsSymbolic)
+            return false;
+
+        itemId = NormalizeItemId(resolvedItem->GetItemId());
+        return itemId > 0;
+    }
+
     public bool IsGearUpgradeEquipped(GearUpgradeStep step)
     {
         var inventory = InventoryManager.Instance();
         if (inventory == null)
             return false;
 
-        var equipped = inventory->GetInventoryContainer(InventoryType.EquippedItems);
-        if (equipped == null || !equipped->IsLoaded ||
-            step.TargetGearsetSlotIndex < 0 || step.TargetGearsetSlotIndex >= equipped->Size)
-            return false;
-
-        return NormalizeItemId(equipped->Items[step.TargetGearsetSlotIndex].ItemId) == step.ItemId;
+        // Use the game accessor for the native equipment slot rather than
+        // assuming the EquippedItems container array index equals gearset slot.
+        var equippedItem = inventory->GetInventorySlot(
+            InventoryType.EquippedItems,
+            step.TargetGearsetSlotIndex);
+        return TryResolveInventoryItemId(equippedItem, out var equippedItemId) &&
+               equippedItemId == step.ItemId;
     }
 
     public bool TryEquipGearUpgrade(GearUpgradeStep step, out string message)
@@ -368,35 +390,65 @@ internal sealed unsafe class ExchangeProfileManager
             InventoryType.ArmoryHead, InventoryType.ArmoryBody,
             InventoryType.ArmoryHands, InventoryType.ArmoryLegs,
             InventoryType.ArmoryFeets, InventoryType.ArmoryEar,
-            InventoryType.ArmoryNeck, InventoryType.ArmoryWrist
+            InventoryType.ArmoryNeck, InventoryType.ArmoryWrist,
+            InventoryType.ArmoryRings
         ];
 
+        var scannedContainers = 0;
+        var unresolvedSymbolicItems = 0;
         foreach (var containerType in sourceContainers)
         {
             var container = inventory->GetInventoryContainer(containerType);
             if (container == null || !container->IsLoaded)
                 continue;
 
+            scannedContainers++;
             for (ushort slot = 0; slot < container->Size; slot++)
             {
-                if (NormalizeItemId(container->Items[slot].ItemId) != step.ItemId)
+                // GetInventorySlot is preferred over directly indexing Items.
+                var inventoryItem = container->GetInventorySlot(slot);
+                if (inventoryItem == null)
                     continue;
 
-                inventory->MoveItemSlot(
+                if (!TryResolveInventoryItemId(inventoryItem, out var sourceItemId))
+                {
+                    if (inventoryItem->IsSymbolic)
+                        unresolvedSymbolicItems++;
+                    continue;
+                }
+
+                if (sourceItemId != step.ItemId)
+                    continue;
+
+                var moveResult = inventory->MoveItemSlot(
                     containerType,
                     slot,
                     InventoryType.EquippedItems,
                     (ushort)step.TargetGearsetSlotIndex,
                     true);
+
                 var gearsetModule = RaptureGearsetModule.Instance();
                 if (gearsetModule != null && gearsetModule->CurrentGearsetIndex >= 0)
                     gearsetModule->UpdateGearset(gearsetModule->CurrentGearsetIndex);
-                message = $"Equip request sent: item {step.ItemId} → {step.SheetSlotName}.";
+
+                log.Information(
+                    "Requested equip of item {ItemId} from {SourceContainer}[{SourceSlot}] to equipment slot {TargetSlot}; MoveItemSlot result {MoveResult}.",
+                    step.ItemId, containerType, slot, step.TargetGearsetSlotIndex, moveResult);
+
+                message =
+                    $"Equip request sent: item {step.ItemId} → {step.SheetSlotName} (inventory move result {moveResult}). Waiting for the game to confirm the slot change.";
                 return true;
             }
         }
 
-        message = $"Item {step.ItemId} is not present in the inventory or Armoury Chest yet.";
+        // Cross-check the same game inventory counter used by the purchase workflow.
+        // If it sees an item but the container scan cannot locate it, report a scan
+        // mismatch rather than falsely claiming that the exchange did not deliver it.
+        var gameOwnedCount = inventory->GetInventoryItemCount(
+            step.ItemId, false, checkEquipped: true, checkArmory: true);
+        message = gameOwnedCount > 0
+            ? $"The game inventory counter reports {gameOwnedCount} copy/copies of item {step.ItemId}, but no matching slot was found in the {scannedContainers} loaded inventory/Armoury containers. Unresolved symbolic entries: {unresolvedSymbolicItems}. The item may already be equipped or the container scan is incomplete."
+            : $"Item {step.ItemId} is not currently reported in inventory, equipped gear or Armoury Chest (scanned {scannedContainers} loaded containers). The exchange may not have delivered it yet.";
         return false;
     }
 
