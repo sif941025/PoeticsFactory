@@ -182,7 +182,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.61 loaded. Intelligent Leveling targets the next level-eligible duty, uses the game's live average iLvl, upgrades one Poetics slot at a time, and verifies the native equipped slot using InventoryManager.GetInventorySlot. It scans all Armoury containers including rings, then rechecks after every equip. Currency shortfalls use Porta Decumana farming and AutoDuty repair before resuming the leveling loop.");
+        log.Information("Poetics Factory v0.0.62 loaded. Intelligent Leveling stops AutoDuty's full route and active queue helpers before exchange, cancels any outstanding Duty Finder queue, and restarts the existing Support/Trust Leveling mode through AutoDuty.Run after gear verification. Gear is upgraded one Poetics slot at a time using the game's live average iLvl. Currency shortfalls use Porta Decumana farming and AutoDuty repair before the same Leveling loop resumes.");
     }
 
     /// <summary>
