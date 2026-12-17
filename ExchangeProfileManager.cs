@@ -15,6 +15,7 @@ namespace PoeticsFactory;
 internal sealed unsafe class ExchangeProfileManager
 {
     private readonly PluginConfiguration configuration;
+    private readonly IGameInventory gameInventory;
     private readonly IClientState clientState;
     private readonly ITargetManager targetManager;
     private readonly IPluginLog log;
@@ -731,6 +732,7 @@ internal sealed unsafe class ExchangeProfileManager
 
     public ExchangeProfileManager(
         PluginConfiguration configuration,
+        IGameInventory gameInventory,
         IClientState clientState,
         ITargetManager targetManager,
         IPluginLog log,
@@ -744,6 +746,7 @@ internal sealed unsafe class ExchangeProfileManager
         VendorShopOpener vendorShopOpener)
     {
         this.configuration = configuration;
+        this.gameInventory = gameInventory;
         this.clientState = clientState;
         this.targetManager = targetManager;
         this.log = log;
