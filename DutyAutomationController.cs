@@ -829,29 +829,31 @@ internal sealed unsafe class DutyAutomationController
             }
 
             commandManager.ProcessCommand("/ad pause");
-            autoDutyPausedForGearExchange = true;
-            intelligentTargetDuty = targetDuty;
-            intelligentGearPlan = latestPlan;
-            intelligentEquipCursor = 0;
-            intelligentEquipAttemptsForCurrentStep = 0;
-            intelligentNextActionUtc = DateTime.MinValue;
-            intelligentPhaseStartedUtc = DateTime.UtcNow;
-
-            AutomaticLevelingStatus =
-                $"AutoDuty safely paused between duties. Preparing {latestPlan.Count} minimum gear upgrade(s) for {targetDuty.Name} (iLvl {targetDuty.RequiredItemLevel}).";
-            AutoDutyGearStatus = AutomaticLevelingStatus;
-            log.Information(
-                "Intelligent Leveling paused AutoDuty between duties for {DutyName}: job level {CharacterLevel}, average iLvl {CurrentItemLevel}, required iLvl {RequiredItemLevel}, planned slots {SlotCount}.",
-                targetDuty.Name, characterLevel, currentAverageItemLevel, targetDuty.RequiredItemLevel, latestPlan.Count);
-
-            StartIntelligentGearExchange();
         }
         catch (Exception ex)
         {
             CancelPendingIntelligentLeveling(
                 "Could not safely pause AutoDuty between duties. No gear exchange was started.");
             log.Warning(ex, "Intelligent Leveling could not pause AutoDuty at the safe exchange point.");
+            return;
         }
+
+        autoDutyPausedForGearExchange = true;
+        intelligentTargetDuty = targetDuty;
+        intelligentGearPlan = latestPlan;
+        intelligentEquipCursor = 0;
+        intelligentEquipAttemptsForCurrentStep = 0;
+        intelligentNextActionUtc = DateTime.MinValue;
+        intelligentPhaseStartedUtc = DateTime.UtcNow;
+
+        AutomaticLevelingStatus =
+            $"AutoDuty safely paused between duties. Preparing {latestPlan.Count} minimum gear upgrade(s) for {targetDuty.Name} (iLvl {targetDuty.RequiredItemLevel}).";
+        AutoDutyGearStatus = AutomaticLevelingStatus;
+        log.Information(
+            "Intelligent Leveling paused AutoDuty between duties for {DutyName}: job level {CharacterLevel}, average iLvl {CurrentItemLevel}, required iLvl {RequiredItemLevel}, planned slots {SlotCount}.",
+            targetDuty.Name, characterLevel, currentAverageItemLevel, targetDuty.RequiredItemLevel, latestPlan.Count);
+
+        StartIntelligentGearExchange();
     }
 
     private void CancelPendingIntelligentLeveling(string reason)
