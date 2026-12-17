@@ -6,9 +6,9 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current development version:** `v0.0.55` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Current development version:** `v0.0.57` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
 
-**v0.0.55 Intelligent Leveling update:** checks the game's actual average iLvl against the minimum iLvl of the highest level-eligible AutoDuty leveling duty. When needed, it calculates the smallest Poetics gear upgrade subset, pauses AutoDuty, buys and equips the required pieces, verifies the resulting average iLvl, and resumes only after the gate is met. Insufficient Poetics triggers the existing Lv.50 The Porta Decumana farming loop, with configurable between-run repair through AutoDuty's `/ad repair` helper. This branch is a development build and still requires in-game validation.
+**v0.0.57 Intelligent Leveling update:** checks the current job level and actual equipped average iLvl against AutoDuty's next eligible Leveling duty. It lets the current duty finish, pauses AutoDuty only in the safe between-duty window after the queue clears, recalculates the minimum Poetics gear set using the latest level/iLvl, then purchases, equips and verifies the upgrades before resuming AutoDuty. The automatic purchase queue now recognises temporary Intelligent Leveling targets without requiring the user to manually select them in the Gear planner. Insufficient Poetics triggers the Lv.50 The Porta Decumana farming loop and configurable AutoDuty repair. Build/package CI passed; in-game validation is still required.
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
@@ -21,7 +21,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Development `v0.0.55` |
+| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Development `v0.0.57` |
 
 ## Features
 
