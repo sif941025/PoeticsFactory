@@ -587,11 +587,9 @@ internal sealed unsafe class DutyAutomationController
                     return;
                 }
 
-                // Do not pause AutoDuty while the character is inside a duty.
-                // AutoDuty's /ad pause freezes its route immediately; its own
-                // completion handler will not exit a duty while Stage.Paused.
-                // Wait until the current duty and queue have cleared, then pause
-                // in the safe between-duty window before the next leveling run.
+                // Do not hand off while the character is inside a duty.
+                // At the outside-duty point, the full StopAndReset path is used
+                // because /ad pause does not stop AutoDuty's independent QueueHelper.
                 intelligentTargetDuty = targetDuty;
                 intelligentGearPlan = plan;
                 intelligentEquipCursor = 0;
@@ -601,14 +599,14 @@ internal sealed unsafe class DutyAutomationController
                 intelligentLevelingPhase = IntelligentLevelingPhase.WaitingForDutyExit;
                 AutoDutyGearStatus = $"Intelligent Leveling detected a gear requirement for {targetDuty.Name}.";
                 AutomaticLevelingStatus =
-                    $"Next duty {targetDuty.Name} requires iLvl {targetDuty.RequiredItemLevel}; live average is {currentAverageItemLevel}. AutoDuty will pause safely between duties and upgrade one Poetics gear piece at a time.";
+                    $"Next duty {targetDuty.Name} requires iLvl {targetDuty.RequiredItemLevel}; live average is {currentAverageItemLevel}. Poetics Factory will stop AutoDuty's route and queue helper, upgrade one gear piece at a time, then restart the same Leveling mode.";
                 log.Information(
                     "Intelligent Leveling scheduled a safe between-duty AutoDuty pause for {DutyName}: job level {CharacterLevel}, average iLvl {CurrentItemLevel}, required iLvl {RequiredItemLevel}, planned slots {SlotCount}.",
                     targetDuty.Name, characterLevel, currentAverageItemLevel, targetDuty.RequiredItemLevel, plan.Count);
             }
             catch (Exception ex)
             {
-                AutomaticLevelingStatus = "Could not pause AutoDuty. No intelligent gear workflow was started.";
+                AutomaticLevelingStatus = "Could not stop AutoDuty safely. No intelligent gear workflow was started.";
                 log.Warning(ex, "Intelligent Leveling could not dispatch /ad pause.");
             }
 
@@ -1078,6 +1076,8 @@ internal sealed unsafe class DutyAutomationController
         intelligentEquipCursor = 0;
         intelligentEquipAttemptsForCurrentStep = 0;
         autoDutyPausedForGearExchange = false;
+        autoDutyStoppedForIntelligentLeveling = false;
+        intelligentResumeTerritoryTypeId = 0;
         nextAutomaticLevelingPollUtc = DateTime.UtcNow.AddSeconds(5);
         AutoDutyGearStatus = reason;
         AutomaticLevelingStatus = reason;
@@ -1291,7 +1291,7 @@ internal sealed unsafe class DutyAutomationController
         }
         catch (Exception ex)
         {
-            FailIntelligentLeveling("Gear verification passed, but AutoDuty could not be resumed. Use /ad resume after checking the AutoDuty window.");
+            FailIntelligentLeveling("Gear verification passed, but AutoDuty could not be restarted through its Run IPC. AutoDuty remains stopped.");
             log.Warning(ex, "Could not resume AutoDuty after Intelligent Leveling.");
         }
     }
