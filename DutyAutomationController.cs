@@ -274,6 +274,12 @@ internal sealed unsafe class DutyAutomationController
             return false;
         }
 
+        if (!TryPrepareAutoDutyLevelingRecovery(out var recoveryCapabilityMessage))
+        {
+            AutoDutyGearStatus = $"AutoDuty was not stopped. {recoveryCapabilityMessage}";
+            return false;
+        }
+
         var player = objectTable.LocalPlayer;
         var nextDuty = player == null
             ? null
@@ -416,7 +422,7 @@ internal sealed unsafe class DutyAutomationController
             intelligentFarmTargetPoetics = 0;
             intelligentFarmTargetReached = false;
             intelligentRepairInProgress = false;
-            AutoDutyGearStatus = "AutoDuty resumed. Its Leveling mode remains controlled by AutoDuty.";
+            AutoDutyGearStatus = "AutoDuty automatic Leveling restored. AutoDuty will choose Support or Trust according to its level and Trust availability.";
             log.Information("Resumed AutoDuty after the Poetics gear exchange.");
             return true;
         }
@@ -586,7 +592,7 @@ internal sealed unsafe class DutyAutomationController
         }
 
         manualAutoDutyStopPending = false;
-        AutoDutyGearStatus = "AutoDuty and its queue helper are stopped; Duty Finder queue is clear. Exchanging the checked gear.";
+        AutoDutyGearStatus = "AutoDuty and its queue helper are stopped; Duty Finder queue is clear. Exchanging the checked gear. AutoDuty's automatic Support/Trust leveling settings are preserved.";
         log.Information("Started manual Poetics gear exchange only after AutoDuty stop and queue withdrawal were verified.");
     }
 
@@ -729,6 +735,12 @@ internal sealed unsafe class DutyAutomationController
                     return;
                 }
 
+                if (!TryPrepareAutoDutyLevelingRecovery(out var recoveryCapabilityMessage))
+                {
+                    AutomaticLevelingStatus = $"AutoDuty remains in control. {recoveryCapabilityMessage}";
+                    return;
+                }
+
                 // Do not hand off while the character is inside a duty.
                 // At the outside-duty point, the full StopAndReset path is used
                 // because /ad pause does not stop AutoDuty's independent QueueHelper.
@@ -741,9 +753,9 @@ internal sealed unsafe class DutyAutomationController
                 intelligentLevelingPhase = IntelligentLevelingPhase.WaitingForDutyExit;
                 AutoDutyGearStatus = $"Intelligent Leveling detected a gear requirement for {targetDuty.Name}.";
                 AutomaticLevelingStatus =
-                    $"Next duty {targetDuty.Name} requires iLvl {targetDuty.RequiredItemLevel}; live average is {currentAverageItemLevel}. Poetics Factory will stop AutoDuty's route and queue helper, upgrade one gear piece at a time, then restart the same Leveling mode.";
+                    $"Next duty {targetDuty.Name} requires iLvl {targetDuty.RequiredItemLevel}; live average is {currentAverageItemLevel}. Poetics Factory will stop AutoDuty, upgrade gear, then restore AutoDuty Leveling. AutoDuty will choose Support or Trust using its own level and preference settings.";
                 log.Information(
-                    "Intelligent Leveling scheduled a safe between-duty AutoDuty pause for {DutyName}: job level {CharacterLevel}, average iLvl {CurrentItemLevel}, required iLvl {RequiredItemLevel}, planned slots {SlotCount}.",
+                    "Intelligent Leveling scheduled a safe between-duty AutoDuty handoff for {DutyName}: job level {CharacterLevel}, average iLvl {CurrentItemLevel}, required iLvl {RequiredItemLevel}, planned slots {SlotCount}. AutoDuty's Support/Trust selection remains its own responsibility.",
                     targetDuty.Name, characterLevel, currentAverageItemLevel, targetDuty.RequiredItemLevel, plan.Count);
             }
             catch (Exception ex)
@@ -1122,6 +1134,13 @@ internal sealed unsafe class DutyAutomationController
                 return;
             }
 
+            if (!TryPrepareAutoDutyLevelingRecovery(out var recoveryCapabilityMessage))
+            {
+                CancelPendingIntelligentLeveling(
+                    $"AutoDuty remains running because its automatic Leveling recovery path is unavailable. {recoveryCapabilityMessage}");
+                return;
+            }
+
             intelligentTargetDuty = targetDuty;
             intelligentGearPlan = latestPlan;
             intelligentResumeTerritoryTypeId = targetDuty.TerritoryTypeId;
@@ -1160,6 +1179,68 @@ internal sealed unsafe class DutyAutomationController
         }
     }
 
+    private bool TryPrepareAutoDutyLevelingRecovery(out string message)
+    {
+        message = string.Empty;
+        try
+        {
+            var stop = pluginInterface.GetIpcSubscriber<object>("AutoDuty.Stop");
+            var run = pluginInterface.GetIpcSubscriber<uint, int, bool, object>("AutoDuty.Run");
+            var setConfig = pluginInterface.GetIpcSubscriber<string, object, object>("AutoDuty.SetConfig");
+            var getConfig = pluginInterface.GetIpcSubscriber<string, string>("AutoDuty.GetConfig");
+            var stopped = pluginInterface.GetIpcSubscriber<bool>("AutoDuty.IsStopped");
+            var looping = pluginInterface.GetIpcSubscriber<bool>("AutoDuty.IsLooping");
+            var contentHasPath = pluginInterface.GetIpcSubscriber<uint, bool>("AutoDuty.ContentHasPath");
+
+            if (!stop.HasAction || !run.HasAction || !setConfig.HasAction ||
+                !getConfig.HasFunction || !stopped.HasFunction || !looping.HasFunction ||
+                !contentHasPath.HasFunction)
+            {
+                message = "This AutoDuty installation does not expose all required Stop/Run/SetConfig/GetConfig/status/path IPCs. Update AutoDuty before starting the gear handoff; no stop command was sent.";
+                return false;
+            }
+
+            var autoDutyMode = getConfig.InvokeFunc("Meta.AutoDutyModeEnum");
+            if (!string.Equals(autoDutyMode, "Looping", StringComparison.OrdinalIgnoreCase))
+            {
+                message = $"AutoDuty is configured as '{autoDutyMode}', not Looping. Select AutoDuty Leveling first; no stop command was sent.";
+                return false;
+            }
+
+            var preferTrustText = getConfig.InvokeFunc("Meta.PreferTrustOverSupportLeveling");
+            if (!bool.TryParse(preferTrustText, out var preferTrust))
+            {
+                message = "Could not read AutoDuty's PreferTrustOverSupportLeveling setting. No stop command was sent.";
+                return false;
+            }
+
+            if (!preferTrust)
+            {
+                // This is AutoDuty's own switch which makes its Leveling loop prefer
+                // Trust after the Support-eligible duties pass level 70. Set it through
+                // AutoDuty's config IPC, not by implementing a separate mode selector.
+                setConfig.InvokeAction("Meta.PreferTrustOverSupportLeveling", "True");
+                preferTrustText = getConfig.InvokeFunc("Meta.PreferTrustOverSupportLeveling");
+                if (!bool.TryParse(preferTrustText, out preferTrust) || !preferTrust)
+                {
+                    message = "AutoDuty's PreferTrustOverSupportLeveling setting could not be enabled. No stop command was sent.";
+                    return false;
+                }
+
+                log.Information("Enabled AutoDuty Meta.PreferTrustOverSupportLeveling through its public SetConfig IPC.");
+            }
+
+            message = "AutoDuty Stop/Run/SetConfig IPCs are available; Looping mode is active and AutoDuty's automatic Trust preference is enabled.";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            message = $"Could not verify AutoDuty's automatic Leveling recovery capability: {ex.Message}. No stop command was sent.";
+            log.Warning(ex, "Could not preflight AutoDuty Leveling recovery IPCs.");
+            return false;
+        }
+    }
+
     private bool TryGetAutoDutyStoppedState(out bool isStopped, out bool isLooping, out string message)
     {
         isStopped = false;
@@ -1187,38 +1268,103 @@ internal sealed unsafe class DutyAutomationController
         }
     }
 
+    private uint ResolveAutoDutyLevelingBootstrapTerritory(uint fallbackTerritoryTypeId)
+    {
+        if ((condition[ConditionFlag.BoundByDuty] ||
+             (ContentsFinder.Instance() != null &&
+              ContentsFinder.Instance()->QueueInfo.QueueState == ContentsFinderQueueState.InContent)) &&
+            clientState.TerritoryType != 0)
+            return clientState.TerritoryType;
+
+        var player = objectTable.LocalPlayer;
+        if (player != null)
+        {
+            var currentLevelDuty = levelingDutyRequirements.FindHighestLevelEligibleDuty(
+                Math.Clamp((int)player.Level, 15, 100));
+            if (currentLevelDuty != null && currentLevelDuty.TerritoryTypeId != 0)
+                return currentLevelDuty.TerritoryTypeId;
+        }
+
+        return fallbackTerritoryTypeId;
+    }
+
     private bool TryRestartAutoDutyLeveling(uint territoryTypeId, out string message)
     {
         message = string.Empty;
         try
         {
-            var run = pluginInterface.GetIpcSubscriber<uint, int, bool, object>("AutoDuty.Run");
-            if (!run.HasFunction)
-            {
-                message = "AutoDuty.Run IPC is unavailable; AutoDuty remains stopped.";
+            if (!TryPrepareAutoDutyLevelingRecovery(out message))
                 return false;
-            }
 
-            // AutoDuty Stop clears active route helpers but does not clear its selected
-            // LevelingModeEnum. Run with the next level-eligible duty restarts the same
-            // configured Support/Trust duty mode and the existing leveling selection.
-            run.InvokeAction(territoryTypeId, 0, false);
-
+            var stopped = pluginInterface.GetIpcSubscriber<bool>("AutoDuty.IsStopped");
             var looping = pluginInterface.GetIpcSubscriber<bool>("AutoDuty.IsLooping");
-            if (!looping.HasFunction || !looping.InvokeFunc())
+            var run = pluginInterface.GetIpcSubscriber<uint, int, bool, object>("AutoDuty.Run");
+            var setConfig = pluginInterface.GetIpcSubscriber<string, object, object>("AutoDuty.SetConfig");
+            var getConfig = pluginInterface.GetIpcSubscriber<string, string>("AutoDuty.GetConfig");
+            var contentHasPath = pluginInterface.GetIpcSubscriber<uint, bool>("AutoDuty.ContentHasPath");
+
+            var isAlreadyLooping = looping.InvokeFunc();
+            var isStopped = stopped.InvokeFunc();
+            var bootstrapTerritory = ResolveAutoDutyLevelingBootstrapTerritory(territoryTypeId);
+            if (bootstrapTerritory == 0 || !contentHasPath.InvokeFunc(bootstrapTerritory))
             {
-                message = "AutoDuty.Run was dispatched, but AutoDuty.IsLooping did not become true.";
+                message = $"AutoDuty has no known leveling path for the current-level bootstrap territory ({bootstrapTerritory}). AutoDuty remains stopped.";
                 return false;
             }
 
-            message = $"AutoDuty Leveling restarted for territory {territoryTypeId}.";
-            log.Information("Restarted AutoDuty Leveling through AutoDuty.Run for territory {TerritoryType}.", territoryTypeId);
+            if (!isAlreadyLooping)
+            {
+                if (!isStopped)
+                {
+                    message = "AutoDuty is neither confirmed stopped nor looping. Refusing to dispatch a second Run command.";
+                    return false;
+                }
+
+                // AutoDuty.Run sets AutoDutyModeEnum=Looping, whose setter clears
+                // LevelingModeEnum. Pass a real current-level territory to bootstrap
+                // Plugin.Run, then restore the Leveling base mode immediately below.
+                run.InvokeAction(bootstrapTerritory, 0, false);
+            }
+
+            // IMPORTANT: do this after Run. AutoDuty's public Run IPC clears
+            // LevelingModeEnum before invoking Plugin.Run. The special "leveling"
+            // SetConfig path restores DutyMode.Support and LevelingMode.Support;
+            // AutoDuty's own loop then applies PreferTrustOverSupportLeveling and
+            // chooses Trust_Solo when its next duty is above level 70 and Trust can run.
+            setConfig.InvokeAction("leveling", "Support");
+
+            var dutyMode = getConfig.InvokeFunc("Meta.DutyModeEnum");
+            var trustPreference = getConfig.InvokeFunc("Meta.PreferTrustOverSupportLeveling");
+            var isLoopingAfterRestore = looping.InvokeFunc();
+            var isStoppedAfterRestore = stopped.InvokeFunc();
+            if (!isLoopingAfterRestore || isStoppedAfterRestore)
+            {
+                message = "AutoDuty Run/Leveling configuration was dispatched, but IsLooping/IsStopped did not confirm an active loop.";
+                return false;
+            }
+
+            if (!string.Equals(dutyMode, "Support", StringComparison.OrdinalIgnoreCase))
+            {
+                message = $"AutoDuty restarted, but its base DutyMode is '{dutyMode}' instead of Support. The gear exchange is complete; check AutoDuty's configuration.";
+                return false;
+            }
+
+            if (!bool.TryParse(trustPreference, out var preferTrust) || !preferTrust)
+            {
+                message = "AutoDuty restarted, but PreferTrustOverSupportLeveling is not enabled. AutoDuty may remain on Support above level 70.";
+                return false;
+            }
+
+            message = $"AutoDuty Leveling is running from its current-level duty bootstrap (territory {bootstrapTerritory}). Support is the base mode; AutoDuty retains responsibility for switching to Trust above level 70 when Trust can run.";
+            log.Information(
+                "Restored AutoDuty automatic Leveling through Run then SetConfig(leveling=Support). Bootstrap territory {TerritoryType}; current loop {AlreadyLooping}; PreferTrustOverSupportLeveling={PreferTrust}.",
+                bootstrapTerritory, isAlreadyLooping, preferTrust);
             return true;
         }
         catch (Exception ex)
         {
-            message = $"Could not restart AutoDuty Leveling: {ex.Message}";
-            log.Warning(ex, "Could not restart AutoDuty through its public Run IPC for territory {TerritoryType}.", territoryTypeId);
+            message = $"Could not restore AutoDuty automatic Leveling: {ex.Message}";
+            log.Warning(ex, "Could not restore AutoDuty automatic Leveling through Run/SetConfig.");
             return false;
         }
     }
@@ -1441,7 +1587,7 @@ internal sealed unsafe class DutyAutomationController
             intelligentFarmTargetPoetics = 0;
             intelligentFarmTargetReached = false;
             intelligentRepairInProgress = false;
-            AutoDutyGearStatus = "AutoDuty resumed after verified Intelligent Leveling gear upgrades.";
+            AutoDutyGearStatus = "AutoDuty automatic Leveling restored after verified gear upgrades. Support/Trust selection remains controlled by AutoDuty.";
             AutomaticLevelingStatus = reason;
             log.Information("Resumed AutoDuty after Intelligent Leveling verification: {Reason}", reason);
         }

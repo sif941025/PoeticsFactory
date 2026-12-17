@@ -182,7 +182,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.63 loaded. Both Intelligent Leveling and the manual AutoDuty gear bridge use AutoDuty.Stop, verify route/queue-helper shutdown and Duty Finder withdrawal before gear exchange, protect adaptive leveling gear Item 52439, then restart the existing Leveling mode through AutoDuty.Run.");
+        log.Information("Poetics Factory v0.0.64 loaded. Both Intelligent Leveling and the manual AutoDuty gear bridge use AutoDuty.Stop, verify route/queue-helper shutdown and Duty Finder withdrawal before gear exchange, protect adaptive leveling gear Item 52439, then restart the existing Leveling mode through AutoDuty.Run.");
     }
 
     /// <summary>

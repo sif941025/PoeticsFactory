@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.0.64] - 2026-12-17 (Testing)
+
+- Restore AutoDuty's own automatic Leveling strategy after Poetics gear preparation instead of exposing manual Support/Trust party choices.
+- Preflight Stop, Run, SetConfig, GetConfig, IsStopped, IsLooping and ContentHasPath IPCs before sending AutoDuty.Stop. If the installed AutoDuty cannot restore Leveling, do not stop it.
+- Restore with a current-level eligible bootstrap territory, call AutoDuty.Run, then call AutoDuty.SetConfig("leveling", "Support") after Run because Run clears LevelingMode. AutoDuty then retains responsibility for choosing Support or Trust based on its own level/Trust roster logic.
+- Read and enable AutoDuty's own PreferTrustOverSupportLeveling setting via SetConfig when needed, then verify the setting through GetConfig.
+- Preserve v0.0.63 queue handoff, queue-pop race guards and adaptive EXP gear Item 52439 protection.
+- Stable v0.0.52 unchanged. Build/package CI and in-game validation required.
+
+
 ## [0.0.63] - 2026-12-17 (Testing)
 
 - Fix the remaining manual AutoDuty gear-exchange path: it now uses the full AutoDuty.Stop IPC instead of `/ad pause`, waits for the route and QueueHelper to stop, and waits for Duty Finder queue withdrawal before opening vendor workflows.
