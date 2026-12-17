@@ -219,13 +219,30 @@ internal sealed unsafe class ExchangeProfileManager
 
         for (var arrayIndex = 0; arrayIndex < equipped->Size; arrayIndex++)
         {
-            var inventoryItem = equipped->Items[arrayIndex];
-            var itemId = NormalizeItemId(inventoryItem.GetItemId());
-            if (itemId == 0)
+            var inventoryItem = &equipped->Items[arrayIndex];
+            var nativeSlotIndex = (int)inventoryItem->Slot;
+            if (!activeSlotIndices.Contains(nativeSlotIndex))
                 continue;
 
-            var nativeSlotIndex = (int)inventoryItem.Slot;
-            if (!activeSlotIndices.Contains(nativeSlotIndex))
+            // EquippedItems may contain a symbolic reference to the real inventory
+            // item. Resolve every link before reading the item ID; GetItemId then
+            // applies HQ / item flags to the underlying item.
+            var resolvedItem = inventoryItem;
+            var symbolicDepth = 0;
+            while (resolvedItem != null && resolvedItem->IsSymbolic && symbolicDepth < 4)
+            {
+                resolvedItem = resolvedItem->GetLinkedItem();
+                symbolicDepth++;
+            }
+
+            if (resolvedItem == null || resolvedItem->IsSymbolic)
+            {
+                return Reject(
+                    $"Could not resolve the equipped item link for native slot {nativeSlotIndex} from container index {arrayIndex}. Refusing to calculate a potentially incorrect average.");
+            }
+
+            var itemId = NormalizeItemId(resolvedItem->GetItemId());
+            if (itemId == 0)
                 continue;
 
             if (!equippedItemIdsBySlot.TryAdd(nativeSlotIndex, itemId))
