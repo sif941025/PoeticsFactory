@@ -336,7 +336,8 @@ internal sealed unsafe class DutyAutomationController
                     resumeTerritory = target?.TerritoryTypeId ?? 0;
                 }
 
-                if (resumeTerritory == 0 || !TryRestartAutoDutyLeveling(resumeTerritory, out var restartMessage))
+                var restartMessage = "Could not determine the next Leveling duty.";
+                if (resumeTerritory == 0 || !TryRestartAutoDutyLeveling(resumeTerritory, out restartMessage))
                 {
                     AutoDutyGearStatus = resumeTerritory == 0
                         ? "Could not determine the next Leveling duty; AutoDuty remains stopped."
@@ -1037,7 +1038,7 @@ internal sealed unsafe class DutyAutomationController
         message = string.Empty;
         try
         {
-            var run = pluginInterface.GetIpcSubscriber<uint, int, bool>("AutoDuty.Run");
+            var run = pluginInterface.GetIpcSubscriber<uint, int, bool, object>("AutoDuty.Run");
             if (!run.HasFunction)
             {
                 message = "AutoDuty.Run IPC is unavailable; AutoDuty remains stopped.";
@@ -1262,7 +1263,8 @@ internal sealed unsafe class DutyAutomationController
                 ? intelligentTargetDuty
                 : levelingDutyRequirements.FindHighestLevelEligibleDuty(Math.Min((int)player.Level + 1, 100));
             var territoryTypeId = latestDuty?.TerritoryTypeId ?? intelligentResumeTerritoryTypeId;
-            if (territoryTypeId == 0 || !TryRestartAutoDutyLeveling(territoryTypeId, out var restartMessage))
+            var restartMessage = "Could not determine the next AutoDuty Leveling territory.";
+            if (territoryTypeId == 0 || !TryRestartAutoDutyLeveling(territoryTypeId, out restartMessage))
             {
                 FailIntelligentLeveling(
                     territoryTypeId == 0
