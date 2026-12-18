@@ -5,7 +5,7 @@
 - Add optional Skippy integration for multiplayer Party Finder safety through its read-only `Skippy.IsEnabled` / `Skippy.GetConfig` IPC and documented `/skippy off` / `/skippy on` commands.
 - Persist the original enabled state, verify Skippy is disabled before accepting a multiplayer duty, and restore it after leaving only when it was previously enabled. The restoration lease survives plugin reloads.
 - If Skippy is absent, keep the native GroupManager cutscene gate. If it is present but IPC/command state cannot be verified, keep BossMod combat locked.
-- Add a Leveling-tab setting/status panel and recommend Skippy as an optional plugin.
+- Add a Gear-tab setting/status panel and recommend Skippy as an optional plugin.
 - Conservatively apply to every Party Finder group with multiple human players, including premade groups, because the public party API cannot reliably distinguish matched vs premade.
 - Increase cutscene-clear grace to 3 seconds and re-check party state immediately before BossMod combat unlock. Stable remains unchanged.
 
