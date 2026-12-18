@@ -6,8 +6,8 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Public Beta:** `v0.0.72` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
-[Download Poetics Factory v0.0.72 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.72/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.72)
+**Public Beta:** `v0.0.74` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
+[Download Poetics Factory v0.0.74 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.74/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.74)
 
 **v0.0.68 Gear weapon visibility fix:** restored the missing Level 90 Credendum weapons and Paladin shield to the supported Poetics Item ID catalogue. The Gear tab now has a combined **Weapons (Main Hand + Off Hand / Shield)** filter, while retaining each individual slot filter.
 
@@ -19,7 +19,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
-**Plugin collection:** [SIF Shifts website](https://sif941025.github.io/GuildhestLooper/) · [Guildhest Looper source](https://github.com/sif941025/GuildhestLooper) · [Poetics Factory product page](https://sif941025.github.io/GuildhestLooper/poetics-factory/)
+**SIF Shifts collection:** [Product website](https://sif941025.github.io/GuildhestLooper/) · [FFXIV Launcher Enhancer](https://github.com/sif941025/FFXIVLauncherEnhancer) · [Enhancer product page](https://sif941025.github.io/GuildhestLooper/launcher-enhancer/) · [Guildhest Looper](https://github.com/sif941025/GuildhestLooper)
 
 > Third-party community plugin; not affiliated with Square Enix. Automated gameplay may be subject to the game's rules and plugin policies. Use at your own discretion.
 
@@ -27,8 +27,8 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 
 | Plugin | Purpose | Current channel |
 |---|---|---|
-| [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory (Beta)** | The Porta Decumana Poetics farming and AutoDuty gear handoff | Public Beta `v0.0.72` |
+| [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.17` |
+| **Poetics Factory (Beta)** | The Porta Decumana Poetics farming and AutoDuty gear handoff | Public Beta `v0.0.74` |
 
 ## Features
 
@@ -63,7 +63,7 @@ Plugins must be enabled and loaded; merely installed is not sufficient.
 
 ## Public Beta and Dalamud installation
 
-Poetics Factory v0.0.72 is distributed as a public Beta through the SIF Shifts shared Dalamud custom repository. It is a pre-release build, not a stable release. Players can also download the ZIP directly from the Beta release link above. The public Beta includes optional Skippy cutscene-safety integration; because Skippy only exposes read-only configuration IPC, Poetics Factory pauses the whole plugin for covered duties and restores it afterwards. v0.0.72 also fixes the Commence gate and limits VNAV to one initial approach per duty, leaving combat movement to BossMod.
+Poetics Factory v0.0.74 is distributed as a public Beta through the SIF Shifts shared Dalamud custom repository. It is a pre-release build, not a stable release. Players can also download the ZIP directly from the Beta release link above. The public Beta includes optional Skippy cutscene-safety integration; because Skippy only exposes read-only configuration IPC, Poetics Factory pauses the whole plugin for covered duties and restores it afterwards. v0.0.74 also fixes the Commence gate and limits VNAV to one initial approach per duty, leaving combat movement to BossMod.
 
 ## Install in Dalamud (shared custom repository)
 
@@ -79,7 +79,7 @@ Repository URL:
 
 Both SIF Shifts plugins use the same custom repository URL.
 
-> **Beta notice:** AutoDuty handoff, equipped-item verification, Party Finder auto-confirmation and BossMod/VNAV movement ownership still require live FFXIV testing. v0.0.72 uses VNAV only before combat; if combat starts before reaching Boss range, VNAV stops immediately and BossMod controls movement thereafter, including dodges and knockbacks. Skippy is temporarily disabled only when public-party protection is required. Report the exact plugin version shown in the window and include the complete Poetics Factory diagnostic when reporting problems.
+> **Beta notice:** AutoDuty handoff, equipped-item verification, Party Finder auto-confirmation and BossMod/VNAV movement ownership still require live FFXIV testing. v0.0.74 uses VNAV only before combat; if combat starts before reaching Boss range, VNAV stops immediately and BossMod controls movement thereafter, including dodges and knockbacks. Skippy is temporarily disabled only when public-party protection is required. Report the exact plugin version shown in the window and include the complete Poetics Factory diagnostic when reporting problems.
 
 ## Commands
 
