@@ -302,13 +302,6 @@ internal sealed class SkippyIntegration : IDisposable
         nextPollUtc = DateTime.MinValue;
     }
 
-  catch (Exception ex)
-        {
-            Status = "Public duty ended, but Skippy could not be restored. Check /skippy manually.";
-            log.Warning(ex, "Failed to restore Skippy after public duty.");
-        }
-    }
-
     public void Dispose()
     {
         // Restore lease is persisted before the Skippy toggle. A later plugin
