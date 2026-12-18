@@ -766,3 +766,15 @@
 - API references checked against the current FFXIVClientStructs and Dalamud API 15 documentation: `LimitBreakController.BarCount/BarUnits/CurrentUnits/IsPvP/GetActionId`, `ActionManager.GetActionStatus/UseAction`, `IPlayerCharacter.Address/ClassJob`, `IBattleChara.IsCasting/CastActionId`, and `IDataManager.GetExcelSheet`.
 - Important limitation: BossMod does not expose a public "currently dodging" state through the IPC this plugin uses. The movement-quiet check is a conservative proxy, not a guarantee that every dodge has ended. Live-client testing must verify the Ultima cast row resolves as expected, phase transition detection, LB action targeting and behavior in both Duty Support and Party Finder.
 - Public Beta build/release is pending the Windows .NET 10 / Dalamud API 15 workflow. Do not claim in-game validation until the user tests it.
+
+### 2026-12-19 — v0.0.74 fix automatic melee LB blocked by Duty Finder state
+
+- User supplied an in-game screenshot from The Porta Decumana while playing Dragoon. The Boss was targetable at 46.9% HP; auto melee LB was enabled, but the plugin status read: `Automatic melee Limit Break is scoped to The Porta Decumana only.`
+- This proves the controller returned at the duty-scope guard before it checked melee job, combat, BossMod ownership, movement stability or LB gauge.
+- Root cause in v0.0.73: the scope guard required `clientState.IsLoggedIn && condition[BoundByDuty] && TerritoryType == 348`. The main automation's in-duty detection elsewhere explicitly accepts `ContentsFinder.QueueInfo.QueueState == InContent` as an alternative to `BoundByDuty`, so the two checks could disagree during an active Duty Finder/Party Finder instance.
+- Replace the strict `BoundByDuty` requirement with `IDutyState.ContentFinderCondition.RowId == 830` for The Porta Decumana, plus exact `IClientState.TerritoryType == 348` as fallback. The scope remains restricted to the exact duty/territory, not all duties.
+- Improve diagnostics by showing current ContentFinderCondition row ID and TerritoryType when out of scope, and showing the filled/maximum LB bar count while waiting for the first bar.
+- Correct the settings UI text from 'full LB3 gauge' to 'full party-size gauge (LB2 in this four-player duty)'.
+- Retain the 3-second attempt throttle, 900 ms movement-stability guard, BossMod combat ownership check, shared-gauge acknowledgement and pending-action latch.
+- Screenshot shows player as Dragoon in The Porta Decumana, targetable Boss at 46.9% HP. User was testing Party Duty Finder mode.
+- Windows .NET 10 / Dalamud API 15 CI and live test pending. Verify the status advances beyond the scope message to role/gauge readiness, then verify phase-one LB and phase-two LB timing.
