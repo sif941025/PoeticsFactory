@@ -710,9 +710,9 @@
 - Implemented integration in `SkippyIntegration.cs`: read and save original enabled state via IPC; persist a restore lease in Poetics Factory config; issue `/skippy off` before auto-accepting a multiplayer Party Finder duty; verify `Skippy.IsEnabled=false` and wait one second; keep it disabled during duty; after leaving and a two-second grace, issue `/skippy on` only if it was enabled before. Restoration lease survives plugin reloads.
 - Skippy is paused as a whole during the run, not just one category, because current public IPC has no configuration write endpoint. Original skip-category choices remain stored in Skippy and become effective again when it is re-enabled.
 - If Skippy is absent, continue native GroupManager party-cutscene detection. If installed but IPC/command cannot be queried or disabled state verified, keep BossMod combat locked.
-- Dalamud `IPartyList` does not expose a reliable public flag distinguishing random Duty Finder groups from premade groups. Apply conservatively to all Party Finder duties with more than one human player, including premades; this is configurable in the Leveling tab.
+- Dalamud `IPartyList` does not expose a reliable public flag distinguishing random Duty Finder groups from premade groups. Apply conservatively to all Party Finder duties with more than one human player, including premades; this is configurable in the Gear tab.
 - Added final party-state recheck immediately before BossMod combat release and increased stable cutscene-clear wait to three seconds.
-- Added Leveling-tab setting/status and Skippy/Hako installation recommendation. Version bumped to v0.0.69. Windows build and live-client testing pending.
+- Added Gear-tab setting/status and Skippy/Hako installation recommendation. Version bumped to v0.0.69. Windows build and live-client testing pending.
 
 
 ### 2026-12-19 — v0.0.69 Public Beta build and Dalamud distribution completed
