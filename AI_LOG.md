@@ -713,3 +713,23 @@
 - Dalamud `IPartyList` does not expose a reliable public flag distinguishing random Duty Finder groups from premade groups. Apply conservatively to all Party Finder duties with more than one human player, including premades; this is configurable in the Leveling tab.
 - Added final party-state recheck immediately before BossMod combat release and increased stable cutscene-clear wait to three seconds.
 - Added Leveling-tab setting/status and Skippy/Hako installation recommendation. Version bumped to v0.0.69. Windows build and live-client testing pending.
+
+
+### 2026-12-19 — v0.0.69 Public Beta build and Dalamud distribution completed
+
+- Final Skippy integration source build commit: `c42f8416c2ed80e60bf8693c4dc61d79294dc5ca`.
+- Windows .NET 10 / Dalamud API 15 build and package verification succeeded in workflow run `50388943065`: Restore and build, package version verification, testing ZIP upload, Testing tag update and Testing Release all passed.
+- Dedicated public Beta workflow run `50389179501` completed successfully: Windows build, package/manifest version verification, artifact upload and public GitHub prerelease publication all passed.
+- Public Beta release: **Poetics Factory v0.0.69 Beta** — https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.69
+- Public Beta ZIP: https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.69/poetics-factory-latest.zip (164,635 bytes).
+- Testing ZIP: https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.69/poetics-factory-latest.zip (164,607 bytes).
+- Updated shared Dalamud custom repository `sif941025/GuildhestLooper/main/pluginmaster.json` in commit `10c0c7f73c05d17926506af8159e7c910b2e8dbd`: `AssemblyVersion=0.0.69.0`, name `Poetics Factory (Beta)`, regular `DownloadLinkInstall` / `DownloadLinkUpdate` now point to the public Beta ZIP, `IsTestingExclusive=false`, and the Testing asset remains separately available. Raw manifest verified at https://raw.githubusercontent.com/sif941025/GuildhestLooper/main/pluginmaster.json.
+- Mirror validation completed successfully in run `50389570498`; public product/home page deployment succeeded in run `50389632039`. Website pages and legacy mirror README now show v0.0.69 and its Skippy safety feature.
+- The feature is available through the SIF Shifts custom Dalamud repository; this is not an accepted entry in the official Dalamud mainline repository. Existing custom-repository users can update through `/xlplugins`; new users add the SIF Shifts repository once under `/xlsettings` → Experimental → Custom Plugin Repositories.
+- Skippy installation recommendation: Hako repository `https://raw.githubusercontent.com/BoxuChan/Hako/main/repo.json`; source https://github.com/BoxuChan/Skippy.
+- Implementation details: Skippy public IPC is read-only. Poetics Factory saves whether Skippy was enabled, issues documented `/skippy off` before allowing a multiplayer Party Finder Commence, verifies `Skippy.IsEnabled=false` and a one-second hook-disable grace, monitors it during the duty, then after duty exit plus two seconds restores with `/skippy on` only when originally enabled. The restoration lease is persisted to survive Poetics Factory reloads.
+- Because no reliable public Dalamud API flag distinguishes random matchmaking from a pre-made light party, the safety is applied conservatively to every Party Finder group with more than one human player, including premades. This limitation is disclosed in the UI and README.
+- Since Skippy has no public configuration-write IPC, the integration temporarily disables the whole Skippy plugin rather than changing only a cutscene category. The user's saved category selections are not modified; they become active again when Skippy is re-enabled.
+- If Skippy is not installed, the existing native GroupManager party cutscene gate remains active. If Skippy is detected but the IPC/command cannot be queried or the disabled state cannot be verified, the integration does not release BossMod combat.
+- The Leveling UI has a default-enabled checkbox to turn the Skippy safety off and a live status line. Party cutscene-clear grace was increased to three seconds, with another party-state read immediately before BossMod combat unlock.
+- **Live-client verification remains pending.** CI success confirms API 15 compilation and packaging, not that Skippy command dispatch, queue-pop timing, hook shutdown, restoration and party cutscene synchronization behave correctly in-game. Test with Skippy originally enabled and disabled, test with Skippy absent, test a multi-human matched group, and test a pre-made group (which is conservatively included).
