@@ -213,7 +213,7 @@ internal sealed class MainWindow : Window
         if (ImGui.Checkbox("Automatically use melee Limit Break in The Porta Decumana", ref autoMeleeLimitBreak))
             automation.AutoMeleeLimitBreakEnabled = autoMeleeLimitBreak;
         ImGui.TextDisabled(automation.AutoMeleeLimitBreakStatus);
-        ImGui.TextWrapped("Phase one: use the highest available melee LB once at least one bar is ready. Phase two: hold LB until Ultima's hard-enrage cast and the full LB3 gauge. The controller retries no more than once every 3 seconds and waits for player movement to settle before sending the action.");
+        ImGui.TextWrapped("Phase one: use the highest available melee LB once at least one bar is ready. Phase two: hold LB until Ultima's hard-enrage cast and the full party-size gauge (LB2 in this four-player duty). The controller retries no more than once every 3 seconds and waits for player movement to settle before sending the action.");
 
         if (ImGui.CollapsingHeader("Duty automation details"))
         {
