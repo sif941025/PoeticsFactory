@@ -3,14 +3,14 @@ name: Publish Poetics Factory Beta
 on:
   push:
     branches:
-      - beta/poetics-factory-v0.0.72
+      - beta/poetics-factory-v0.0.73
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: poetics-factory-beta-v0.0.72
+  group: poetics-factory-beta-v0.0.73
   cancel-in-progress: false
 
 jobs:
@@ -62,18 +62,18 @@ jobs:
       - name: Upload beta package artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.72-Beta
+          name: PoeticsFactory-v0.0.73-Beta
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
       - name: Publish public Beta release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: beta-v0.0.72
-          name: Poetics Factory v0.0.72 Beta
+          tag_name: beta-v0.0.73
+          name: Poetics Factory v0.0.73 Beta
           target_commitish: ${{ github.sha }}
           body: |
-            # Poetics Factory v0.0.72 Beta
+            # Poetics Factory v0.0.73 Beta
 
             Public beta release for players installing through the SIF Shifts Dalamud custom repository.
 
@@ -87,11 +87,13 @@ jobs:
             - Only block Commence when Skippy public-duty protection is actually required and still unverified.
             - Run VNAV only before combat begins. If the game enters InCombat before the initial approach reaches range, stop the current VNAV route and hand control to BossMod immediately; VNAV stays disabled for the rest of the duty.
             - After combat has started, never re-path to the Boss during dodges, knockbacks, distance changes or later Boss phases; restore BossMod after the party safety gate instead.
+            - Optional automatic melee Limit Break in The Porta Decumana: spend available LB during the first phase, then reserve LB3 for the phase-two Ultima hard-enrage cast.
+            - Limit Break attempts are throttled to one every three seconds, wait for BossMod to own movement, and require the player's position to settle before dispatch.
             - Adaptive leveling EXP gear protection (Item 52439).
             - Existing Poetics farming, multi-vendor exchange and queue handling.
 
             ## Beta notice
-            This is an experimental public beta, not a stable release. The AutoDuty handoff and equipped-item detection still require live-client verification. Please report the exact plugin version shown in the window and attach the full diagnostic message when reporting an issue.
+            This is an experimental public beta, not a stable release. The AutoDuty handoff, equipped-item detection and automatic melee Limit Break behavior still require live-client verification. Please report the exact plugin version shown in the window and attach the full diagnostic message when reporting an issue.
 
           files: poetics-factory-latest.zip
           overwrite_files: true
