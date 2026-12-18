@@ -16,7 +16,6 @@ namespace PoeticsFactory;
 /// </summary>
 internal sealed class SkippyIntegration : IDisposable
 {
-    private readonly IDalamudPluginInterface pluginInterface;
     private readonly PluginConfiguration configuration;
     private readonly ICommandManager commandManager;
     private readonly IPluginLog log;
@@ -29,6 +28,7 @@ internal sealed class SkippyIntegration : IDisposable
     private uint publicDutyTerritory;
     private bool publicDutySafetyRequired;
     private bool safeForPublicDuty;
+    private bool restorePendingAfterUnload;
     private DateTime nextPollUtc = DateTime.MinValue;
     private DateTime safetyRequestedAtUtc = DateTime.MinValue;
 
@@ -39,26 +39,10 @@ internal sealed class SkippyIntegration : IDisposable
 
     public SkippyIntegration(
         IDalamudPluginInterface pluginInterface,
-        PluginConfiguration configuration,
-        IPluginLog log)
-    {
-        this.pluginInterface = pluginInterface;
-        this.configuration = configuration;
-        this.log = log;
-        commandManager = pluginInterface.GetIpcSubscriber<ICommandManager>("Skippy.__unused") is { } 
-            ? throw new InvalidOperationException("Unexpected Skippy IPC bootstrap.")
-            : throw new InvalidOperationException("ICommandManager must be passed by the plugin constructor.");
-        isEnabled = pluginInterface.GetIpcSubscriber<bool>("Skippy.IsEnabled");
-        getConfig = pluginInterface.GetIpcSubscriber<Dictionary<string, bool>>("Skippy.GetConfig");
-    }
-
-    public SkippyIntegration(
-        IDalamudPluginInterface pluginInterface,
         ICommandManager commandManager,
         PluginConfiguration configuration,
         IPluginLog log)
     {
-        this.pluginInterface = pluginInterface;
         this.commandManager = commandManager;
         this.configuration = configuration;
         this.log = log;
@@ -74,8 +58,6 @@ internal sealed class SkippyIntegration : IDisposable
     {
         if (!isLoggedIn)
         {
-            // Keep a safety lease across a logout while in-duty state was active.
-            // The next login poll decides whether restoration is safe.
             if (!sawPublicDuty)
                 nextPollUtc = DateTime.MinValue;
             return;
@@ -269,9 +251,14 @@ internal sealed class SkippyIntegration : IDisposable
 
     public void Dispose()
     {
-        // Do not restore cutscene-skipping hooks while still inside a duty.
-        // The next login/territory poll restores only after the duty has ended.
+        // Do not switch Skippy back on while the player is still inside a public duty.
         if (ownsTemporaryDisable && !sawPublicDuty)
             RestoreAfterPublicDuty();
+
+        if (ownsTemporaryDisable && sawPublicDuty)
+        {
+            restorePendingAfterUnload = true;
+            log.Warning("Poetics Factory unloaded during a public duty. Skippy remains disabled; re-enable it manually after leaving the duty.");
+        }
     }
 }

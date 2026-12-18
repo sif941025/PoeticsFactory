@@ -52,6 +52,7 @@ internal sealed unsafe class DutyAutomationController
     private readonly PoeticsBalanceReader poeticsBalance;
     private readonly ExchangeProfileManager exchangeProfiles;
     private readonly LevelingDutyRequirementCatalog levelingDutyRequirements;
+    private readonly SkippyIntegration skippyIntegration;
 
     private bool enabled;
     private FarmingMode activeMode;
@@ -203,6 +204,7 @@ internal sealed unsafe class DutyAutomationController
         PoeticsBalanceReader poeticsBalance,
         ExchangeProfileManager exchangeProfiles,
         LevelingDutyRequirementCatalog levelingDutyRequirements,
+        SkippyIntegration skippyIntegration,
         IDalamudPluginInterface pluginInterface,
         ICommandManager commandManager,
         Action saveConfiguration)
@@ -223,6 +225,7 @@ internal sealed unsafe class DutyAutomationController
         this.poeticsBalance = poeticsBalance;
         this.exchangeProfiles = exchangeProfiles;
         this.levelingDutyRequirements = levelingDutyRequirements;
+        this.skippyIntegration = skippyIntegration;
         this.saveConfiguration = saveConfiguration;
     }
 
@@ -2418,6 +2421,14 @@ internal sealed unsafe class DutyAutomationController
 
     private void UpdateBossPhaseApproach(DateTime now)
     {
+        var humanPartyCount = partyList.Count(member => member.ContentId != 0);
+        skippyIntegration.EnsureSafeForPartyDuty(
+            clientState.IsLoggedIn,
+            clientState.TerritoryType,
+            condition[ConditionFlag.BoundByDuty],
+            humanPartyCount,
+            out var skippySafetyMessage);
+
         var partyState = ReadPartyCutsceneState();
         if (!partyState.IsReady)
         {
@@ -2702,6 +2713,15 @@ internal sealed unsafe class DutyAutomationController
     {
         if (phaseBossTargetId != boss.GameObjectId)
             return;
+
+        if (skippyIntegration.IsPublicDutySafetyRequired && !skippyIntegration.IsSafeForPublicDuty)
+        {
+            if (!TrySuppressBossModForApproach(out var suppressMessage))
+                Status = $"Could not pause BossMod while Skippy safety was being checked: {suppressMessage}";
+            else
+                Status = $"Waiting for Skippy public-duty safety: {skippyIntegration.Status}";
+            return;
+        }
 
         var player = objectTable.LocalPlayer;
         if (player == null)

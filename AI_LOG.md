@@ -701,3 +701,16 @@
 - Gear UI now exposes a combined Weapons filter for MainHand and OffHand/Shield. Existing Main Hand and Off Hand/Shield filters remain. Search results still pass the existing strict Poetics whitelist and vendor routing; non-Poetics weapons are not made purchasable by this change.
 - Stable release channel is unchanged. The SIF Shifts custom Dalamud repository manifest and website are being updated to point regular Install/Update at public Beta v0.0.68; no Testing opt-in is required.
 - In-game verification remains pending: verify Credendum weapons appear for multiple jobs at Gear Level 90 and that the Weapons filter returns both weapon and Paladin shield entries. Also confirm a checked item routes to Cihanti and remains protected against duplicate owned copies.
+
+
+### 2026-12-19 — v0.0.69 Skippy public-party cutscene safety integration
+
+- Verified BoxuChan/Skippy public source, README, Config and IPC implementation.
+- Public Skippy IPC is read-only: `Skippy.IsEnabled`, `Skippy.GetSkippedCategories`, `Skippy.GetConfig`. No config setter IPC exists.
+- Verified documented `/skippy off` and `/skippy on` commands. Integration will save original master enabled state, disable Skippy during random public duties, verify with IPC, and restore only if previously enabled.
+- Skippy's per-category settings are not changed; however, disabling the plugin master switch temporarily disables all Skippy skip categories. This is the only documented control surface.
+- Added default-on setting `SkippyPublicDutySafetyEnabled` and settings UI.
+- Wired the safety check before party Boss approach and at final BossMod release. If Skippy is unavailable or disable cannot be verified, combat remains suppressed.
+- NPC Duty Support is excluded.
+- Release blockers: identify four-person premade parties and keep Skippy enabled for them; review unload/reload recovery; compile under Dalamud API 15; live test IPC-present/missing and random duty entry/exit before release.
+- No v0.0.69 CI run or public Beta release yet.

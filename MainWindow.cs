@@ -526,6 +526,17 @@ internal sealed class MainWindow : Window
             ImGui.TextColored(WarningColor, "This spends Poetics on every missing item in your selected list.");
         }
 
+        if (ImGui.CollapsingHeader("Skippy public-party cutscene safety"))
+        {
+            var enabled = configuration.SkippyPublicDutySafetyEnabled;
+            if (ImGui.Checkbox("Automatically disable Skippy for random public parties", ref enabled))
+            {
+                configuration.SkippyPublicDutySafetyEnabled = enabled;
+                saveConfiguration();
+            }
+            ImGui.TextWrapped("Recommended: when Party Duty Finder enters a duty with strangers (not a premade party of four), Poetics Factory temporarily disables Skippy so everyone can finish cutscenes. It restores Skippy after leaving the duty. Requires Skippy to be installed and its public IPC to respond.");
+        }
+
         if (ImGui.CollapsingHeader("Stylist gearset integration"))
         {
             var autoStylist = configuration.AutoRefreshGearsetsWithStylist;

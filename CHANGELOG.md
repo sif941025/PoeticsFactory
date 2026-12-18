@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.69] - 2026-12-19 (Beta)
+
+- Add an optional Skippy public-party cutscene-safety integration. During random Party Duty Finder runs, Poetics Factory reads Skippy's documented state IPC, temporarily disables Skippy through `/skippy off`, and verifies the disabled state before allowing BossMod combat handoff.
+- Restore Skippy through `/skippy on` only if it was enabled before the temporary disable. No Skippy configuration keys are changed.
+- If Skippy is not detected or safety cannot be verified, the BossMod combat release remains blocked.
+- Solo/NPC Duty Support is not subject to the Skippy requirement. Native party cutscene flag detection remains active.
+- This is experimental and requires live testing with Skippy 2.2.5+.
+
+
 ## [0.0.68] - 2026-12-19 (Public Beta)
 
 - Fix missing Level 90 Credendum weapons in the Gear planner by adding the direct-Poetics weapon/shield Item IDs 38691, 40090-40109 and 43632, alongside the existing 40110-40164 armor/accessory IDs.

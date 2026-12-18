@@ -10,6 +10,7 @@ internal sealed class PluginConfiguration : IPluginConfiguration
     public FarmingMode SelectedFarmingMode { get; set; } = FarmingMode.NpcSupport;
     public bool AutoAcceptDutyPop { get; set; } = true;
     public bool AutoRefreshGearsetsWithStylist { get; set; } = false;
+    public bool SkippyPublicDutySafetyEnabled { get; set; } = true;
     public int RequeueDelaySeconds { get; set; } = 3;
     public bool AutoCommendationEnabled { get; set; } = true;
     public bool EntryMessageEnabled { get; set; } = true;

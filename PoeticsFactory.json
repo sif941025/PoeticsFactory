@@ -2,12 +2,12 @@
   "Author": "SIF Shifts",
   "Name": "Poetics Factory",
   "InternalName": "PoeticsFactory",
-  "AssemblyVersion": "0.0.68.0",
-  "Description": "Public Beta Poetics farming with complete augmented Poetics weapon catalogue, combined Weapons filtering, AutoDuty natural Leveling handoff and equipped-item verification.",
+  "AssemblyVersion": "0.0.69.0",
+  "Description": "Public Beta with Poetics weapon catalogue, AutoDuty Leveling handoff and optional Skippy public-party cutscene safety.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "RepoUrl": "https://github.com/sif941025/PoeticsFactory",
-  "Punchline": "Browse all supported Poetics weapons and gear, exchange upgrades, and resume AutoDuty Leveling.",
+  "Punchline": "Protect public-party cutscenes while automating Poetics gear upgrades.",
   "Tags": [
     "utility",
     "duty"
