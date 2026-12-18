@@ -19,6 +19,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly IFramework framework;
     private readonly IDutyState dutyState;
     private readonly IClientState clientState;
+    private readonly ICondition condition;
     private readonly WindowSystem windowSystem = new("PoeticsFactory");
     private readonly PluginConfiguration configuration;
     private readonly DependencyMonitor dependencies;
@@ -58,6 +59,7 @@ public sealed class Plugin : IDalamudPlugin
         this.framework = framework;
         this.clientState = clientState;
         this.dutyState = dutyState;
+        this.condition = condition;
 
         configuration = pluginInterface.GetPluginConfig() as PluginConfiguration ?? new PluginConfiguration();
         configuration.AutoDutyLevelingModeConfirmed = false; // Reconfirm this runtime mode on every plugin load.
