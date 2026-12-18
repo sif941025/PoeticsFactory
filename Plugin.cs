@@ -177,6 +177,7 @@ public sealed class Plugin : IDalamudPlugin
             objectTable,
             targetManager,
             clientState,
+            dutyState,
             dataManager,
             log,
             commendation,
