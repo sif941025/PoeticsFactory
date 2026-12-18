@@ -3,7 +3,7 @@ name: Build and publish Poetics Factory testing build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, beta/poetics-factory-v0.0.73]
     paths:
       - "**"
       - ".github/workflows/poetics-factory-testing.yml"
@@ -61,9 +61,9 @@ jobs:
       - name: Publish testing release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: poetics-v${{ steps.version.outputs.value }}
+          tag_name: testing-v${{ steps.version.outputs.value }}
           name: Poetics Factory v${{ steps.version.outputs.value }} (Testing)
-          target_commitish: main
+          target_commitish: ${{ github.sha }}
           body_path: CHANGELOG.md
           files: poetics-factory-latest.zip
           prerelease: true
