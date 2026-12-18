@@ -4,7 +4,7 @@
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-17 (Asia/Taipei)**
+> Last updated: **2026-12-19 (Asia/Taipei)**
 
 ---
 
@@ -733,3 +733,21 @@
 - If Skippy is not installed, the existing native GroupManager party cutscene gate remains active. If Skippy is detected but the IPC/command cannot be queried or the disabled state cannot be verified, the integration does not release BossMod combat.
 - The Leveling UI has a default-enabled checkbox to turn the Skippy safety off and a live status line. Party cutscene-clear grace was increased to three seconds, with another party-state read immediately before BossMod combat unlock.
 - **Live-client verification remains pending.** CI success confirms API 15 compilation and packaging, not that Skippy command dispatch, queue-pop timing, hook shutdown, restoration and party cutscene synchronization behave correctly in-game. Test with Skippy originally enabled and disabled, test with Skippy absent, test a multi-human matched group, and test a pre-made group (which is conservatively included).
+
+
+### 2026-12-19 — v0.0.71 Public Beta: Skippy Commence gate and VNAV combat movement fix
+
+- Live v0.0.70 screenshot showed Duty Ready open, Commence available and Auto-accept duty checked, but status remained `Waiting for Skippy cutscene safety before commencing`.
+- Root cause: two Party Finder safety guards in `DutyAutomationController.Update` and `TryAcceptDutyPop` checked only `!IsSafeForPublicDuty`. `SkippyIntegration.EnsureSafeForPartyDuty` intentionally leaves this value false when `IsPublicDutySafetyRequired=false` (for example, safety disabled or the detected party is outside its scope), so those guards could block auto-confirm even though Skippy protection was not applicable.
+- Fixed both gates to block only when `IsPublicDutySafetyRequired && !IsSafeForPublicDuty`. When safety is required, it remains fail-closed until Skippy is verified disabled. Existing original-state save/restore, native cutscene gate, and BossMod safety behavior remain.
+- Compared the native Duty Finder ready-button flow with Guildhest Looper. Retained the v0.0.70 Party Finder retry path (500 ms interval, up to five seconds/10 attempts), live addon/button re-fetch, owning ButtonClick validation, initialized `AtkEventData`, and queue-state/area-transition acknowledgement.
+- User reported that VNAV kept moving back toward the Boss during combat and could interrupt BossMod dodges/mechanics.
+- Root cause: `UpdateVnavBossApproach` cleared `vnavApproachCompleted` whenever player-to-Boss distance exceeded `stopRange + 2f`, so mechanics, knockbacks or dodges could trigger another VNAV route request.
+- v0.0.71 adds a duty-wide `vnavInitialApproachCompletedThisDuty` latch. VNAV performs one initial Boss approach; after BossMod receives movement/action control, distance changes, dodges, knockbacks, target changes and later phase/cutscene gates cannot re-enable VNAV pathing. Later safety gates pause BossMod as before, then restore BossMod without another VNAV approach. The latch resets only with the duty/automation lifecycle.
+- Source branch: `beta/poetics-factory-v0.0.71`; source commit: `4c7bbbbce8a97b21d87966af74f376891f496f83`.
+- Windows .NET 10 / Dalamud API 15 Beta publish run `50396988511` succeeded. Testing build/package/release run `50396988726` succeeded.
+- Public Beta: https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.71. ZIP: https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.71/poetics-factory-latest.zip (166,044 bytes).
+- Testing Release: https://github.com/sif941025/PoeticsFactory/releases/tag/testing-v0.0.71. ZIP: https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.71/poetics-factory-latest.zip (166,044 bytes).
+- Shared SIF Shifts repository manifest, bilingual product page, home release link and README updated in GuildhestLooper commit `00d269d06b7125497091bc6d1e20da820a169fa3`. Manifest now uses AssemblyVersion `0.0.71.0`, regular install/update URLs point to the Public Beta, Testing URL points to the Testing Release, and `IsTestingExclusive=false`.
+- Shared repository metadata validation run `50397351405` succeeded; website deployment run `50397351417` succeeded. Existing SIF Shifts custom-repository users can update through `/xlplugins`; new users add the repository once. This remains the SIF Shifts custom repository, not the official Dalamud mainline repository.
+- **Live FFXIV verification remains pending.** Test a Party Finder ready popup with Skippy safety required and not required, and verify auto-commencement. In The Porta Decumana, verify initial VNAV approach completes, then use dodges/knockbacks or move away from the Boss and confirm VNAV does not start another route while BossMod retains control. Also check later cutscene/phase gates restore BossMod without VNAV re-approach.
