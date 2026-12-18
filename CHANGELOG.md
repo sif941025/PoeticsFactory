@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.0.70] - 2026-12-19 (Public Beta)
+
+- Fix Party Finder auto-confirmation by retrying the live Commence button every 500 ms for up to five seconds while the ready popup remains visible.
+- Re-fetch the current ContentsFinderConfirm addon/button on each attempt and wait for the button to become enabled.
+- Harden native Commence dispatch: validate the owning addon's ButtonClick event, preserve its event payload, and pass initialized AtkEventData.
+- Treat a click as an attempt only; acknowledge success through the Duty Finder Accepted queue state or an actual duty/area transition.
+- Keep the v0.0.69 Skippy disable/restore integration and party cutscene/BossMod safety behavior unchanged. Live-client validation remains required.
+
+
+
 ## [0.0.69] - 2026-12-19 (Public Beta)
 
 - Add optional Skippy integration for multiplayer Party Finder safety through its read-only `Skippy.IsEnabled` / `Skippy.GetConfig` IPC and documented `/skippy off` / `/skippy on` commands.

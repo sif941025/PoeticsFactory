@@ -1,10 +1,12 @@
-# Poetics Factory v0.0.69 Beta
+# Poetics Factory v0.0.70 Beta
 
-Public Beta build with optional Skippy Party Finder cutscene safety.
+Public Beta bug-fix release focused on Duty Finder Party Finder auto-confirmation. The Skippy integration from v0.0.69 is retained unchanged.
 
-- Before a multiplayer Party Finder duty is commenced, Poetics Factory queries Skippy's public state, temporarily disables Skippy through its documented command, and verifies it is disabled.
-- Restores the previous enabled state after duty exit.
-- If Skippy is missing, the native GroupManager cutscene gate remains active.
-- BossMod remains locked if the Skippy state cannot be verified.
+- Keep Skippy temporary disable/restore behavior and the party cutscene/BossMod safety gates.
+- Retry the native Duty Finder Commence click every 500 ms for up to five seconds while the ready prompt remains open.
+- Re-fetch the live ContentsFinderConfirm addon and button on each attempt; wait for the button to become enabled.
+- Validate the button's owning addon event, pass initialized AtkEventData, and preserve the registered AtkEvent payload.
+- Do not treat a dispatched click as a successful acceptance. Wait for the Duty Finder queue to report Accepted or for an actual area/duty transition.
+- After the bounded retry window, leave the prompt for manual confirmation and report a clear diagnostic instead of silently stalling.
 
-See `.github/workflows/publish-beta.yml` for the reproducible Windows .NET 10 / Dalamud API 15 build and release.
+Windows .NET 10 / Dalamud API 15 build and live-client verification are required. Skippy behavior is intentionally not changed in this release.

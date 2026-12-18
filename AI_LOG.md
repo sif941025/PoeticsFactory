@@ -713,3 +713,16 @@
 - Dalamud `IPartyList` does not expose a reliable public flag distinguishing random Duty Finder groups from premade groups. Apply conservatively to all Party Finder duties with more than one human player, including premades; this is configurable in the Leveling tab.
 - Added final party-state recheck immediately before BossMod combat release and increased stable cutscene-clear wait to three seconds.
 - Added Leveling-tab setting/status and Skippy/Hako installation recommendation. Version bumped to v0.0.69. Windows build and live-client testing pending.
+
+
+### 2026-12-19 — v0.0.70 Party Finder Commence auto-confirmation fix
+
+- User confirmed that Skippy did successfully turn off in the v0.0.69 live test. The Skippy disable/restore integration is not changed in this fix.
+- Focused the regression fix only on Duty Finder Party Finder Commence confirmation.
+- Root cause in v0.0.69: `TryAcceptDutyPop` set `commenceClicked=true` immediately after dispatching one native click event. That flag stopped subsequent attempts even if the game had not accepted the ready prompt.
+- Changed Party Finder to retry the Commence click every 500 ms for a maximum five-second window (up to 10 attempts), while re-fetching the live addon/button on each framework update.
+- Added loaded/visible/enabled checks and hardened native click dispatch by validating the event listener, excluding global events, preserving the complete registered AtkEvent and passing initialized AtkEventData.
+- The Party Finder flow no longer treats a dispatched event as accepted. It clears the retry state only after the queue reports Accepted or the game starts the duty/area transition. If the popup remains open after the retry window, it asks for manual confirmation and logs the attempt count.
+- Duty Support retains its previous one-click flow. Existing Skippy checks, Skippy original-state lease/restore, party cutscene detection, three-second cutscene grace and BossMod safety gates are retained.
+- New branch: `beta/poetics-factory-v0.0.70`, based on v0.0.69 beta commit `67840ee86010f7ce804c0987349ad7e5aca7d4f1`.
+- Windows .NET 10 / Dalamud API 15 build, package verification and public Beta release pending. In-game test must confirm that the ready prompt is automatically accepted, the queue moves to Accepted, Skippy remains disabled during the duty and its previous state is restored after leaving.

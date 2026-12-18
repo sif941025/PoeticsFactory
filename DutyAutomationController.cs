@@ -36,6 +36,9 @@ internal sealed unsafe class DutyAutomationController
     private const byte PartyMemberInCutsceneFlag = 0x10;
     private static readonly TimeSpan PhaseMinimumWait = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan CutsceneClearGrace = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan PartyFinderCommenceRetryInterval = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan PartyFinderCommenceRetryWindow = TimeSpan.FromSeconds(5);
+    private const int MaximumPartyFinderCommenceAttempts = 10;
     private readonly IDalamudPluginInterface pluginInterface;
     private readonly ICommandManager commandManager;
     private readonly DependencyMonitor dependencies;
@@ -100,6 +103,9 @@ internal sealed unsafe class DutyAutomationController
     private DateTime lastQueueRequestUtc = DateTime.MinValue;
     private DateTime requeueAtUtc = DateTime.MinValue;
     private DateTime lastConfirmAttemptUtc = DateTime.MinValue;
+    private DateTime commenceRetryStartedUtc = DateTime.MinValue;
+    private int commenceRetryAttempts;
+    private bool commenceRetryExhausted;
     private DateTime leaveAtUtc = DateTime.MinValue;
     private DateTime lastLeaveAttemptUtc = DateTime.MinValue;
     private DateTime nextCombatCheckUtc = DateTime.MinValue;
@@ -1831,6 +1837,7 @@ internal sealed unsafe class DutyAutomationController
         stopAfterCurrentDuty = false;
         resumeAfterGearExchange = false;
         commenceClicked = false;
+        ResetCommenceRetryState();
         waitingForStylist = false;
         npcRegisterSubmitted = false;
         npcFlowStartedUtc = DateTime.UtcNow;
@@ -1840,7 +1847,6 @@ internal sealed unsafe class DutyAutomationController
         nextNpcSupportAttemptUtc = DateTime.MinValue;
         lastQueueRequestUtc = DateTime.MinValue;
         requeueAtUtc = DateTime.MinValue;
-        lastConfirmAttemptUtc = DateTime.MinValue;
         leaveAtUtc = DateTime.MinValue;
         lastLeaveAttemptUtc = DateTime.MinValue;
         nextCombatCheckUtc = DateTime.UtcNow.AddSeconds(3);
@@ -1906,11 +1912,11 @@ internal sealed unsafe class DutyAutomationController
         entryMessageSentThisDuty = false;
         dependencies.RequestStopVnav();
         commenceClicked = false;
+        ResetCommenceRetryState();
         waitingForStylist = false;
         npcRegisterSubmitted = false;
         lastQueueRequestUtc = DateTime.MinValue;
         requeueAtUtc = DateTime.MinValue;
-        lastConfirmAttemptUtc = DateTime.MinValue;
         leaveAtUtc = DateTime.MinValue;
         lastLeaveAttemptUtc = DateTime.MinValue;
         ResetBossPhaseState();
@@ -2035,6 +2041,12 @@ internal sealed unsafe class DutyAutomationController
 
         if (condition[ConditionFlag.BetweenAreas])
         {
+            if (activeMode == FarmingMode.PartyFinder && commenceRetryStartedUtc != DateTime.MinValue)
+            {
+                log.Information("Duty Finder Commence acknowledged by the area transition.");
+                ResetCommenceRetryState();
+            }
+
             Status = "Loading area...";
             return;
         }
@@ -2101,6 +2113,7 @@ internal sealed unsafe class DutyAutomationController
                 wasInDuty = true;
                 dutyCompleted = false;
                 commenceClicked = false;
+                ResetCommenceRetryState();
                 npcRegisterSubmitted = false;
                 leaveAtUtc = DateTime.MinValue;
                 commendation.ResetDuty();
@@ -2138,6 +2151,7 @@ internal sealed unsafe class DutyAutomationController
 
             dutyCompleted = false;
             commenceClicked = false;
+            ResetCommenceRetryState();
             npcRegisterSubmitted = false;
             StopBossApproachAndHoldForNextDuty();
             if (stopAfterCurrentDuty)
@@ -2250,6 +2264,13 @@ internal sealed unsafe class DutyAutomationController
         if (queueState is ContentsFinderQueueState.Pending or ContentsFinderQueueState.Queued or ContentsFinderQueueState.Accepted
             || condition[ConditionFlag.InDutyQueue])
         {
+            if (activeMode == FarmingMode.PartyFinder && queueState == ContentsFinderQueueState.Accepted &&
+                commenceRetryStartedUtc != DateTime.MinValue)
+            {
+                log.Information("Duty Finder acknowledged Commence with queue state Accepted after {Attempts} click attempt(s).", commenceRetryAttempts);
+                ResetCommenceRetryState();
+            }
+
             commenceClicked = false;
             Status = queueState == ContentsFinderQueueState.Accepted
                 ? "Accepted — waiting to enter the duty."
@@ -2953,19 +2974,58 @@ internal sealed unsafe class DutyAutomationController
 
     private void TryAcceptDutyPop(DateTime now)
     {
-        if (commenceClicked || now - lastConfirmAttemptUtc < TimeSpan.FromMilliseconds(750))
+        var isPartyFinder = activeMode == FarmingMode.PartyFinder;
+        var minimumAttemptInterval = isPartyFinder
+            ? PartyFinderCommenceRetryInterval
+            : TimeSpan.FromMilliseconds(750);
+
+        if (commenceClicked || now - lastConfirmAttemptUtc < minimumAttemptInterval)
             return;
 
         lastConfirmAttemptUtc = now;
         var addon = gameGui.GetAddonByName<AddonContentsFinderConfirm>("ContentsFinderConfirm", 1);
         if (addon == null || !addon->IsReady || !addon->IsVisible || addon->CommenceButton == null)
+        {
+            if (isPartyFinder && commenceRetryAttempts > 0)
+                Status = "Commence click dispatched — waiting for Duty Finder to acknowledge the queue transition.";
             return;
+        }
+
+        if (isPartyFinder)
+        {
+            // The ready popup may be visible before its button is fully interactive.
+            // Keep retrying briefly, re-fetching the live addon/button every time.
+            if (commenceRetryExhausted)
+            {
+                Status = "The Commence prompt is still open, but automatic confirmation timed out. Please confirm it manually.";
+                return;
+            }
+
+            if (commenceRetryStartedUtc == DateTime.MinValue)
+                commenceRetryStartedUtc = now;
+
+            if (now - commenceRetryStartedUtc >= PartyFinderCommenceRetryWindow ||
+                commenceRetryAttempts >= MaximumPartyFinderCommenceAttempts)
+            {
+                commenceRetryExhausted = true;
+                Status = "Duty Finder did not acknowledge Commence after the bounded retry window. Please confirm the prompt manually.";
+                log.Warning(
+                    "Duty Finder Commence was not acknowledged after {Attempts} native click attempt(s) over {Elapsed:F1}s. The prompt remains available for manual confirmation.",
+                    commenceRetryAttempts,
+                    (now - commenceRetryStartedUtc).TotalSeconds);
+                return;
+            }
+        }
 
         var button = addon->CommenceButton;
         if (!button->IsEnabled || button->AtkComponentBase.OwnerNode == null)
+        {
+            if (isPartyFinder)
+                Status = "Duty Finder Commence prompt is loading; waiting for the button to become enabled.";
             return;
+        }
 
-        if (activeMode == FarmingMode.PartyFinder)
+        if (isPartyFinder)
         {
             var humanPartyCount = partyList.Count(member => member.ContentId != 0);
             skippyIntegration.EnsureSafeForPartyDuty(
@@ -2982,35 +3042,112 @@ internal sealed unsafe class DutyAutomationController
         }
 
         if (!ClickCommenceButton(addon, button))
+        {
+            if (isPartyFinder)
+                Status = $"Duty Finder Commence button is ready but its native click event is unavailable; retrying ({commenceRetryAttempts}/{MaximumPartyFinderCommenceAttempts}).";
             return;
+        }
 
+        if (isPartyFinder)
+        {
+            commenceRetryAttempts++;
+            Status = $"Commence click sent ({commenceRetryAttempts}/{MaximumPartyFinderCommenceAttempts}); waiting for Duty Finder acceptance.";
+            log.Information(
+                "Dispatched Duty Finder Commence click attempt {Attempt}/{MaximumAttempts}; waiting for queue state Accepted or duty entry.",
+                commenceRetryAttempts,
+                MaximumPartyFinderCommenceAttempts);
+            return;
+        }
+
+        // Keep Duty Support's existing one-click behavior. Party Finder marks success
+        // only after the queue state or actual duty transition is observed.
         commenceClicked = true;
         if (activeMode == FarmingMode.NpcSupport)
             npcCommenceClickedAtUtc = now;
         Status = "Commence clicked — waiting to enter The Porta Decumana.";
-        log.Information("Clicked the Duty Finder Commence button.");
+        log.Information("Clicked the Duty Support Commence button.");
     }
 
-    private static bool ClickCommenceButton(AddonContentsFinderConfirm* addon, AtkComponentButton* button)
+    private void ResetCommenceRetryState()
     {
-        var ownerNode = button->AtkComponentBase.OwnerNode;
-        if (ownerNode == null)
+        lastConfirmAttemptUtc = DateTime.MinValue;
+        commenceRetryStartedUtc = DateTime.MinValue;
+        commenceRetryAttempts = 0;
+        commenceRetryExhausted = false;
+    }
+
+    private bool ClickCommenceButton(AddonContentsFinderConfirm* addon, AtkComponentButton* button)
+    {
+        var unit = (AtkUnitBase*)addon;
+        if (unit == null ||
+            !unit->IsReady ||
+            !unit->IsVisible ||
+            unit->UldManager.LoadedState != AtkLoadState.Loaded ||
+            !unit->IsFullyLoaded() ||
+            button == null ||
+            !button->IsEnabled ||
+            button->AtkComponentBase.OwnerNode == null ||
+            unit->AtkEventListener.VirtualTable == null ||
+            unit->AtkEventListener.VirtualTable->ReceiveEvent == null)
             return false;
 
-        var currentEvent = ownerNode->AtkResNode.AtkEventManager.Event;
-        while (currentEvent != null)
+        var ownerNode = button->AtkComponentBase.OwnerNode;
+        var node = &ownerNode->AtkResNode;
+        if ((node->NodeFlags & NodeFlags.Visible) == 0)
+            return false;
+
+        AtkEvent* selectedEvent = null;
+        var currentEvent = node->AtkEventManager.Event;
+        var examined = 0;
+        var eventDiagnostics = new List<string>();
+
+        // Replay only the ButtonClick registered to this addon, preserving the event
+        // payload and supplying initialized AtkEventData to the native listener.
+        while (currentEvent != null && examined++ < 64)
         {
-            if (currentEvent->State.EventType == AtkEventType.ButtonClick)
+            var listenerMatches = currentEvent->Listener == (AtkEventListener*)unit;
+            var isGlobal = currentEvent->State.StateFlags.HasFlag(AtkEventStateFlags.IsGlobalEvent);
+            eventDiagnostics.Add(
+                $"{currentEvent->State.EventType}/listener={listenerMatches}/global={isGlobal}/param={currentEvent->Param}");
+
+            if (currentEvent->State.EventType == AtkEventType.ButtonClick &&
+                listenerMatches &&
+                currentEvent->Param <= int.MaxValue &&
+                !isGlobal)
             {
-                ((AtkUnitBase*)addon)->ReceiveEvent(
-                    currentEvent->State.EventType,
-                    (int)currentEvent->Param,
-                    currentEvent,
-                    null);
-                return true;
+                if (selectedEvent != null)
+                {
+                    log.Warning(
+                        "Commence button has multiple matching native ButtonClick events. Addon {AddonId}, node {NodeId}; events: {Events}",
+                        unit->Id,
+                        node->NodeId,
+                        string.Join(" | ", eventDiagnostics));
+                    return false;
+                }
+
+                selectedEvent = currentEvent;
             }
+
             currentEvent = currentEvent->NextEvent;
         }
-        return false;
+
+        if (selectedEvent == null)
+        {
+            log.Warning(
+                "No usable native ButtonClick was registered for Commence. Addon {AddonId}, node {NodeId}; events: {Events}",
+                unit->Id,
+                node->NodeId,
+                string.Join(" | ", eventDiagnostics));
+            return false;
+        }
+
+        var click = *selectedEvent;
+        AtkEventData eventData = default;
+        selectedEvent->Listener->ReceiveEvent(
+            AtkEventType.ButtonClick,
+            checked((int)click.Param),
+            &click,
+            &eventData);
+        return true;
     }
 }

@@ -2,12 +2,12 @@
   "Author": "SIF Shifts",
   "Name": "Poetics Factory",
   "InternalName": "PoeticsFactory",
-  "AssemblyVersion": "0.0.69.0",
-  "Description": "Public Beta Poetics farming and AutoDuty gear handoff with optional Skippy cutscene-safety integration for multiplayer Party Finder.",
+  "AssemblyVersion": "0.0.70.0",
+  "Description": "Public Beta Poetics farming and AutoDuty gear handoff with Skippy cutscene safety and retry-verified Party Finder Commence confirmation.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "RepoUrl": "https://github.com/sif941025/PoeticsFactory",
-  "Punchline": "Poetics farming, AutoDuty Leveling and optional Skippy party cutscene safety.",
+  "Punchline": "Poetics farming, AutoDuty Leveling, Skippy safety and reliable Duty Finder auto-confirmation.",
   "Tags": [
     "utility",
     "duty"
