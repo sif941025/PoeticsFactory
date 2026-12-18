@@ -1,17 +1,13 @@
-# Poetics Factory v0.0.73 Beta
+# Poetics Factory v0.0.74 Beta
 
-Automatic melee Limit Break support for The Porta Decumana.
+Fix automatic melee Limit Break being incorrectly blocked by the duty-scope check.
 
-- Add an independent, enabled-by-default setting for automatic melee Limit Break.
-- Restrict native Limit Break use to melee DPS jobs while inside The Porta Decumana; other roles and other duties are never targeted.
-- During phase one, use the highest currently available melee LB when at least one gauge bar is full.
-- Detect the phase-one intermission and reserve phase-two LB use for the actual Ultima hard-enrage cast. Require the actual full party-size gauge before dispatching the matching highest melee LB (LB2 in this four-player duty).
-- Resolve the Ultima cast by its English Action sheet name and low-health cast window rather than relying on an unverified hard-coded action ID.
-- Throttle every action evaluation/dispatch attempt to at most once every 3 seconds.
-- Track player movement on every framework update and wait for a 900 ms movement-quiet window before sending LB; never send LB while VNAV owns movement, before the BossMod combat handoff, while in a cutscene, or while the player is already casting.
-- Monitor the shared party LB gauge after dispatch. Lock duplicate sends until gauge consumption is observed or an 8-second confirmation timeout expires.
-- Retain v0.0.72's VNAV stop-on-combat, Skippy safety, three-second cutscene grace and Party Finder commencement protections.
+- Root cause: v0.0.73 required `ConditionFlag.BoundByDuty` to be true. The automation's existing duty detection also accepts Duty Finder/Party Finder `QueueState.InContent`, so the LB controller could reject a valid active duty while the player was already fighting The Porta Decumana.
+- Identify The Porta Decumana via `IDutyState.ContentFinderCondition.RowId == 830`, with exact `IClientState.TerritoryType == 348` as fallback. `BoundByDuty` is no longer required for this scope check.
+- Show the current duty row and territory in the blocked-scope status, and display the current filled/maximum LB bar count when waiting for the first phase-one bar.
+- Correct the UI explanation: phase two waits for the full party-size gauge; the expected full-gauge melee action in this four-player duty is LB2, not LB3.
+- Preserve the 3-second attempt throttle, 900 ms movement-stability guard, BossMod movement ownership check and shared-gauge pending-action latch.
 
-## Validation notes
+## Validation
 
-Windows .NET 10 / Dalamud API 15 CI build and package verification are required. Live-client testing is still required to confirm that the Ultima cast row resolves correctly in English client data, melee LB targeting works in both Duty Support and Party Finder, and no LB attempt interrupts BossMod dodge movement. BossMod does not expose a public dodge-state flag through the IPC used by this plugin, so the movement-stability guard is a conservative safeguard rather than perfect dodge detection.
+Windows .NET 10 / Dalamud API 15 build and package verification required. Live testing must confirm that Duty Finder/Party Finder now passes the scope gate, phase-one LB fires once the first gauge bar is full, and phase-two waits for the full light-party gauge and Ultima hard-enrage cast.
