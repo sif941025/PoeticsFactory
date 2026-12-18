@@ -2725,8 +2725,8 @@ internal sealed unsafe class DutyAutomationController
 
         if (skippyIntegration.IsPublicDutySafetyRequired && !skippyIntegration.IsSafeForPublicDuty)
         {
-            if (!TrySuppressBossModForApproach(out var suppressMessage))
-                Status = $"Could not pause BossMod while Skippy safety was being checked: {suppressMessage}";
+            if (!TrySuppressBossModForApproach(out var skippySuppressMessage))
+                Status = $"Could not pause BossMod while Skippy safety was being checked: {skippySuppressMessage}";
             else
                 Status = $"Waiting for Skippy public-duty safety: {skippyIntegration.Status}";
             return;

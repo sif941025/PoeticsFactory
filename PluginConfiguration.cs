@@ -13,6 +13,8 @@ internal sealed class PluginConfiguration : IPluginConfiguration
     public bool SkippyPublicDutySafetyEnabled { get; set; } = true;
     public bool SkippyRestorePending { get; set; }
     public bool SkippyRestoreWasEnabled { get; set; }
+    public bool SkippyRestorePending { get; set; }
+    public bool SkippyRestoreWasEnabled { get; set; }
     public int RequeueDelaySeconds { get; set; } = 3;
     public bool AutoCommendationEnabled { get; set; } = true;
     public bool EntryMessageEnabled { get; set; } = true;

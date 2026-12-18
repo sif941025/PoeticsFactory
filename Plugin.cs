@@ -212,7 +212,6 @@ public sealed class Plugin : IDalamudPlugin
         exchangeProfiles.TickAutomaticPurchase();
         exchangeProfiles.TickGearExchangeWorkflow();
         stylist.Update();
-        skippyIntegration.Update(clientState.IsLoggedIn, clientState.TerritoryType, condition[ConditionFlag.BoundByDuty]);
         dependencies.TickVnav();
         automation.Update();
     }

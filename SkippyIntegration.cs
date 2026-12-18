@@ -23,14 +23,15 @@ internal sealed class SkippyIntegration : IDisposable
     private readonly ICallGateSubscriber<bool> isEnabled;
     private readonly ICallGateSubscriber<Dictionary<string, bool>> getConfig;
 
-    private bool originalEnabled;
     private bool ownsTemporaryDisable;
     private bool sawPublicDuty;
-    private uint publicDutyTerritory;
     private bool publicDutySafetyRequired;
     private bool safeForPublicDuty;
+    private bool disableCommandIssued;
+    private bool restoreCommandIssued;
     private DateTime nextPollUtc = DateTime.MinValue;
-    private DateTime safetyRequestedAtUtc = DateTime.MinValue;
+    private DateTime disableDeadlineUtc = DateTime.MinValue;
+    private DateTime restoreDeadlineUtc = DateTime.MinValue;
 
     public string Status { get; private set; } = "Optional — Skippy public-party safety is idle.";
     public bool IsPublicDutySafetyRequired => publicDutySafetyRequired;
