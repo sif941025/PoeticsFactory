@@ -136,6 +136,13 @@ public sealed class Plugin : IDalamudPlugin
             SaveConfiguration();
         }
 
+        if (configuration.Version < 12)
+        {
+            configuration.AutoMeleeLimitBreakEnabled = true;
+            configuration.Version = 12;
+            SaveConfiguration();
+        }
+
         // Reconfirm this runtime mode on every plugin load.
         configuration.AutoDutyLevelingModeConfirmed = false;
 
@@ -170,6 +177,7 @@ public sealed class Plugin : IDalamudPlugin
             objectTable,
             targetManager,
             clientState,
+            dataManager,
             log,
             commendation,
             stylist,
