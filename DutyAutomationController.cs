@@ -54,6 +54,7 @@ internal sealed unsafe class DutyAutomationController
     private readonly IObjectTable objectTable;
     private readonly ITargetManager targetManager;
     private readonly IClientState clientState;
+    private readonly IDutyState dutyState;
     private readonly IDataManager dataManager;
     private readonly IPluginLog log;
     private readonly AutoCommendation commendation;
@@ -245,6 +246,7 @@ internal sealed unsafe class DutyAutomationController
         IObjectTable objectTable,
         ITargetManager targetManager,
         IClientState clientState,
+        IDutyState dutyState,
         IDataManager dataManager,
         IPluginLog log,
         AutoCommendation commendation,
@@ -267,6 +269,7 @@ internal sealed unsafe class DutyAutomationController
         this.objectTable = objectTable;
         this.targetManager = targetManager;
         this.clientState = clientState;
+        this.dutyState = dutyState;
         this.dataManager = dataManager;
         this.log = log;
         this.commendation = commendation;
@@ -2760,11 +2763,20 @@ internal sealed unsafe class DutyAutomationController
             return;
         }
 
-        if (!clientState.IsLoggedIn ||
-            !condition[ConditionFlag.BoundByDuty] ||
-            clientState.TerritoryType != PortaDecumanaTerritoryId)
+        // BoundByDuty is not consistently set for every Duty Finder/Party Finder
+        // entry even while the game is already in the instance. The main automation
+        // accepts QueueState.InContent as an in-duty signal, so use Dalamud's actual
+        // duty row first and the exact Porta Decumana territory as a fallback.
+        var currentDutyId = dutyState.ContentFinderCondition.RowId;
+        var currentTerritoryId = clientState.TerritoryType;
+        var isPortaDecumana =
+            currentDutyId == PortaDecumanaContentId ||
+            currentTerritoryId == PortaDecumanaTerritoryId;
+
+        if (!clientState.IsLoggedIn || !isPortaDecumana)
         {
-            AutoMeleeLimitBreakStatus = "Automatic melee Limit Break is scoped to The Porta Decumana only.";
+            AutoMeleeLimitBreakStatus =
+                $"Waiting for The Porta Decumana (duty ID {currentDutyId}, territory {currentTerritoryId}).";
             return;
         }
 
@@ -2891,7 +2903,7 @@ internal sealed unsafe class DutyAutomationController
             {
                 AutoMeleeLimitBreakStatus = portaIntermissionPending
                     ? "Phase-one intermission detected — waiting for the phase-two Ultima hard-enrage."
-                    : "Waiting for at least one full Limit Break bar.";
+                    : $"Waiting for at least one full Limit Break bar ({availableBars}/{maximumBars}).";
                 return;
             }
 
