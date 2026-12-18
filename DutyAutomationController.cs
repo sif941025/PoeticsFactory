@@ -2802,13 +2802,14 @@ internal sealed unsafe class DutyAutomationController
             return;
         }
 
-        var availableBars = Math.Clamp((int)(limitBreak->CurrentUnits / limitBreak->BarUnits), 0, 3);
+        var maximumBars = Math.Clamp((int)limitBreak->BarCount, 1, 3);
+        var availableBars = Math.Clamp((int)(limitBreak->CurrentUnits / limitBreak->BarUnits), 0, maximumBars);
 
         // The gauge is party-shared. A drop after a previous dispatch confirms that
         // a player/NPC spent it; do not race them with another native command.
         if (portaPhaseTwoActive &&
             portaPhaseTwoGaugeWasFullDuringUltimaCast &&
-            availableBars < 3)
+            availableBars < maximumBars)
         {
             portaPhaseTwoLimitBreakSpent = true;
             ClearPendingMeleeLimitBreak();
@@ -2872,15 +2873,15 @@ internal sealed unsafe class DutyAutomationController
                 return;
             }
 
-            if (availableBars < 3)
+            if (availableBars < maximumBars)
             {
-                AutoMeleeLimitBreakStatus = "Ultima hard-enrage detected — waiting for the full LB3 gauge (" +
-                    availableBars + "/3 bars).";
+                AutoMeleeLimitBreakStatus = "Ultima hard-enrage detected — waiting for the full LB gauge (" +
+                    availableBars + "/" + maximumBars + " bars).";
                 return;
             }
 
             portaPhaseTwoGaugeWasFullDuringUltimaCast = true;
-            requestedLimitBreakLevel = 3;
+            requestedLimitBreakLevel = maximumBars;
         }
         else
         {
