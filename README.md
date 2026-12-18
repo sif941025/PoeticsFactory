@@ -195,7 +195,7 @@ Gear 頁籤是一份全局裝備清單，不需要手動記錄或選擇 NPC。�
 
 `https://raw.githubusercontent.com/sif941025/GuildhestLooper/main/pluginmaster.json`
 
-在遊戲內輸入 `/xlsettings`，進入 Experimental，將網址加入 Custom Plugin Repositories 並儲存；接著輸入 `/xlplugins` 搜尋 Poetics Factory。若需要測試版本，請啟用 Testing Builds。
+在遊戲內輸入 `/xlsettings`，進入 Experimental，將網址加入 Custom Plugin Repositories 並儲存；接著輸入 `/xlplugins` 搜尋 Poetics Factory (Beta)。目前公開 Beta 位於一般 Install／Update 通道，不需要啟用 Testing Builds。
 
 ### 編譯
 
