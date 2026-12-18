@@ -1,4 +1,5 @@
 using System.Numerics;
+using Dalamud.Game;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.Command;
 using Dalamud.Game.ClientState.Objects.Enums;
@@ -8,6 +9,7 @@ using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Enums;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Group;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI;
@@ -36,6 +38,10 @@ internal sealed unsafe class DutyAutomationController
     private const byte PartyMemberInCutsceneFlag = 0x10;
     private static readonly TimeSpan PhaseMinimumWait = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan CutsceneClearGrace = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan MeleeLimitBreakRetryInterval = TimeSpan.FromSeconds(3);
+    private static readonly TimeSpan MeleeLimitBreakMovementQuietPeriod = TimeSpan.FromMilliseconds(900);
+    private static readonly TimeSpan MeleeLimitBreakConfirmationTimeout = TimeSpan.FromSeconds(8);
+    private const float MeleeLimitBreakMovementThresholdSquared = 0.04f;
     private static readonly TimeSpan PartyFinderCommenceRetryInterval = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan PartyFinderCommenceRetryWindow = TimeSpan.FromSeconds(5);
     private const int MaximumPartyFinderCommenceAttempts = 10;
@@ -48,6 +54,7 @@ internal sealed unsafe class DutyAutomationController
     private readonly IObjectTable objectTable;
     private readonly ITargetManager targetManager;
     private readonly IClientState clientState;
+    private readonly IDataManager dataManager;
     private readonly IPluginLog log;
     private readonly AutoCommendation commendation;
     private readonly StylistIntegration stylist;
@@ -125,6 +132,21 @@ internal sealed unsafe class DutyAutomationController
     private bool bossModControlReleasedForCurrentPhase;
     private DateTime vnavNextAttemptUtc = DateTime.MinValue;
     private DateTime vnavMoveStartedAtUtc = DateTime.MinValue;
+    private DateTime nextMeleeLimitBreakAttemptUtc = DateTime.MinValue;
+    private DateTime lastMeleeLimitBreakMovementUtc = DateTime.MinValue;
+    private Vector3 lastMeleeLimitBreakPosition;
+    private bool hasMeleeLimitBreakPosition;
+    private bool portaPhaseOneTransitionObserved;
+    private bool portaIntermissionPending;
+    private bool portaPhaseTwoActive;
+    private bool portaPhaseTwoLimitBreakSpent;
+    private bool portaPhaseTwoGaugeWasFullDuringUltimaCast;
+    private ulong lastPortaBossObjectId;
+    private uint pendingMeleeLimitBreakActionId;
+    private ushort pendingMeleeLimitBreakGaugeUnits;
+    private DateTime pendingMeleeLimitBreakSinceUtc = DateTime.MinValue;
+    private bool pendingMeleeLimitBreakWasPhaseTwo;
+    private bool loggedUltimaActionLookupFailure;
 
     public bool IsRunning => enabled;
     public string Status { get; private set; } = "Stopped";
@@ -138,6 +160,22 @@ internal sealed unsafe class DutyAutomationController
         !manualAutoDutyStopPending &&
         intelligentLevelingPhase is IntelligentLevelingPhase.Idle or IntelligentLevelingPhase.Failed;
     public string AutomaticLevelingStatus { get; private set; } = "Automatic Leveling is disabled.";
+    public string AutoMeleeLimitBreakStatus { get; private set; } = "Automatic melee Limit Break is enabled for The Porta Decumana.";
+
+    public bool AutoMeleeLimitBreakEnabled
+    {
+        get => configuration.AutoMeleeLimitBreakEnabled;
+        set
+        {
+            configuration.AutoMeleeLimitBreakEnabled = value;
+            saveConfiguration();
+            AutoMeleeLimitBreakStatus = value
+                ? "Automatic melee Limit Break enabled — one attempt at most every 3 seconds."
+                : "Automatic melee Limit Break disabled.";
+            if (!value)
+                ClearPendingMeleeLimitBreak();
+        }
+    }
 
     public bool AutoAcceptDutyPop
     {
@@ -207,6 +245,7 @@ internal sealed unsafe class DutyAutomationController
         IObjectTable objectTable,
         ITargetManager targetManager,
         IClientState clientState,
+        IDataManager dataManager,
         IPluginLog log,
         AutoCommendation commendation,
         StylistIntegration stylist,
@@ -228,6 +267,7 @@ internal sealed unsafe class DutyAutomationController
         this.objectTable = objectTable;
         this.targetManager = targetManager;
         this.clientState = clientState;
+        this.dataManager = dataManager;
         this.log = log;
         this.commendation = commendation;
         this.stylist = stylist;
@@ -2507,6 +2547,9 @@ internal sealed unsafe class DutyAutomationController
 
         if (partyMembersInCutscene > 0)
         {
+            if (portaPhaseOneTransitionObserved && !portaPhaseTwoActive)
+                portaIntermissionPending = true;
+
             if (phaseApproachUnlocked)
                 BeginBossPhaseGate(now, phaseBossTargetId, "party cutscene detected");
             else
@@ -2525,6 +2568,9 @@ internal sealed unsafe class DutyAutomationController
         var boss = FindBossCandidate();
         if (boss == null)
         {
+            if (portaPhaseOneTransitionObserved && !portaPhaseTwoActive)
+                portaIntermissionPending = true;
+
             if (!TrySuppressBossModForApproach(out var reason))
             {
                 Stop($"Stopped: could not pause BossMod while waiting for the Boss. {reason}");
@@ -2545,6 +2591,7 @@ internal sealed unsafe class DutyAutomationController
         }
 
         bossMissingSinceUtc = DateTime.MinValue;
+        TrackPortaDecumanaPhase(boss);
         if (phaseBossTargetId != boss.GameObjectId)
             BeginBossPhaseGate(now, boss.GameObjectId, "new Boss phase target");
 
@@ -2577,6 +2624,7 @@ internal sealed unsafe class DutyAutomationController
 
         LockBossTarget(boss);
         UpdateVnavBossApproach(now, boss);
+        UpdateAutomaticMeleeLimitBreak(now, boss);
     }
 
     private PartyCutsceneState ReadPartyCutsceneState()
@@ -2651,6 +2699,298 @@ internal sealed unsafe class DutyAutomationController
                condition[ConditionFlag.WatchingCutscene78] ||
                condition[ConditionFlag.Occupied33] ||
                condition[ConditionFlag.OccupiedInQuestEvent];
+    }
+
+
+    private void TrackPortaDecumanaPhase(IBattleNpc boss)
+    {
+        if (portaPhaseTwoActive || boss.MaxHp == 0)
+            return;
+
+        var hpRatio = (float)boss.CurrentHp / boss.MaxHp;
+        if (hpRatio <= 0.25f)
+            portaPhaseOneTransitionObserved = true;
+
+        var bossChanged = lastPortaBossObjectId != 0 && boss.GameObjectId != lastPortaBossObjectId;
+        if (portaIntermissionPending && (bossChanged || hpRatio >= 0.80f))
+        {
+            portaPhaseTwoActive = true;
+            portaIntermissionPending = false;
+            portaPhaseTwoLimitBreakSpent = false;
+            portaPhaseTwoGaugeWasFullDuringUltimaCast = false;
+            ClearPendingMeleeLimitBreak();
+            log.Information(
+                "Detected The Porta Decumana phase-two Ultima Weapon after the phase-one intermission. Automatic melee Limit Break is now reserved for the Ultima hard-enrage cast.");
+        }
+
+        lastPortaBossObjectId = boss.GameObjectId;
+    }
+
+    private void UpdateAutomaticMeleeLimitBreak(DateTime now, IBattleNpc boss)
+    {
+        var player = objectTable.LocalPlayer;
+        if (player == null)
+        {
+            AutoMeleeLimitBreakStatus = "Waiting for the local player.";
+            return;
+        }
+
+        // Sample position on every framework update. BossMod does not expose a public
+        // dodge-state flag through the IPC used here, so movement stability is a
+        // conservative signal for avoiding LB dispatch during active dodging.
+        var currentPosition = player.Position;
+        if (!hasMeleeLimitBreakPosition)
+        {
+            lastMeleeLimitBreakPosition = currentPosition;
+            lastMeleeLimitBreakMovementUtc = now;
+            hasMeleeLimitBreakPosition = true;
+        }
+        else
+        {
+            if (Vector3.DistanceSquared(currentPosition, lastMeleeLimitBreakPosition) >
+                MeleeLimitBreakMovementThresholdSquared)
+                lastMeleeLimitBreakMovementUtc = now;
+
+            lastMeleeLimitBreakPosition = currentPosition;
+        }
+
+        if (!configuration.AutoMeleeLimitBreakEnabled)
+        {
+            AutoMeleeLimitBreakStatus = "Automatic melee Limit Break disabled.";
+            return;
+        }
+
+        if (!clientState.IsLoggedIn ||
+            !condition[ConditionFlag.BoundByDuty] ||
+            clientState.TerritoryType != PortaDecumanaTerritoryId)
+        {
+            AutoMeleeLimitBreakStatus = "Automatic melee Limit Break is scoped to The Porta Decumana only.";
+            return;
+        }
+
+        if (!IsMeleeDpsJob(player.ClassJob.RowId))
+        {
+            AutoMeleeLimitBreakStatus = "Waiting for a melee DPS job. Tanks, healers, ranged and caster jobs never trigger Limit Break.";
+            return;
+        }
+
+        if (!condition[ConditionFlag.InCombat] || !boss.IsTargetable || boss.IsDead || boss.MaxHp == 0)
+        {
+            AutoMeleeLimitBreakStatus = "Waiting for an active, targetable Boss in combat.";
+            return;
+        }
+
+        if (!phaseApproachUnlocked ||
+            !bossModControlReleasedForCurrentPhase ||
+            dependencies.VnavOwnsMovement ||
+            dependencies.VnavIsMoving)
+        {
+            AutoMeleeLimitBreakStatus = "Waiting for BossMod to own combat movement; Limit Break remains locked during VNAV/phase handoff.";
+            return;
+        }
+
+        if (IsLocalPlayerInCutscene())
+        {
+            AutoMeleeLimitBreakStatus = "Waiting for the local cutscene/event to finish.";
+            return;
+        }
+
+        var limitBreak = LimitBreakController.Instance();
+        if (limitBreak == null || limitBreak->IsPvP || limitBreak->BarUnits == 0 || limitBreak->BarCount == 0)
+        {
+            AutoMeleeLimitBreakStatus = "Limit Break gauge is not available.";
+            return;
+        }
+
+        var availableBars = Math.Clamp((int)(limitBreak->CurrentUnits / limitBreak->BarUnits), 0, 3);
+
+        // The gauge is party-shared. A drop after a previous dispatch confirms that
+        // a player/NPC spent it; do not race them with another native command.
+        if (portaPhaseTwoActive &&
+            portaPhaseTwoGaugeWasFullDuringUltimaCast &&
+            availableBars < 3)
+        {
+            portaPhaseTwoLimitBreakSpent = true;
+            ClearPendingMeleeLimitBreak();
+            AutoMeleeLimitBreakStatus = "Phase-two LB3 gauge was spent by the party; no duplicate Limit Break will be sent.";
+            return;
+        }
+
+        if (pendingMeleeLimitBreakActionId != 0)
+        {
+            if (limitBreak->CurrentUnits < pendingMeleeLimitBreakGaugeUnits)
+            {
+                if (pendingMeleeLimitBreakWasPhaseTwo)
+                    portaPhaseTwoLimitBreakSpent = true;
+
+                ClearPendingMeleeLimitBreak();
+                AutoMeleeLimitBreakStatus = "Limit Break gauge decreased after the previous dispatch; shared gauge use confirmed.";
+                return;
+            }
+
+            // UseAction returning true only confirms dispatch/queueing. Keep a pending
+            // latch until gauge consumption is observed or the acknowledgement window
+            // expires; this prevents re-dispatching the same LB every three seconds.
+            if (now - pendingMeleeLimitBreakSinceUtc < MeleeLimitBreakConfirmationTimeout)
+            {
+                AutoMeleeLimitBreakStatus = "Waiting for the previous Limit Break dispatch to resolve; duplicate sends are locked.";
+                return;
+            }
+
+            log.Warning(
+                "Melee LB action {ActionId} did not consume the shared gauge within {Timeout}s; clearing its pending latch for a later throttled retry.",
+                pendingMeleeLimitBreakActionId, MeleeLimitBreakConfirmationTimeout.TotalSeconds);
+            ClearPendingMeleeLimitBreak();
+        }
+
+        // No more than one action evaluation/dispatch attempt every three seconds.
+        if (now < nextMeleeLimitBreakAttemptUtc)
+            return;
+
+        nextMeleeLimitBreakAttemptUtc = now + MeleeLimitBreakRetryInterval;
+
+        var inUltimaEnrageCast = IsUltimaHardEnrageCast(boss);
+        var isPhaseTwo = portaPhaseTwoActive || inUltimaEnrageCast;
+        if (inUltimaEnrageCast && !portaPhaseTwoActive)
+        {
+            portaPhaseTwoActive = true;
+            log.Information("Detected the Ultima hard-enrage cast directly; treating the current encounter as phase two.");
+        }
+
+        int requestedLimitBreakLevel;
+        if (isPhaseTwo)
+        {
+            if (!inUltimaEnrageCast)
+            {
+                AutoMeleeLimitBreakStatus = "Phase two detected — waiting for the Ultima hard-enrage cast. Earlier phase-two LB is intentionally held.";
+                return;
+            }
+
+            if (portaPhaseTwoLimitBreakSpent)
+            {
+                AutoMeleeLimitBreakStatus = "Phase-two Limit Break has already been spent by the party.";
+                return;
+            }
+
+            if (availableBars < 3)
+            {
+                AutoMeleeLimitBreakStatus = "Ultima hard-enrage detected — waiting for the full LB3 gauge (" +
+                    availableBars + "/3 bars).";
+                return;
+            }
+
+            portaPhaseTwoGaugeWasFullDuringUltimaCast = true;
+            requestedLimitBreakLevel = 3;
+        }
+        else
+        {
+            // Do not stop phase-one LB just because the boss crossed the low-HP
+            // threshold; continue until the actual intermission is observed.
+            if (portaIntermissionPending || availableBars < 1)
+            {
+                AutoMeleeLimitBreakStatus = portaIntermissionPending
+                    ? "Phase-one intermission detected — waiting for the phase-two Ultima hard-enrage."
+                    : "Waiting for at least one full Limit Break bar.";
+                return;
+            }
+
+            requestedLimitBreakLevel = Math.Min(availableBars, 3);
+        }
+
+        if (player.IsCasting)
+        {
+            AutoMeleeLimitBreakStatus = "Player is already casting; delaying Limit Break to avoid overlapping an action.";
+            return;
+        }
+
+        if (now - lastMeleeLimitBreakMovementUtc < MeleeLimitBreakMovementQuietPeriod)
+        {
+            AutoMeleeLimitBreakStatus = "Player movement has not settled — delaying Limit Break to avoid interfering with BossMod dodging.";
+            return;
+        }
+
+        var actionManager = ActionManager.Instance();
+        if (actionManager == null)
+        {
+            AutoMeleeLimitBreakStatus = "Action manager is unavailable; will recheck in 3 seconds.";
+            return;
+        }
+
+        var nativePlayer = (Character*)player.Address;
+        var actionId = limitBreak->GetActionId(nativePlayer, (byte)(requestedLimitBreakLevel - 1));
+        if (actionId == 0)
+        {
+            AutoMeleeLimitBreakStatus = "The game did not return the melee LB" + requestedLimitBreakLevel +
+                " action for this job.";
+            return;
+        }
+
+        var actionStatus = actionManager->GetActionStatus(ActionType.Action, actionId, boss.GameObjectId);
+        if (actionStatus != 0)
+        {
+            AutoMeleeLimitBreakStatus = "Melee LB" + requestedLimitBreakLevel +
+                " is not currently usable (status " + actionStatus + "); rechecking in 3 seconds.";
+            return;
+        }
+
+        var dispatched = actionManager->UseAction(ActionType.Action, actionId, boss.GameObjectId);
+        if (!dispatched)
+        {
+            AutoMeleeLimitBreakStatus = "The game rejected the melee LB" + requestedLimitBreakLevel +
+                " dispatch; rechecking in 3 seconds.";
+            log.Debug("Melee LB{Level} dispatch was rejected by ActionManager; the next attempt is throttled for 3 seconds.",
+                requestedLimitBreakLevel);
+            return;
+        }
+
+        pendingMeleeLimitBreakActionId = actionId;
+        pendingMeleeLimitBreakGaugeUnits = limitBreak->CurrentUnits;
+        pendingMeleeLimitBreakSinceUtc = now;
+        pendingMeleeLimitBreakWasPhaseTwo = isPhaseTwo;
+        AutoMeleeLimitBreakStatus = "Melee LB" + requestedLimitBreakLevel +
+            " dispatched; waiting for shared gauge confirmation. Duplicate sends are locked.";
+        log.Information(
+            "Dispatched melee LB{Level} against The Porta Decumana Boss {BossName} (ObjectId {ObjectId}); action retries are throttled to 3 seconds.",
+            requestedLimitBreakLevel, boss.Name.TextValue, boss.GameObjectId);
+    }
+
+    private bool IsUltimaHardEnrageCast(IBattleNpc boss)
+    {
+        if (!boss.IsCasting || boss.CastActionId == 0 || boss.MaxHp == 0 ||
+            (float)boss.CurrentHp / boss.MaxHp > 0.35f)
+            return false;
+
+        try
+        {
+            var action = dataManager.GetExcelSheet<Lumina.Excel.Sheets.Action>(ClientLanguage.English)
+                .GetRow(boss.CastActionId);
+            return action.RowId == boss.CastActionId &&
+                   string.Equals(action.Name.ToString(), "Ultima", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex)
+        {
+            if (!loggedUltimaActionLookupFailure)
+            {
+                loggedUltimaActionLookupFailure = true;
+                log.Warning(ex, "Could not resolve the English Action sheet row for the Ultima hard-enrage cast; phase-two Limit Break will stay locked unless the cast can be identified.");
+            }
+
+            return false;
+        }
+    }
+
+    private static bool IsMeleeDpsJob(uint classJobId)
+    {
+        // MNK 20, DRG 22, NIN 30, SAM 34, RPR 39 and VPR 41.
+        return classJobId is 20 or 22 or 30 or 34 or 39 or 41;
+    }
+
+    private void ClearPendingMeleeLimitBreak()
+    {
+        pendingMeleeLimitBreakActionId = 0;
+        pendingMeleeLimitBreakGaugeUnits = 0;
+        pendingMeleeLimitBreakSinceUtc = DateTime.MinValue;
+        pendingMeleeLimitBreakWasPhaseTwo = false;
     }
 
     private IBattleNpc? FindBossCandidate()
@@ -2759,7 +3099,26 @@ internal sealed unsafe class DutyAutomationController
         lastForcedBossTargetId = 0;
         vnavInitialApproachCompletedThisDuty = false;
         bossModControlReleasedForCurrentPhase = false;
+        ResetMeleeLimitBreakDutyState();
         ResetVnavApproachState();
+    }
+
+    private void ResetMeleeLimitBreakDutyState()
+    {
+        nextMeleeLimitBreakAttemptUtc = DateTime.MinValue;
+        lastMeleeLimitBreakMovementUtc = DateTime.MinValue;
+        lastMeleeLimitBreakPosition = Vector3.Zero;
+        hasMeleeLimitBreakPosition = false;
+        portaPhaseOneTransitionObserved = false;
+        portaIntermissionPending = false;
+        portaPhaseTwoActive = false;
+        portaPhaseTwoLimitBreakSpent = false;
+        portaPhaseTwoGaugeWasFullDuringUltimaCast = false;
+        lastPortaBossObjectId = 0;
+        ClearPendingMeleeLimitBreak();
+        AutoMeleeLimitBreakStatus = configuration.AutoMeleeLimitBreakEnabled
+            ? "Automatic melee Limit Break enabled — one attempt at most every 3 seconds."
+            : "Automatic melee Limit Break disabled.";
     }
 
     private void ResetVnavApproachState()
