@@ -12,6 +12,7 @@ on:
       - feature/automatic-leveling-v0.0.53-work
       - fix/vendor-navigation-and-multi-purchase-v0.0.54
       - feature/intelligent-leveling-duty-ilvl-controller
+      - feature/skippy-public-party-cutscene-safety-v0.0.69
   pull_request:
     branches:
       - main
