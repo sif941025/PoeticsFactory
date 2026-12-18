@@ -6,10 +6,13 @@ internal enum FarmingMode { NpcSupport = 0, PartyFinder = 1 }
 
 internal sealed class PluginConfiguration : IPluginConfiguration
 {
-    public int Version { get; set; } = 8;
+    public int Version { get; set; } = 10;
     public FarmingMode SelectedFarmingMode { get; set; } = FarmingMode.NpcSupport;
     public bool AutoAcceptDutyPop { get; set; } = true;
     public bool AutoRefreshGearsetsWithStylist { get; set; } = false;
+    public bool SkippyPublicDutySafetyEnabled { get; set; } = true;
+    public bool SkippyRestorePending { get; set; }
+    public bool SkippyWasEnabledBeforeTemporaryDisable { get; set; }
     public int RequeueDelaySeconds { get; set; } = 3;
     public bool AutoCommendationEnabled { get; set; } = true;
     public bool EntryMessageEnabled { get; set; } = true;
@@ -29,6 +32,7 @@ internal sealed class PluginConfiguration : IPluginConfiguration
     public bool ProtectOwnedGear { get; set; } = true;
     public bool AutoDutyLevelingModeConfirmed { get; set; }
     public bool AutomaticLevelingEnabled { get; set; }
+    public int IntelligentLevelingRepairThresholdPercent { get; set; } = 50;
     public int AutomaticLevelingLastCompletedGearLevel { get; set; }
     public uint AutomaticLevelingLastCompletedJobId { get; set; }
     public string ExchangeItemSearchQuery { get; set; } = string.Empty;

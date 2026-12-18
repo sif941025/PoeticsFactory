@@ -1,0 +1,96 @@
+name: Publish Poetics Factory Beta
+
+on:
+  push:
+    branches:
+      - beta/poetics-factory-v0.0.69
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: poetics-factory-beta-v0.0.69
+  cancel-in-progress: false
+
+jobs:
+  build-and-release-beta:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Install Dalamud API 15 development assemblies
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $dalamudDir = Join-Path $env:APPDATA 'XIVLauncher\\addon\\Hooks\\dev'
+          New-Item -ItemType Directory -Force -Path $dalamudDir | Out-Null
+          Invoke-WebRequest -Uri 'https://goatcorp.github.io/dalamud-distrib/latest.zip' -OutFile 'dalamud-dev.zip'
+          Expand-Archive -Path 'dalamud-dev.zip' -DestinationPath $dalamudDir -Force
+          if (-not (Test-Path (Join-Path $dalamudDir 'Dalamud.dll'))) {
+            throw "Dalamud.dll was not found in $dalamudDir."
+          }
+
+      - name: Restore and build
+        run: dotnet build PoeticsFactory.csproj --configuration Release
+
+      - name: Verify package and version
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $package = 'bin/Release/PoeticsFactory/latest.zip'
+          $manifestPath = 'bin/Release/PoeticsFactory/PoeticsFactory.json'
+          if (-not (Test-Path $package)) { throw "DalamudPackager output not found: $package" }
+          if (-not (Test-Path $manifestPath)) { throw "Packaged plugin manifest not found: $manifestPath" }
+          [xml]$project = Get-Content 'PoeticsFactory.csproj' -Raw
+          $expected = "$($project.Project.PropertyGroup.AssemblyVersion)"
+          $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+          if ($manifest.AssemblyVersion -ne $expected) {
+            throw "Packaged manifest version mismatch: expected $expected, found $($manifest.AssemblyVersion)."
+          }
+          if (-not (Test-Path 'bin/Release/PoeticsFactory.dll')) {
+            throw "Plugin assembly was not produced."
+          }
+          Copy-Item $package 'poetics-factory-latest.zip' -Force
+
+      - name: Upload beta package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PoeticsFactory-v0.0.69-Beta
+          path: poetics-factory-latest.zip
+          if-no-files-found: error
+
+      - name: Publish public Beta release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: beta-v0.0.69
+          name: Poetics Factory v0.0.69 Beta
+          target_commitish: ${{ github.sha }}
+          body: |
+            # Poetics Factory v0.0.69 Beta
+
+            Public beta release for players installing through the SIF Shifts Dalamud custom repository.
+
+            ## Included
+            - AutoDuty Leveling natural-stop handoff to Poetics Factory gear preparation.
+            - Automatic restoration of AutoDuty Leveling after gear verification.
+            - Equipped-item detection using Dalamud IGameInventory and native EquippedItems cross-checks.
+            - Complete level 90 Credendum weapon and shield catalogue, plus a combined Weapons filter for Main Hand and Off Hand.
+            - Optional Skippy safety: temporarily disable and verify Skippy before multiplayer Party Finder commencement, then restore its prior enabled state after leaving.
+            - Adaptive leveling EXP gear protection (Item 52439).
+            - Existing Poetics farming, multi-vendor exchange and queue handling.
+
+            ## Beta notice
+            This is an experimental public beta, not a stable release. The AutoDuty handoff and equipped-item detection still require live-client verification. Please report the exact plugin version shown in the window and attach the full diagnostic message when reporting an issue.
+
+          files: poetics-factory-latest.zip
+          overwrite_files: true
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true

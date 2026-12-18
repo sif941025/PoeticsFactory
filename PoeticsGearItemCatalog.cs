@@ -318,6 +318,12 @@ internal static class PoeticsGearItemCatalog
 
     private static readonly HashSet<uint> Credendum =
     [
+        // Direct-purchase IL660 weapon/shield items were missing from the original
+        // 40110-40164 armor/accessory catalogue.
+        38691u, // Augmented Dragon's Beard Fists (MNK)
+        40090u, 40091u, 40092u, 40093u, 40094u, 40095u, 40096u, 40097u, 40098u, 40099u,
+        40100u, 40101u, 40102u, 40103u, 40104u, 40105u, 40106u, 40107u, 40108u, 40109u,
+        43632u, // Augmented Zwill Crossblades (VPR)
         40110u,
         40111u,
         40112u,

@@ -1,5 +1,148 @@
 # Changelog
 
+## [0.0.69] - 2026-12-19 (Public Beta)
+
+- Add optional Skippy integration for multiplayer Party Finder safety through its read-only `Skippy.IsEnabled` / `Skippy.GetConfig` IPC and documented `/skippy off` / `/skippy on` commands.
+- Persist the original enabled state, verify Skippy is disabled before accepting a multiplayer duty, and restore it after leaving only when it was previously enabled. The restoration lease survives plugin reloads.
+- If Skippy is absent, keep the native GroupManager cutscene gate. If it is present but IPC/command state cannot be verified, keep BossMod combat locked.
+- Add a Gear-tab setting/status panel and recommend Skippy as an optional plugin.
+- Conservatively apply to every Party Finder group with multiple human players, including premade groups, because the public party API cannot reliably distinguish matched vs premade.
+- Increase cutscene-clear grace to 3 seconds and re-check party state immediately before BossMod combat unlock. Stable remains unchanged.
+
+
+## [0.0.68] - 2026-12-19 (Public Beta)
+
+- Fix missing Level 90 Credendum weapons in the Gear planner by adding the direct-Poetics weapon/shield Item IDs 38691, 40090-40109 and 43632, alongside the existing 40110-40164 armor/accessory IDs.
+- Add a combined **Weapons** filter that includes MainHand and OffHand/Shield. Keep the individual Main Hand and Off Hand filters.
+- Keep the v0.0.67 Dalamud IGameInventory equipped-item detection and v0.0.66 AutoDuty natural Leveling-stop handoff.
+- Public Beta package; live-client visibility and purchase validation are still required.
+
+
+## [0.0.67] - 2026-12-17 (Testing)
+
+- Use Dalamud IGameInventory as the primary equipped-item source, mapping GameInventoryItem.InventorySlot to gearset slots and comparing BaseItemId; resolve symbolic references through the backing native item address.
+- Cross-check and fill with the native EquippedItems container and InventoryManager.EquippedItemsInventoryType.
+- Use the unified equipped-slot map in gear planning, already-equipped checks, protected-slot checks, diagnostics and owned-count calculations.
+- If the MainHand slot cannot be confirmed, abort the automatic gear plan instead of risking a duplicate purchase/equip action.
+- Expand mismatch diagnostics with API/native snapshot counts, container state and exact equipped slot IDs.
+- Display the actual assembly version in the plugin header instead of a hard-coded v0.0.62 label.
+- Retain v0.0.66 AutoDuty natural Leveling-stop handoff and automatic Support/Trust restoration. Stable v0.0.52 unchanged.
+
+
+## [0.0.66] - 2026-12-17 (Testing)
+
+- Fix the AutoDuty Leveling → Poetics Factory handoff. Once Intelligent Leveling is armed and has observed an active AutoDuty loop, accept its natural transition to IsStopped=true / IsLooping=false when AutoDuty remains configured as Looping with Support/Trust duty mode.
+- If the next level-eligible duty's required iLvl exceeds the unsynced live average and a supported upgrade plan exists, wait for the active duty and queue to clear, then adopt the stopped state and begin gear exchange without sending a duplicate AutoDuty.Stop.
+- Preflight Stop/Run/SetConfig recovery IPCs while AutoDuty is still running. If the recovery path is unavailable, do not arm the handoff.
+- Preserve the existing queue-pop rescue when Poetics Factory itself stops an active AutoDuty loop, the v0.0.65 EquippedItems scan, and the v0.0.64 automatic Support/Trust Leveling restore.
+- Stable v0.0.52 unchanged. Windows build/package CI and live FFXIV integration testing required.
+
+
+## [0.0.65] - 2026-12-17 (Testing)
+
+- Fix equipment verification when the game inventory count includes an item already equipped but the scan of the 15 Inventory/Armoury containers cannot locate it.
+- Scan EquippedItems by each item's native InventoryItem.Slot. If the planned item already occupies the target slot, mark the step complete; never move an item from EquippedItems as if it were in a bag.
+- Add InventoryItem.ItemId fallback when GetItemId() returns zero after symbolic-link resolution.
+- Report equipped slot matches and unlocated unequipped copy counts in diagnostics.
+- Retain v0.0.64 AutoDuty automatic Support/Trust Leveling recovery. Stable v0.0.52 unchanged.
+
+
+## [0.0.64] - 2026-12-17 (Testing)
+
+- Restore AutoDuty's own automatic Leveling strategy after Poetics gear preparation instead of exposing manual Support/Trust party choices.
+- Preflight Stop, Run, SetConfig, GetConfig, IsStopped, IsLooping and ContentHasPath IPCs before sending AutoDuty.Stop. If the installed AutoDuty cannot restore Leveling, do not stop it.
+- Restore with a current-level eligible bootstrap territory, call AutoDuty.Run, then call AutoDuty.SetConfig("leveling", "Support") after Run because Run clears LevelingMode. AutoDuty then retains responsibility for choosing Support or Trust based on its own level/Trust roster logic.
+- Read and enable AutoDuty's own PreferTrustOverSupportLeveling setting via SetConfig when needed, then verify the setting through GetConfig.
+- Preserve v0.0.63 queue handoff, queue-pop race guards and adaptive EXP gear Item 52439 protection.
+- Manual Resume now also restores the Support base mode if AutoDuty is already looping, without dispatching a duplicate Run.
+- Windows .NET 10 build/package/Release CI passed on final code commit. Stable v0.0.52 unchanged. Live in-game behavior still requires user validation.
+
+
+## [0.0.63] - 2026-12-17 (Testing)
+
+- Fix the remaining manual AutoDuty gear-exchange path: it now uses the full AutoDuty.Stop IPC instead of `/ad pause`, waits for the route and QueueHelper to stop, and waits for Duty Finder queue withdrawal before opening vendor workflows.
+- Add a race guard: if a duty starts while the stop is being confirmed, abandon the exchange and restart AutoDuty for the current duty instead of changing gear inside it.
+- Make manual AutoDuty recovery idempotent by checking whether the loop is already running before sending AutoDuty.Run.
+- Protect adaptive EXP leveling gear Item 52439 from automatic upgrade selection and replacement by Intelligent Leveling.
+- Stable v0.0.52 remains unchanged. Windows build/package CI and live FFXIV validation are required.
+
+
+## [0.0.62] - 2026-12-17 (Testing)
+
+- Fix AutoDuty continuing to queue the next duty after Poetics Factory requested `/ad pause`. AutoDuty's pause command only changes its route Stage and pauses TaskManager; its independent ActiveHelper QueueHelper remains subscribed to Framework.Update and can continue registering the next duty.
+- At the safe outside-duty handoff, Poetics Factory now invokes AutoDuty's public `AutoDuty.Stop` IPC, which sets Stage.Stopped and runs the full StopAndResetALL path, stopping all active helpers including QueueHelper. It then verifies `AutoDuty.IsStopped == true` and `AutoDuty.IsLooping == false` before opening the vendor exchange workflow.
+- If a Duty Finder registration is still pending/queued/ready/accepted after AutoDuty stops, call `ContentsFinder.QueueInfo.CancelQueue()` no more than once every two seconds, and wait for the queue state to return to None. Abort safely if it does not clear within 15 seconds.
+- Protect the queue-pop race: if the queue enters a duty between the outside-duty check and AutoDuty stop, restart AutoDuty in the current territory and let that duty finish normally; only then make a new safe handoff attempt.
+- After all required gear is purchased/equipped and the live average iLvl meets the next level-eligible duty requirement, invoke AutoDuty's public `AutoDuty.Run(territoryType, 0, false)` IPC to restart the same configured Support/Trust duty mode. AutoDuty's `StopAndResetALL` does not clear its selected LevelingModeEnum, so the Leveling choice remains intact; the territory argument is refreshed from current job level + 1.
+- If the restart IPC is unavailable or does not set `AutoDuty.IsLooping`, keep AutoDuty stopped and report the failure rather than claiming it resumed. The manual recovery button uses the same controlled restart path after an Intelligent Leveling failure.
+- Preserve v0.0.60 incremental one-piece gear upgrades, live UIState average iLvl, adaptive Halone's Earring handling, per-item Poetics shortfall farming, and v0.0.61 native equip verification / Armoury Rings scan.
+- The initial CI attempt exposed two unassigned out-variable errors and an IPC subscriber generic signature mismatch; these were corrected. Final Windows build/package CI, release upload and custom pluginmaster validation pending. In-game validation must confirm AutoDuty stops its queue helper and restarts with the selected Leveling mode.
+
+
+## [0.0.61] - 2026-12-17 (Testing)
+
+- Fix the false "planned item not present in inventory or Armoury Chest" state after an equipment move. The previous verifier indexed EquippedItems.Items[targetSlot] directly and could miss an item that had already moved into its native equipment slot.
+- Verify the target slot through InventoryManager.GetInventorySlot(InventoryType.EquippedItems, targetGearsetSlot) and resolve the item's symbolic link and item flags before comparing IDs.
+- Scan all relevant Armoury source containers using the container accessor and resolved item IDs. Add InventoryType.ArmoryRings, which stores both ring slots and was missing from the previous source list.
+- Log the native MoveItemSlot result and report a more useful distinction when the game's inventory count sees an item but the container scan cannot locate it versus when no copy has been delivered.
+- Preserve v0.0.60 incremental one-piece-at-a-time upgrades, next-level duty target selection, game-reported average iLvl as the overall baseline, and adaptive Halone's Earring (Item 52439) handling.
+- Windows .NET 10 build/package/release succeeded in run 50043234181; custom pluginmaster validation succeeded in GuildhestLooper run 50043588252. Actual in-game purchase/equip/resume verification remains required.
+
+# Changelog
+
+## [0.0.60] - 2026-12-17 (Testing)
+
+- Replace all-at-once average simulation with an incremental single-slot upgrade loop. When the game's live average iLvl is below the next duty requirement, find the best eligible Poetics replacement for the weakest equipped slot and return exactly one purchase/equip step.
+- After each successful exchange, equip the item immediately, re-read the game's live average iLvl, and run the planner again. Continue piece by piece until the next leveling duty's requirement is met; a partial first upgrade is valid progress and must not be rejected because the remaining possible upgrades are still insufficient in aggregate.
+- Use the game's live UIState.CurrentItemLevel as the sole overall average baseline. Per-slot Item sheet levels are used only to rank upgrades. Do not reconstruct or validate the full average by summing static sheet item levels.
+- Account for dynamically scaled Halone's Earring (Item ID 52439): its static Item sheet iLvl is 690, while its effective item level varies with the character's current job level. Clamp its per-slot comparison value to the standard item-level tier for that character level.
+- Select the upcoming leveling duty available at current job level + 1, preparing level 60/70/80/90 characters for the next level's duty using their current level's Poetics gear tier.
+- Keep the safe AutoDuty handoff: if outside a duty and the next duty cannot queue due to low iLvl, pause immediately after the queue is clear; if already inside a duty, let it finish before pausing. Resume the same AutoDuty Leveling loop only when the live average meets the next-duty requirement.
+- Keep currency shortfall handling per next item: farm The Porta Decumana until that specific item is affordable, exchange/equip it, then continue the incremental check.
+- Retain the full game-data candidate scan, no-manual-checkbox purchase target fix, and automatic equipment verification.
+- Windows build/package CI and custom pluginmaster validation pending. Live in-game exchange/equip/resume validation remains required.
+
+# Changelog
+
+## [0.0.59] - 2026-12-17 (Testing)
+
+- Fix the equipped average iLvl reconstruction: do not assume `InventoryContainer.Items[arrayIndex]` is indexed by `RaptureGearsetModule.GearsetItemIndex`. Enumerate the EquippedItems container and map each live item by its native `InventoryItem.Slot` value.
+- Resolve symbolic EquippedItems references through `InventoryItem.GetLinkedItem()` (up to four links), then call `GetItemId()` on the underlying item so item flags are applied; normalize HQ IDs before looking up the game Item sheet.
+- Determine offhand presence from the actual native slot map and calculate the same 12 weighted active gear slots as AutoDuty (excluding the removed belt and soul crystal; double-weight main hand when no offhand exists).
+- On a mismatch, show the weighted total, each equipped native slot's item ID, item level and weight so the remaining discrepancy can be diagnosed without guessing.
+- Preserve the full-catalogue Poetics candidate scan and v0.0.57 safe between-duty AutoDuty pause / temporary automatic purchase target fixes.
+- Windows build/package CI and custom pluginmaster validation are required before distribution; actual live slot mapping and average comparison need in-game verification.
+
+# Changelog
+
+## [0.0.58] - 2026-12-17 (Testing)
+
+- Remove the interactive Gear picker's 100-row display cap from Intelligent Leveling candidate discovery. The automatic planner now scans every game-data item matching the active job and Poetics gear equip level before applying the supported-series filter.
+- Replace the generic "no supported Poetics gear subset" status with a precise diagnostic: number of matching Poetics candidates, number of slots that can improve, each slot's current and target iLvl, total weighted gain available, gain required to reach the duty threshold, maximum reachable average iLvl, and slots without a better supported item.
+- Report separately when the equipped-items container is not loaded, a current item cannot be resolved, or the game's average iLvl does not match the planner's reconstructed slot total. The planner continues to fail safely rather than issuing an incomplete purchase plan.
+- Preserve v0.0.57 fixes: temporary automatic purchase targets are processed without manual Gear checkboxes, and AutoDuty is paused only after the current duty and queue have cleared.
+- Windows build/package CI and custom repository metadata verification are required; actual inventory-specific diagnostics and in-game purchase/equip behavior still require FFXIV testing.
+
+## [0.0.57] - 2026-12-17 (Testing)
+
+- Fix the Intelligent Leveling purchase queue so temporary automatic gear targets are recognised throughout purchase processing, inventory verification and vendor shop reopening. Players no longer need to pre-check Intelligent Leveling items in the manual Gear planner.
+- Do not issue AutoDuty /ad pause while the player is inside a duty. AutoDuty pause immediately freezes its current route and prevents its normal duty-exit handling; Intelligent Leveling now waits until the current duty finishes and the Duty Finder queue clears.
+- Pause AutoDuty only during the safe between-duty window, then re-read the active job level and actual equipped average iLvl and rebuild the minimum-upgrade plan before starting vendor navigation.
+- Preserve the complete sequence: calculate required Poetics gear, exchange across the built-in vendors, automatically equip each upgrade, verify the equipped slots and actual average iLvl, and resume the existing AutoDuty Leveling loop only after the requirement is met.
+- If the duty-level requirement is already met after the current duty, keep AutoDuty running and skip the exchange.
+- Build/package CI and custom plugin-repository metadata verification passed. Actual in-game navigation, vendor purchases, equipping and AutoDuty resume still require live validation.
+
+## [0.0.55] - 2026-12-16 (Development)
+
+- Replace level 50/60/70/80/90 milestone checks with a duty-driven Intelligent Leveling controller. It reads the active job's character level and the game's actual equipped average iLvl, then compares them with the minimum job level and minimum item level of AutoDuty's highest level-eligible leveling duty.
+- Add a minimal-upgrade planner that filters Poetics gear by required equip level and active combat job, scores item-level improvement per equipment slot (including two-handed weapon weighting), and selects only enough upgrades to cross the required average iLvl.
+- Add temporary per-run purchase targets that do not change the user's saved Gear planner checkbox selections or quantities. Existing vendor navigation, native purchase confirmation, currency deduction checks and inventory delivery verification remain in use.
+- Automatically equip planned items from the inventory / Armoury Chest, verify each target slot, then re-read the game's average iLvl. Replan and repeat when the new average still does not meet the current duty requirement.
+- When Poetics are insufficient, pause AutoDuty and farm The Porta Decumana (Lv.50) through the existing NPC Duty Support or Party Duty Finder loop until the calculated currency shortfall is covered.
+- During Intelligent Leveling Poetics farming, inspect lowest equipped durability between duties and call AutoDuty's `/ad repair` helper at the configurable threshold (default 50%). Resume farming only after equipped durability reaches at least 99%.
+- Add configuration version 10 and clarify the distinction between character level, gear equip level, item level and average item level.
+- Automated build/CI and in-game validation are still required before treating this development branch as a tested release.
+
 ## [0.0.54] - 2026-12-16 (Testing)
 
 - Fix Hismena DoM vendor routing for Poetics equipment shared with base magic classes. Thaumaturge (THM), Arcanist (ACN), Conjurer (CNJ), and Blue Mage (BLU) are included, preventing Augmented Shire Philosopher's Thighboots (Item ID 16381) from being sent to the DoW exchange page.

@@ -74,6 +74,26 @@ internal sealed class GameDataCatalog
             ?? candidates.OrderBy(x => x.ItemId).FirstOrDefault();
     }
 
+    /// <summary>
+    /// Returns every game-data item compatible with an equipment level and combat job.
+    /// Unlike the interactive item search, the leveling planner must not truncate its
+    /// candidate set to the UI's 100-row display limit.
+    /// </summary>
+    public IReadOnlyList<GameItemRecord> SearchAllEquipmentItems(
+        int equipmentLevel,
+        string jobAbbreviation)
+    {
+        EnsureLoaded();
+        return items
+            .Where(item =>
+                (equipmentLevel <= 0 || item.EquipLevel == equipmentLevel) &&
+                (string.IsNullOrEmpty(jobAbbreviation) || item.AllJobs || item.JobAbbreviations.Contains(jobAbbreviation)))
+            .OrderByDescending(item => item.IsPoeticsSeries)
+            .ThenByDescending(item => item.ItemLevel)
+            .ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ToArray();
+    }
+
     public IReadOnlyList<GameItemRecord> SearchItems(
         string query,
         int equipmentLevel = 0,
@@ -88,7 +108,10 @@ internal sealed class GameDataCatalog
 
         var results = items.Where(item =>
             (equipmentLevel <= 0 || item.EquipLevel == equipmentLevel) &&
-            (string.IsNullOrEmpty(slot) || item.Slots.Contains(slot)) &&
+            (string.IsNullOrEmpty(slot) ||
+             (string.Equals(slot, "Weapons", StringComparison.Ordinal)
+                 ? item.Slots.Any(x => x is "MainHand" or "OffHand")
+                 : item.Slots.Contains(slot))) &&
             (string.IsNullOrEmpty(jobAbbreviation) || item.AllJobs || item.JobAbbreviations.Contains(jobAbbreviation)) &&
             (normalized.Length == 0 || item.Name.Contains(normalized, StringComparison.CurrentCultureIgnoreCase)))
             .OrderByDescending(item => item.IsPoeticsSeries)

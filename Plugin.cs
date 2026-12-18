@@ -19,6 +19,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly IFramework framework;
     private readonly IDutyState dutyState;
     private readonly IClientState clientState;
+    private readonly ICondition condition;
     private readonly WindowSystem windowSystem = new("PoeticsFactory");
     private readonly PluginConfiguration configuration;
     private readonly DependencyMonitor dependencies;
@@ -28,6 +29,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly InclusionShopReader inclusionShopReader;
     private readonly ExchangeProfileManager exchangeProfiles;
     private readonly DutyAutomationController automation;
+    private readonly SkippyIntegration skippyIntegration;
     private readonly MainWindow mainWindow;
     private DateTime nextDependencyRefreshUtc = DateTime.MinValue;
 
@@ -47,7 +49,8 @@ public sealed class Plugin : IDalamudPlugin
         IObjectTable objectTable,
         ITargetManager targetManager,
         IPartyList partyList,
-        IDataManager dataManager)
+        IDataManager dataManager,
+        IGameInventory gameInventory)
     {
         this.pluginInterface = pluginInterface;
         this.commandManager = commandManager;
@@ -56,6 +59,7 @@ public sealed class Plugin : IDalamudPlugin
         this.framework = framework;
         this.clientState = clientState;
         this.dutyState = dutyState;
+        this.condition = condition;
 
         configuration = pluginInterface.GetPluginConfig() as PluginConfiguration ?? new PluginConfiguration();
         configuration.AutoDutyLevelingModeConfirmed = false; // Reconfirm this runtime mode on every plugin load.
@@ -63,6 +67,7 @@ public sealed class Plugin : IDalamudPlugin
         configuration.PoeticsReserve = Math.Clamp(configuration.PoeticsReserve, 0, 2000);
         configuration.RequeueDelaySeconds = Math.Clamp(configuration.RequeueDelaySeconds, 1, 120);
         configuration.ExitDelaySeconds = Math.Clamp(configuration.ExitDelaySeconds, 0, 300);
+        configuration.IntelligentLevelingRepairThresholdPercent = Math.Clamp(configuration.IntelligentLevelingRepairThresholdPercent, 0, 99);
 
         if (configuration.Version < 2)
         {
@@ -116,6 +121,21 @@ public sealed class Plugin : IDalamudPlugin
             SaveConfiguration();
         }
 
+        if (configuration.Version < 10)
+        {
+            configuration.IntelligentLevelingRepairThresholdPercent =
+                Math.Clamp(configuration.IntelligentLevelingRepairThresholdPercent, 0, 99);
+            configuration.Version = 11;
+            SaveConfiguration();
+        }
+
+        if (configuration.Version < 11)
+        {
+            configuration.SkippyPublicDutySafetyEnabled = true;
+            configuration.Version = 11;
+            SaveConfiguration();
+        }
+
         // Reconfirm this runtime mode on every plugin load.
         configuration.AutoDutyLevelingModeConfirmed = false;
 
@@ -132,14 +152,16 @@ public sealed class Plugin : IDalamudPlugin
         poeticsBalance = new PoeticsBalanceReader(log);
         var travelService = new LifestreamTravelService(pluginInterface, dataManager, log);
         gameDataCatalog = new GameDataCatalog(dataManager, log);
+        var levelingDutyRequirements = new LevelingDutyRequirementCatalog(dataManager, pluginInterface);
         inclusionShopReader = new InclusionShopReader(gameGui, log, gameDataCatalog);
         var vendorShopOpener = new VendorShopOpener(clientState, objectTable, gameGui, log, gameDataCatalog, inclusionShopReader);
         var vendorNavigation = new VendorNavigationController(
             clientState, objectTable, travelService, dependencies, vendorShopOpener, log);
         exchangeProfiles = new ExchangeProfileManager(
-            configuration, clientState, targetManager, log, SaveConfiguration,
+            configuration, gameInventory, clientState, targetManager, log, SaveConfiguration,
             gameDataCatalog, inclusionShopReader, poeticsBalance, travelService, dependencies, vendorNavigation, vendorShopOpener);
         var commendation = new AutoCommendation(sigScanner, partyList, objectTable, clientState, log, Print);
+        skippyIntegration = new SkippyIntegration(pluginInterface, commandManager, configuration, log, SaveConfiguration);
         automation = new DutyAutomationController(
             dependencies,
             configuration,
@@ -154,6 +176,8 @@ public sealed class Plugin : IDalamudPlugin
             partyList,
             poeticsBalance,
             exchangeProfiles,
+            levelingDutyRequirements,
+            skippyIntegration,
             pluginInterface,
             commandManager,
             SaveConfiguration);
@@ -171,7 +195,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.54 loaded. Native ButtonClick dispatch uses the validated listener and initialized AtkEventData payload; automation runs on IFramework.Update.");
+        log.Information("Poetics Factory v0.0.69 loaded. Both Intelligent Leveling and the manual AutoDuty gear bridge use AutoDuty.Stop, verify route/queue-helper shutdown and Duty Finder withdrawal before gear exchange, protect adaptive leveling gear Item 52439, then restart the existing Leveling mode through AutoDuty.Run.");
     }
 
     /// <summary>
@@ -197,6 +221,7 @@ public sealed class Plugin : IDalamudPlugin
         exchangeProfiles.TickAutomaticPurchase();
         exchangeProfiles.TickGearExchangeWorkflow();
         stylist.Update();
+        skippyIntegration.Update(clientState.IsLoggedIn, condition[ConditionFlag.BoundByDuty]);
         dependencies.TickVnav();
         automation.Update();
     }
@@ -215,7 +240,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         try
         {
-            configuration.Version = 7;
+            configuration.Version = 11;
             pluginInterface.SavePluginConfig(configuration);
         }
         catch (Exception ex)
@@ -298,6 +323,7 @@ public sealed class Plugin : IDalamudPlugin
         automation.Stop("Plugin unloaded.");
         exchangeProfiles.StopVendorTravel();
         exchangeProfiles.StopVendorShopOpener();
+        skippyIntegration.Dispose(condition[ConditionFlag.BoundByDuty]);
         dependencies.Dispose();
         log.Information("Poetics Factory unloaded.");
     }

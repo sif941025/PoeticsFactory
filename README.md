@@ -6,9 +6,16 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Current testing build:** `v0.0.54` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`
+**Public Beta:** `v0.0.69` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
+[Download Poetics Factory v0.0.69 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.69/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.69)
 
-**v0.0.54 bug-fix update:** fixes DoM routing for gear shared with base magic classes (including Thaumaturge and Arcanist), retries stale Currency Exchange tab selections with bounded native clicks, continues the purchase queue after a shop closes or an individual offer is unavailable, and retries transient VNAV vendor-approach failures with additional NPC diagnostics. The v0.0.53 Automatic Leveling limitations remain: it checks inventory ownership rather than equipped average item level and does not automatically farm a Poetics shortfall.
+**v0.0.68 Gear weapon visibility fix:** restored the missing Level 90 Credendum weapons and Paladin shield to the supported Poetics Item ID catalogue. The Gear tab now has a combined **Weapons (Main Hand + Off Hand / Shield)** filter, while retaining each individual slot filter.
+
+**v0.0.68 authoritative equipped-item detection:** the gear planner and equip verifier use Dalamud `IGameInventory.GetInventoryItems(EquippedItems)` as the primary source, keyed by `GameInventoryItem.InventorySlot` and `BaseItemId`, then resolve symbolic links through the native backing item address and cross-check the native EquippedItems container. The same map is used for planning, already-equipped checks, protected-slot checks and owned-count calculations. If a Sage MainHand item such as Item 35779 is already in slot 0, the equip step is marked complete instead of searching the 15 bag/Armoury containers. The header now displays the actual assembly version.
+
+**v0.0.66 AutoDuty Leveling natural-stop handoff:** after you confirm Intelligent Leveling while AutoDuty is running, Poetics Factory observes the AutoDuty Leveling loop. If AutoDuty naturally stops while still configured as Looping with Support/Trust duty mode, and the next level-eligible duty requires a higher live average iLvl, Poetics Factory takes over after the current duty and queue clear. It preflights the complete AutoDuty recovery IPC path while the loop is still running, does not send a redundant Stop after a natural stop, and restores AutoDuty's built-in automatic Support/Trust Leveling after gear verification.
+
+**v0.0.64 AutoDuty automatic Leveling recovery:** Poetics Factory checks the required AutoDuty IPCs before stopping the route. After gear preparation, it bootstraps AutoDuty using a current-level eligible duty, then restores its base Leveling state through `SetConfig("leveling", "Support")`. AutoDuty retains responsibility for selecting Support or Trust after level 70 based on its own Trust roster and `PreferTrustOverSupportLeveling` logic. The Trust preference is enabled through AutoDuty's own config IPC when needed.
 
 **AI development handoff:** [Read the persistent AI_LOG.md](https://github.com/sif941025/PoeticsFactory/blob/main/AI_LOG.md) before making changes. Append a dated entry after each significant code change, test, CI result or release.
 
@@ -21,7 +28,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory** | The Porta Decumana Poetics farming workflow | Testing `v0.0.54` |
+| **Poetics Factory (Beta)** | The Porta Decumana Poetics farming and AutoDuty gear handoff | Public Beta `v0.0.69` |
 
 ## Features
 
@@ -35,7 +42,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - Scans the currently open Item Exchange page, matches live offers to selected items, and calculates inventory gaps and currency costs.
 - Starts a multi-vendor gear exchange automatically when the configured Poetics trigger is reached: it finishes the current duty, stops re-queueing, visits each built-in vendor needed by the checked gear list, switches Weapons / Armor / Accessories tabs, purchases missing items and verifies inventory.
 - Provides one production entry point for an immediate selected-gear exchange across all required vendors, as well as the configured Poetics threshold trigger.
-- Adds an opt-in Automatic Leveling mode that monitors level 50/60/70/80/90 gear milestones, pauses AutoDuty after a milestone, and runs the existing verified exchange for the selected tier: outside any duty or queue, it pauses an active AutoDuty loop, exchanges selected gear, then resumes automatically only after Stylist reports a completed gearset update; otherwise the player equips the items and resumes manually. The user must enable AutoDuty's Leveling mode first; its current public API does not expose that setting.
+- Adds Intelligent Leveling: observes AutoDuty's active Leveling loop, detects when that loop naturally ends at an item-level gate, prepares the minimum supported Poetics gear upgrades, and restores AutoDuty's automatic Support/Trust Leveling after live average iLvl verification. AutoDuty remains responsible for its level-based Support-to-Trust selection. If currency is short, Poetics Factory farms The Porta Decumana (Lv.50) and repairs between runs.
 - Removes the separate Developer Tools window and single-item/live-offer test controls. Purchase actions replay the native event registered on the actual button, require the UI addon to be fully loaded, and verify both the Poetics deduction and delivered inventory item before reporting success.
 - Uses cutscene-aware VNAV approach and hands movement back to BossMod.
 - Supports role-based commendation in Party mode.
@@ -50,8 +57,13 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - vnavmesh.
 - TextAdvance with its external-control IPC available.
 - NightmareXIV Stylist is optional.
+- Skippy is optional and recommended for players who use cutscene skipping. Install it from Hako's repository: `https://raw.githubusercontent.com/BoxuChan/Hako/main/repo.json`. During multiplayer Party Finder duties Poetics Factory can temporarily disable Skippy and restore its prior enabled state after leaving.
 
 Plugins must be enabled and loaded; merely installed is not sufficient.
+
+## Public Beta and Dalamud installation
+
+Poetics Factory v0.0.69 is distributed as a public Beta through the SIF Shifts shared Dalamud custom repository. It is a pre-release build, not a stable release. Players can also download the ZIP directly from the Beta release link above. The public Beta includes optional Skippy cutscene-safety integration; because Skippy only exposes read-only configuration IPC, Poetics Factory pauses the whole plugin for these duties and restores it afterwards.
 
 ## Install in Dalamud (shared custom repository)
 
@@ -62,9 +74,12 @@ Repository URL:
 1. In FFXIV, open Dalamud settings with `/xlsettings`.
 2. Open the **Experimental** tab.
 3. Paste the repository URL into **Custom Plugin Repositories** and save.
-4. Open `/xlplugins`, search for **Poetics Factory**, and enable testing builds if prompted.
+4. Open `/xlplugins` and search for **Poetics Factory (Beta)**.
+5. Install it directly from the custom repository. You do **not** need to enable Dalamud's Testing-plugin option for the public Beta channel.
 
 Both SIF Shifts plugins use the same custom repository URL.
+
+> **Beta notice:** the natural AutoDuty Leveling handoff and equipped-item verification are still being validated in live FFXIV. Skippy is optional; for multiplayer Party Finder runs it is temporarily disabled before commencement and restored after leaving. Report the exact plugin version shown in the window and include the complete Poetics Factory diagnostic when reporting problems.
 
 ## Commands
 
@@ -177,11 +192,15 @@ Gear 頁籤是一份全局裝備清單，不需要手動記錄或選擇 NPC。�
 
 ### 安裝
 
+**選配插件：Skippy（建議）**。Skippy 可以獨立設定多種動畫／過場跳過分類。官方專案：[BoxuChan/Skippy](https://github.com/BoxuChan/Skippy)。在 Dalamud 自訂插件來源加入 `https://raw.githubusercontent.com/BoxuChan/Hako/main/repo.json` 後搜尋 Skippy。Poetics Factory 會讀取 Skippy 公開 IPC，並使用官方 `/skippy off`、`/skippy on` 指令，在多人 Party Finder 進本前暫時停用，離開後恢復原本啟用狀態。由於 Skippy 的公開 IPC 只有讀取功能，這項整合暫時停用整個 Skippy 插件，而不是改動個別跳過選項。
+
+真人排本安全功能預設啟用，保守套用於所有含多名真人玩家的 Party Finder 隊伍（包括預組隊伍）；目前公開隊伍 API 沒有可靠欄位區分隨機配對與預組隊伍。若未安裝 Skippy，插件仍會使用原本的隊友過場偵測及 BossMod 攻擊鎖。
+
 兩個 SIF Shifts 插件共用同一個 Dalamud 自訂插件來源：
 
 `https://raw.githubusercontent.com/sif941025/GuildhestLooper/main/pluginmaster.json`
 
-在遊戲內輸入 `/xlsettings`，進入 Experimental，將網址加入 Custom Plugin Repositories 並儲存；接著輸入 `/xlplugins` 搜尋 Poetics Factory。若需要測試版本，請啟用 Testing Builds。
+在遊戲內輸入 `/xlsettings`，進入 Experimental，將網址加入 Custom Plugin Repositories 並儲存；接著輸入 `/xlplugins` 搜尋 Poetics Factory (Beta)。目前公開 Beta 位於一般 Install／Update 通道，不需要啟用 Testing Builds。
 
 ### 編譯
 
