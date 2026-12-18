@@ -87,7 +87,7 @@ jobs:
             - Only block Commence when Skippy public-duty protection is actually required and still unverified.
             - Run VNAV only before combat begins. If the game enters InCombat before the initial approach reaches range, stop the current VNAV route and hand control to BossMod immediately; VNAV stays disabled for the rest of the duty.
             - After combat has started, never re-path to the Boss during dodges, knockbacks, distance changes or later Boss phases; restore BossMod after the party safety gate instead.
-            - Optional automatic melee Limit Break in The Porta Decumana: spend available LB during the first phase, then reserve LB3 for the phase-two Ultima hard-enrage cast.
+            - Optional automatic melee Limit Break in The Porta Decumana: spend available LB during the first phase, then reserve the full party-size gauge for the phase-two Ultima hard-enrage cast.
             - Limit Break attempts are throttled to one every three seconds, wait for BossMod to own movement, and require the player's position to settle before dispatch.
             - Adaptive leveling EXP gear protection (Item 52439).
             - Existing Poetics farming, multi-vendor exchange and queue handling.
