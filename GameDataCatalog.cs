@@ -108,7 +108,10 @@ internal sealed class GameDataCatalog
 
         var results = items.Where(item =>
             (equipmentLevel <= 0 || item.EquipLevel == equipmentLevel) &&
-            (string.IsNullOrEmpty(slot) || item.Slots.Contains(slot)) &&
+            (string.IsNullOrEmpty(slot) ||
+             (string.Equals(slot, "Weapons", StringComparison.Ordinal)
+                 ? item.Slots.Any(x => x is "MainHand" or "OffHand")
+                 : item.Slots.Contains(slot))) &&
             (string.IsNullOrEmpty(jobAbbreviation) || item.AllJobs || item.JobAbbreviations.Contains(jobAbbreviation)) &&
             (normalized.Length == 0 || item.Name.Contains(normalized, StringComparison.CurrentCultureIgnoreCase)))
             .OrderByDescending(item => item.IsPoeticsSeries)

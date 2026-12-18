@@ -2,12 +2,12 @@
   "Author": "SIF Shifts",
   "Name": "Poetics Factory",
   "InternalName": "PoeticsFactory",
-  "AssemblyVersion": "0.0.67.0",
-  "Description": "Poetics farming with AutoDuty natural Leveling handoff and authoritative equipped-item detection using Dalamud IGameInventory.",
+  "AssemblyVersion": "0.0.68.0",
+  "Description": "Public Beta Poetics farming with complete augmented Poetics weapon catalogue, combined Weapons filtering, AutoDuty natural Leveling handoff and equipped-item verification.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "RepoUrl": "https://github.com/sif941025/PoeticsFactory",
-  "Punchline": "Recognize already-equipped gear reliably, prepare missing Poetics upgrades, and resume AutoDuty Leveling.",
+  "Punchline": "Browse all supported Poetics weapons and gear, exchange upgrades, and resume AutoDuty Leveling.",
   "Tags": [
     "utility",
     "duty"

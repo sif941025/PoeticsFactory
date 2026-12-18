@@ -345,6 +345,7 @@ internal sealed class MainWindow : Window
         var slotOptions = new[]
         {
             ("All", "All equipment slots"),
+            ("Weapons", "Weapons (Main Hand + Off Hand / Shield)"),
             ("MainHand", "Main Hand"),
             ("OffHand", "Off Hand / Shield"),
             ("Head", "Head"),
@@ -446,7 +447,7 @@ internal sealed class MainWindow : Window
             {
                 if (candidates.Count == 0)
                 {
-                    ImGui.TextDisabled("No items match this job, level, slot and search text. Try another slot or a shorter name.");
+                    ImGui.TextDisabled("No items match this job, level, slot and search text. Try Weapons, All equipment slots, or a shorter name.");
                 }
 
                 foreach (var item in candidates)

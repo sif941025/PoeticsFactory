@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.68] - 2026-12-19 (Public Beta)
+
+- Fix missing Level 90 Credendum weapons in the Gear planner by adding the direct-Poetics weapon/shield Item IDs 38691, 40090-40109 and 43632, alongside the existing 40110-40164 armor/accessory IDs.
+- Add a combined **Weapons** filter that includes MainHand and OffHand/Shield. Keep the individual Main Hand and Off Hand filters.
+- Keep the v0.0.67 Dalamud IGameInventory equipped-item detection and v0.0.66 AutoDuty natural Leveling-stop handoff.
+- Public Beta package; live-client visibility and purchase validation are still required.
+
+
 ## [0.0.67] - 2026-12-17 (Testing)
 
 - Use Dalamud IGameInventory as the primary equipped-item source, mapping GameInventoryItem.InventorySlot to gearset slots and comparing BaseItemId; resolve symbolic references through the backing native item address.
