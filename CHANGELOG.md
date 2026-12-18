@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.0.69] - 2026-12-19 (Public Beta)
+
+- Add optional Skippy integration for multiplayer Party Finder safety through its read-only `Skippy.IsEnabled` / `Skippy.GetConfig` IPC and documented `/skippy off` / `/skippy on` commands.
+- Persist the original enabled state, verify Skippy is disabled before accepting a multiplayer duty, and restore it after leaving only when it was previously enabled. The restoration lease survives plugin reloads.
+- If Skippy is absent, keep the native GroupManager cutscene gate. If it is present but IPC/command state cannot be verified, keep BossMod combat locked.
+- Add a Leveling-tab setting/status panel and recommend Skippy as an optional plugin.
+- Conservatively apply to every Party Finder group with multiple human players, including premade groups, because the public party API cannot reliably distinguish matched vs premade.
+- Increase cutscene-clear grace to 3 seconds and re-check party state immediately before BossMod combat unlock. Stable remains unchanged.
+
+
 ## [0.0.68] - 2026-12-19 (Public Beta)
 
 - Fix missing Level 90 Credendum weapons in the Gear planner by adding the direct-Poetics weapon/shield Item IDs 38691, 40090-40109 and 43632, alongside the existing 40110-40164 armor/accessory IDs.
