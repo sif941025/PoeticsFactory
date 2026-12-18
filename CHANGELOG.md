@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.74] - 2026-12-19 (Public Beta)
+
+- Fix automatic melee LB being blocked in valid Duty Finder/Party Finder instances because `ConditionFlag.BoundByDuty` was false while the plugin's own queue state reported the player in content.
+- Scope The Porta Decumana using `IDutyState.ContentFinderCondition.RowId == 830`, with TerritoryType 348 as fallback; `BoundByDuty` is no longer required for this feature.
+- Display the current duty row and territory if the feature is outside its target scope; include filled/maximum LB bar count while waiting for the first phase-one bar.
+- Correct the phase-two UI description to say full party-size gauge (LB2 in this four-player duty), not LB3.
+- Preserve the 3-second throttle, 900 ms movement-stability guard, BossMod handoff and shared-gauge duplicate-send latch. Live-client validation remains required.
+
+
 ## [0.0.73] - 2026-12-19 (Public Beta)
 
 - Add optional automatic melee Limit Break for The Porta Decumana, enabled by default and configurable independently.
