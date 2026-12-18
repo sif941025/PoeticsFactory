@@ -35,7 +35,7 @@ internal sealed unsafe class DutyAutomationController
     private const uint PortaDecumanaTerritoryId = 348;
     private const byte PartyMemberInCutsceneFlag = 0x10;
     private static readonly TimeSpan PhaseMinimumWait = TimeSpan.FromSeconds(3);
-    private static readonly TimeSpan CutsceneClearGrace = TimeSpan.FromSeconds(1.5);
+    private static readonly TimeSpan CutsceneClearGrace = TimeSpan.FromSeconds(3);
     private readonly IDalamudPluginInterface pluginInterface;
     private readonly ICommandManager commandManager;
     private readonly DependencyMonitor dependencies;
@@ -52,6 +52,7 @@ internal sealed unsafe class DutyAutomationController
     private readonly PoeticsBalanceReader poeticsBalance;
     private readonly ExchangeProfileManager exchangeProfiles;
     private readonly LevelingDutyRequirementCatalog levelingDutyRequirements;
+    private readonly SkippyIntegration skippyIntegration;
 
     private bool enabled;
     private FarmingMode activeMode;
@@ -188,6 +189,8 @@ internal sealed unsafe class DutyAutomationController
 
     private readonly Action saveConfiguration;
 
+    public string SkippySafetyStatus => skippyIntegration.Status;
+
     public DutyAutomationController(
         DependencyMonitor dependencies,
         PluginConfiguration configuration,
@@ -203,6 +206,7 @@ internal sealed unsafe class DutyAutomationController
         PoeticsBalanceReader poeticsBalance,
         ExchangeProfileManager exchangeProfiles,
         LevelingDutyRequirementCatalog levelingDutyRequirements,
+        SkippyIntegration skippyIntegration,
         IDalamudPluginInterface pluginInterface,
         ICommandManager commandManager,
         Action saveConfiguration)
@@ -223,6 +227,7 @@ internal sealed unsafe class DutyAutomationController
         this.poeticsBalance = poeticsBalance;
         this.exchangeProfiles = exchangeProfiles;
         this.levelingDutyRequirements = levelingDutyRequirements;
+        this.skippyIntegration = skippyIntegration;
         this.saveConfiguration = saveConfiguration;
     }
 
@@ -1986,6 +1991,12 @@ internal sealed unsafe class DutyAutomationController
             return;
         }
 
+        if (activeMode == FarmingMode.PartyFinder && condition[ConditionFlag.BoundByDuty])
+        {
+            var humanPartyCount = partyList.Count(member => member.ContentId != 0);
+            skippyIntegration.EnsureSafeForPartyDuty(clientState.IsLoggedIn, true, true, humanPartyCount, out _);
+        }
+
         var now = DateTime.UtcNow;
 
         if (waitingForStylist)
@@ -2418,6 +2429,25 @@ internal sealed unsafe class DutyAutomationController
 
     private void UpdateBossPhaseApproach(DateTime now)
     {
+        var humanPartyCount = partyList.Count(member => member.ContentId != 0);
+        skippyIntegration.EnsureSafeForPartyDuty(
+            clientState.IsLoggedIn,
+            activeMode == FarmingMode.PartyFinder,
+            condition[ConditionFlag.BoundByDuty],
+            humanPartyCount,
+            out var skippySafetyMessage);
+        if (skippyIntegration.IsPublicDutySafetyRequired && !skippyIntegration.IsSafeForPublicDuty)
+        {
+            if (!TrySuppressBossModForApproach(out var suppressMessage))
+            {
+                Stop($"Stopped: could not pause BossMod while Skippy safety was unavailable. {suppressMessage}");
+                return;
+            }
+
+            Status = $"Waiting for Skippy public-party cutscene safety. {skippySafetyMessage}";
+            return;
+        }
+
         var partyState = ReadPartyCutsceneState();
         if (!partyState.IsReady)
         {
@@ -2745,6 +2775,34 @@ internal sealed unsafe class DutyAutomationController
                 }
             }
 
+            if (activeMode == FarmingMode.PartyFinder)
+            {
+                var finalPartyState = ReadPartyCutsceneState();
+                if (!finalPartyState.IsReady || finalPartyState.InCutsceneCount > 0 || IsLocalPlayerInCutscene())
+                {
+                    BeginBossPhaseGate(now, bossId, "final party cutscene recheck before combat release");
+                    Status = !finalPartyState.IsReady
+                        ? "Combat remains paused because party cutscene state could not be verified."
+                        : $"Combat remains paused: {finalPartyState.InCutsceneCount} party member(s) are still in a cutscene.";
+                    return;
+                }
+
+                var stableFor = now - lastPartyCutsceneUtc;
+                if (stableFor < CutsceneClearGrace || now - phaseWaitStartedUtc < PhaseMinimumWait)
+                {
+                    _ = TrySuppressBossModForApproach(out _);
+                    Status = $"Final cutscene safety wait: {Math.Max(0, (int)Math.Ceiling((CutsceneClearGrace - stableFor).TotalSeconds))}s stable-clear buffer remaining.";
+                    return;
+                }
+            }
+
+            if (skippyIntegration.IsPublicDutySafetyRequired && !skippyIntegration.IsSafeForPublicDuty)
+            {
+                _ = TrySuppressBossModForApproach(out _);
+                Status = $"BossMod remains paused until Skippy safety is verified. {skippyIntegration.Status}";
+                return;
+            }
+
             if (!TryReleaseBossModToCombat(out var releaseMessage))
             {
                 Status = $"At Boss range, but BossMod combat could not be released: {releaseMessage}";
@@ -2890,6 +2948,22 @@ internal sealed unsafe class DutyAutomationController
         var button = addon->CommenceButton;
         if (!button->IsEnabled || button->AtkComponentBase.OwnerNode == null)
             return;
+
+        if (activeMode == FarmingMode.PartyFinder)
+        {
+            var humanPartyCount = partyList.Count(member => member.ContentId != 0);
+            skippyIntegration.EnsureSafeForPartyDuty(
+                clientState.IsLoggedIn,
+                true,
+                true,
+                humanPartyCount,
+                out var skippyMessage);
+            if (!skippyIntegration.IsSafeForPublicDuty)
+            {
+                Status = $"Waiting for Skippy cutscene safety before accepting the duty. {skippyMessage}";
+                return;
+            }
+        }
 
         if (!ClickCommenceButton(addon, button))
             return;
