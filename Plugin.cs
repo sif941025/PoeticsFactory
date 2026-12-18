@@ -28,6 +28,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly InclusionShopReader inclusionShopReader;
     private readonly ExchangeProfileManager exchangeProfiles;
     private readonly DutyAutomationController automation;
+    private readonly SkippyIntegration skippyIntegration;
     private readonly MainWindow mainWindow;
     private DateTime nextDependencyRefreshUtc = DateTime.MinValue;
 
@@ -122,7 +123,14 @@ public sealed class Plugin : IDalamudPlugin
         {
             configuration.IntelligentLevelingRepairThresholdPercent =
                 Math.Clamp(configuration.IntelligentLevelingRepairThresholdPercent, 0, 99);
-            configuration.Version = 10;
+            configuration.Version = 11;
+            SaveConfiguration();
+        }
+
+        if (configuration.Version < 11)
+        {
+            configuration.SkippyPublicDutySafetyEnabled = true;
+            configuration.Version = 11;
             SaveConfiguration();
         }
 
@@ -151,6 +159,7 @@ public sealed class Plugin : IDalamudPlugin
             configuration, gameInventory, clientState, targetManager, log, SaveConfiguration,
             gameDataCatalog, inclusionShopReader, poeticsBalance, travelService, dependencies, vendorNavigation, vendorShopOpener);
         var commendation = new AutoCommendation(sigScanner, partyList, objectTable, clientState, log, Print);
+        skippyIntegration = new SkippyIntegration(pluginInterface, commandManager, configuration, log, SaveConfiguration);
         automation = new DutyAutomationController(
             dependencies,
             configuration,
@@ -166,6 +175,7 @@ public sealed class Plugin : IDalamudPlugin
             poeticsBalance,
             exchangeProfiles,
             levelingDutyRequirements,
+            skippyIntegration,
             pluginInterface,
             commandManager,
             SaveConfiguration);
@@ -183,7 +193,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.68 loaded. Both Intelligent Leveling and the manual AutoDuty gear bridge use AutoDuty.Stop, verify route/queue-helper shutdown and Duty Finder withdrawal before gear exchange, protect adaptive leveling gear Item 52439, then restart the existing Leveling mode through AutoDuty.Run.");
+        log.Information("Poetics Factory v0.0.69 loaded. Both Intelligent Leveling and the manual AutoDuty gear bridge use AutoDuty.Stop, verify route/queue-helper shutdown and Duty Finder withdrawal before gear exchange, protect adaptive leveling gear Item 52439, then restart the existing Leveling mode through AutoDuty.Run.");
     }
 
     /// <summary>
@@ -209,6 +219,7 @@ public sealed class Plugin : IDalamudPlugin
         exchangeProfiles.TickAutomaticPurchase();
         exchangeProfiles.TickGearExchangeWorkflow();
         stylist.Update();
+        skippyIntegration.Update(clientState.IsLoggedIn, condition[ConditionFlag.BoundByDuty]);
         dependencies.TickVnav();
         automation.Update();
     }
@@ -227,7 +238,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         try
         {
-            configuration.Version = 10;
+            configuration.Version = 11;
             pluginInterface.SavePluginConfig(configuration);
         }
         catch (Exception ex)
@@ -310,6 +321,7 @@ public sealed class Plugin : IDalamudPlugin
         automation.Stop("Plugin unloaded.");
         exchangeProfiles.StopVendorTravel();
         exchangeProfiles.StopVendorShopOpener();
+        skippyIntegration.Dispose(condition[ConditionFlag.BoundByDuty]);
         dependencies.Dispose();
         log.Information("Poetics Factory unloaded.");
     }
