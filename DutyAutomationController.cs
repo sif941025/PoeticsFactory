@@ -2219,6 +2219,22 @@ internal sealed unsafe class DutyAutomationController
 
         if (queueState == ContentsFinderQueueState.Ready || condition[ConditionFlag.WaitingForDutyFinder])
         {
+            if (activeMode == FarmingMode.PartyFinder)
+            {
+                var humanPartyCount = partyList.Count(member => member.ContentId != 0);
+                skippyIntegration.EnsureSafeForPartyDuty(
+                    clientState.IsLoggedIn,
+                    true,
+                    true,
+                    humanPartyCount,
+                    out var skippyMessage);
+                if (!skippyIntegration.IsSafeForPublicDuty)
+                {
+                    Status = $"Waiting for Skippy cutscene safety before commencing the multiplayer duty. {skippyMessage}";
+                    return;
+                }
+            }
+
             if (AutoAcceptDutyPop)
             {
                 Status = "Duty matched — waiting for the commence button.";
