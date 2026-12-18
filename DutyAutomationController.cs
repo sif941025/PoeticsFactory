@@ -65,6 +65,7 @@ internal sealed unsafe class DutyAutomationController
     private DateTime nextNpcSupportAttemptUtc = DateTime.MinValue;
     private bool wasInDuty;
     private bool dutyCompleted;
+    private bool startedWithFourPersonPremade;
     private bool stopAfterCurrentDuty;
     private bool thresholdTriggerSuppressed;
     private bool resumeAfterGearExchange;
@@ -1823,6 +1824,7 @@ internal sealed unsafe class DutyAutomationController
         }
 
         activeMode = mode;
+        startedWithFourPersonPremade = mode == FarmingMode.PartyFinder && !inDuty && humanPartyCount == 4;
         enabled = true;
         wasInDuty = continuingSoloPortaDecumana;
         dutyCompleted = false;
@@ -1898,6 +1900,7 @@ internal sealed unsafe class DutyAutomationController
         }
 
         enabled = false;
+        startedWithFourPersonPremade = false;
         wasInDuty = false;
         dutyCompleted = false;
         entryMessageSendAtUtc = DateTime.MinValue;
@@ -2032,6 +2035,20 @@ internal sealed unsafe class DutyAutomationController
         }
 
         var inDuty = condition[ConditionFlag.BoundByDuty] || queueState == ContentsFinderQueueState.InContent;
+
+        if (inDuty && activeMode == FarmingMode.PartyFinder)
+        {
+            var humanPartyCount = partyList.Count(member => member.ContentId != 0);
+            skippyIntegration.EnsureSafeForPartyDuty(
+                clientState.IsLoggedIn,
+                condition[ConditionFlag.BoundByDuty],
+                humanPartyCount,
+                isPartyFinderMode: true,
+                isFourPersonPremadeAtQueueStart: startedWithFourPersonPremade,
+                out var skippySafetyMessage);
+            if (skippyIntegration.IsPublicDutySafetyRequired && !skippyIntegration.IsSafeForPublicDuty)
+                Status = skippySafetyMessage;
+        }
 
         var intelligentFarmActive = intelligentLevelingPhase == IntelligentLevelingPhase.FarmingPoetics;
         if (intelligentFarmActive &&
@@ -2421,14 +2438,6 @@ internal sealed unsafe class DutyAutomationController
 
     private void UpdateBossPhaseApproach(DateTime now)
     {
-        var humanPartyCount = partyList.Count(member => member.ContentId != 0);
-        skippyIntegration.EnsureSafeForPartyDuty(
-            clientState.IsLoggedIn,
-            clientState.TerritoryType,
-            condition[ConditionFlag.BoundByDuty],
-            humanPartyCount,
-            out var skippySafetyMessage);
-
         var partyState = ReadPartyCutsceneState();
         if (!partyState.IsReady)
         {

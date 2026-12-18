@@ -123,7 +123,7 @@ public sealed class Plugin : IDalamudPlugin
         {
             configuration.IntelligentLevelingRepairThresholdPercent =
                 Math.Clamp(configuration.IntelligentLevelingRepairThresholdPercent, 0, 99);
-            configuration.Version = 10;
+            configuration.Version = 11;
             SaveConfiguration();
         }
 
@@ -152,7 +152,7 @@ public sealed class Plugin : IDalamudPlugin
             configuration, gameInventory, clientState, targetManager, log, SaveConfiguration,
             gameDataCatalog, inclusionShopReader, poeticsBalance, travelService, dependencies, vendorNavigation, vendorShopOpener);
         var commendation = new AutoCommendation(sigScanner, partyList, objectTable, clientState, log, Print);
-        skippyIntegration = new SkippyIntegration(pluginInterface, commandManager, configuration, log);
+        skippyIntegration = new SkippyIntegration(pluginInterface, commandManager, configuration, log, SaveConfiguration);
         automation = new DutyAutomationController(
             dependencies,
             configuration,
@@ -231,7 +231,7 @@ public sealed class Plugin : IDalamudPlugin
     {
         try
         {
-            configuration.Version = 10;
+            configuration.Version = 11;
             pluginInterface.SavePluginConfig(configuration);
         }
         catch (Exception ex)

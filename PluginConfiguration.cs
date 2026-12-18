@@ -6,11 +6,13 @@ internal enum FarmingMode { NpcSupport = 0, PartyFinder = 1 }
 
 internal sealed class PluginConfiguration : IPluginConfiguration
 {
-    public int Version { get; set; } = 10;
+    public int Version { get; set; } = 11;
     public FarmingMode SelectedFarmingMode { get; set; } = FarmingMode.NpcSupport;
     public bool AutoAcceptDutyPop { get; set; } = true;
     public bool AutoRefreshGearsetsWithStylist { get; set; } = false;
     public bool SkippyPublicDutySafetyEnabled { get; set; } = true;
+    public bool SkippyRestorePending { get; set; }
+    public bool SkippyRestoreWasEnabled { get; set; }
     public int RequeueDelaySeconds { get; set; } = 3;
     public bool AutoCommendationEnabled { get; set; } = true;
     public bool EntryMessageEnabled { get; set; } = true;

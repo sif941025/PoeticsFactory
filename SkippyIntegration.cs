@@ -19,6 +19,7 @@ internal sealed class SkippyIntegration : IDisposable
     private readonly PluginConfiguration configuration;
     private readonly ICommandManager commandManager;
     private readonly IPluginLog log;
+    private readonly Action saveConfiguration;
     private readonly ICallGateSubscriber<bool> isEnabled;
     private readonly ICallGateSubscriber<Dictionary<string, bool>> getConfig;
 
@@ -28,7 +29,6 @@ internal sealed class SkippyIntegration : IDisposable
     private uint publicDutyTerritory;
     private bool publicDutySafetyRequired;
     private bool safeForPublicDuty;
-    private bool restorePendingAfterUnload;
     private DateTime nextPollUtc = DateTime.MinValue;
     private DateTime safetyRequestedAtUtc = DateTime.MinValue;
 
@@ -41,11 +41,13 @@ internal sealed class SkippyIntegration : IDisposable
         IDalamudPluginInterface pluginInterface,
         ICommandManager commandManager,
         PluginConfiguration configuration,
-        IPluginLog log)
+        IPluginLog log,
+        Action saveConfiguration)
     {
         this.commandManager = commandManager;
         this.configuration = configuration;
         this.log = log;
+        this.saveConfiguration = saveConfiguration;
         isEnabled = pluginInterface.GetIpcSubscriber<bool>("Skippy.IsEnabled");
         getConfig = pluginInterface.GetIpcSubscriber<Dictionary<string, bool>>("Skippy.GetConfig");
     }
@@ -58,64 +60,69 @@ internal sealed class SkippyIntegration : IDisposable
     {
         if (!isLoggedIn)
         {
-            if (!sawPublicDuty)
-                nextPollUtc = DateTime.MinValue;
+            nextPollUtc = DateTime.MinValue;
             return;
         }
 
         if (boundByDuty)
         {
-            if (ownsTemporaryDisable)
-            {
+            if (configuration.SkippyRestorePending)
                 sawPublicDuty = true;
-                publicDutyTerritory = territoryType;
-                safeForPublicDuty = true;
-                Status = "Skippy is temporarily disabled for this public duty; party cutscenes will not be skipped by Skippy.";
-            }
             return;
         }
 
-        if (sawPublicDuty && ownsTemporaryDisable)
+        if (configuration.SkippyRestorePending || sawPublicDuty)
         {
             RestoreAfterPublicDuty();
             return;
         }
 
-        if (!ownsTemporaryDisable)
-            safeForPublicDuty = false;
+        publicDutySafetyRequired = false;
+        safeForPublicDuty = false;
+        ownsTemporaryDisable = false;
     }
 
     public void EnsureSafeForPartyDuty(
         bool isLoggedIn,
-        uint territoryType,
         bool boundByDuty,
         int humanPartyCount,
+        bool isPartyFinderMode,
+        bool isFourPersonPremadeAtQueueStart,
         out string message)
     {
         message = string.Empty;
         publicDutySafetyRequired =
             configuration.SkippyPublicDutySafetyEnabled &&
+            isPartyFinderMode &&
             boundByDuty &&
-            humanPartyCount > 1;
+            humanPartyCount > 1 &&
+            !isFourPersonPremadeAtQueueStart;
 
         if (!publicDutySafetyRequired)
         {
-            if (!boundByDuty && sawPublicDuty && ownsTemporaryDisable)
-                RestoreAfterPublicDuty();
             message = Status;
             return;
         }
 
-        if (safeForPublicDuty && ownsTemporaryDisable)
-        {
-            message = Status;
-            return;
-        }
-
+        sawPublicDuty = true;
         if (!isLoggedIn)
         {
             safeForPublicDuty = false;
             Status = "Waiting for login before checking Skippy.";
+            message = Status;
+            return;
+        }
+
+        // Do not overwrite the original setting after our own /skippy off.
+        if (configuration.SkippyRestorePending)
+        {
+            ownsTemporaryDisable = configuration.SkippyRestoreWasEnabled;
+            VerifyTemporaryDisable(out message);
+            return;
+        }
+
+        if (safeForPublicDuty)
+        {
             message = Status;
             return;
         }
@@ -129,29 +136,22 @@ internal sealed class SkippyIntegration : IDisposable
 
         try
         {
-            if (!isEnabled.HasFunction || !getConfig.HasFunction)
+            if (!isEnabled.HasFunction)
             {
-                safeForPublicDuty = false;
-                Status = "Skippy is not detected or its public IPC is unavailable. Combat remains locked for this public duty.";
+                // Skippy is optional; native GroupManager cutscene checks remain active.
+                safeForPublicDuty = true;
+                Status = "Skippy was not detected. Native party cutscene detection remains active.";
                 message = Status;
+                log.Information("Skippy not detected; continuing with native party cutscene safety.");
                 return;
             }
 
-            originalEnabled = isEnabled.InvokeFunc();
-            var originalConfig = getConfig.InvokeFunc();
-            if (originalConfig == null || !originalConfig.ContainsKey("IsEnabled"))
-            {
-                safeForPublicDuty = false;
-                Status = "Skippy returned an incomplete configuration. Combat remains locked for this public duty.";
-                message = Status;
-                return;
-            }
+            var enabledBefore = isEnabled.InvokeFunc();
+            if (getConfig.HasFunction)
+                _ = getConfig.InvokeFunc(); // Public read-only snapshot; no config mutation.
 
-            if (!originalEnabled)
+            if (!enabledBefore)
             {
-                ownsTemporaryDisable = false;
-                sawPublicDuty = true;
-                publicDutyTerritory = territoryType;
                 safeForPublicDuty = true;
                 Status = "Skippy was already disabled before this public duty; its state is unchanged.";
                 message = Status;
@@ -161,88 +161,148 @@ internal sealed class SkippyIntegration : IDisposable
             if (!commandManager.Commands.ContainsKey("/skippy"))
             {
                 safeForPublicDuty = false;
-                Status = "Skippy IPC responded, but its /skippy command is not registered. Combat remains locked.";
+                Status = "Skippy is enabled but /skippy is unavailable. Disable it manually before combat can continue.";
                 message = Status;
                 return;
             }
 
-            commandManager.ProcessCommand("/skippy off");
+            configuration.SkippyRestorePending = true;
+            configuration.SkippyRestoreWasEnabled = true;
+            saveConfiguration(); // Persist before invoking the external toggle.
+
             ownsTemporaryDisable = true;
-            sawPublicDuty = true;
-            publicDutyTerritory = territoryType;
-            safeForPublicDuty = false;
-            safetyRequestedAtUtc = DateTime.UtcNow;
-            Status = "Requested /skippy off. Waiting for Skippy.IsEnabled to confirm that the cutscene hooks are disabled.";
-            log.Information(
-                "Public-party safety: saved Skippy enabled={OriginalEnabled}; requested temporary disable for territory {TerritoryType}.",
-                originalEnabled, territoryType);
-            message = Status;
+            commandManager.ProcessCommand("/skippy off");
+            Status = "Requested /skippy off. Waiting for Skippy.IsEnabled to confirm it is disabled.";
+            log.Information("Saved Skippy restore lease and requested temporary disable for a public-party duty.");
         }
         catch (Exception ex)
         {
             safeForPublicDuty = false;
-            Status = "Skippy IPC/command failed. Combat remains locked for this public duty.";
+            Status = "Skippy IPC/command failed. Combat remains locked until Skippy is disabled or the safety option is changed.";
             message = Status;
-            log.Warning(ex, "Could not disable Skippy for a random public-party duty.");
+            log.Warning(ex, "Could not disable Skippy for a public-party duty.");
+            return;
         }
 
-        // On subsequent ticks, verify the disabled state instead of trusting the command dispatch.
-        if (ownsTemporaryDisable && !safeForPublicDuty &&
-            DateTime.UtcNow - safetyRequestedAtUtc >= TimeSpan.FromMilliseconds(500))
-        {
-            try
-            {
-                if (!isEnabled.InvokeFunc())
-                {
-                    safeForPublicDuty = true;
-                    Status = "Skippy disabled and verified for the public duty.";
-                    log.Information("Skippy disabled state verified through Skippy.IsEnabled.");
-                }
-            }
-            catch (Exception ex)
-            {
-                Status = "Could not verify Skippy disabled state. Combat remains locked.";
-                log.Warning(ex, "Could not verify Skippy.IsEnabled after the temporary disable.");
-            }
-        }
+        VerifyTemporaryDisable(out message);
     }
 
-    private void RestoreAfterPublicDuty()
+    private void VerifyTemporaryDisable(out string message)
     {
-        if (!ownsTemporaryDisable)
+        message = Status;
+        if (!configuration.SkippyRestorePending || !configuration.SkippyRestoreWasEnabled)
         {
-            sawPublicDuty = false;
-            safeForPublicDuty = false;
+            safeForPublicDuty = true;
             return;
         }
 
         try
         {
-            if (!originalEnabled)
+            if (!isEnabled.HasFunction)
             {
-                ownsTemporaryDisable = false;
-            }
-            else if (commandManager.Commands.ContainsKey("/skippy"))
-            {
-                commandManager.ProcessCommand("/skippy on");
-                ownsTemporaryDisable = false;
-                log.Information("Restored Skippy after public duty because it was enabled before Poetics Factory took temporary control.");
-            }
-            else
-            {
-                Status = "Public duty ended, but /skippy is unavailable. Skippy remains disabled; enable it manually if desired.";
-                log.Warning(Status);
+                safeForPublicDuty = false;
+                Status = "Skippy state IPC is unavailable; the temporary disable cannot be verified.";
+                message = Status;
                 return;
             }
 
-            sawPublicDuty = false;
+            if (!isEnabled.InvokeFunc())
+            {
+                safeForPublicDuty = true;
+                ownsTemporaryDisable = true;
+                Status = "Skippy disabled and verified for this public duty.";
+                message = Status;
+                return;
+            }
+
             safeForPublicDuty = false;
-            publicDutySafetyRequired = false;
-            Status = originalEnabled
-                ? "Public duty ended — restored Skippy to its previously enabled state."
-                : "Public duty ended — Skippy was already disabled and remains disabled.";
+            Status = "Waiting for Skippy to confirm its disabled state.";
+            message = Status;
         }
         catch (Exception ex)
+        {
+            safeForPublicDuty = false;
+            Status = "Could not verify Skippy disabled state. Combat remains locked.";
+            message = Status;
+            log.Warning(ex, "Could not verify Skippy.IsEnabled.");
+        }
+    }
+
+    private void RestoreAfterPublicDuty()
+    {
+        if (!configuration.SkippyRestorePending)
+        {
+            ClearRuntimeState();
+            return;
+        }
+
+        try
+        {
+            if (!configuration.SkippyRestoreWasEnabled)
+            {
+                ClearRestoreLease("Public duty ended — Skippy was already disabled and remains disabled.");
+                return;
+            }
+
+            if (!isEnabled.HasFunction)
+            {
+                Status = "Public duty ended, but Skippy is not loaded. Its restore lease is retained.";
+                return;
+            }
+
+            if (isEnabled.InvokeFunc())
+            {
+                ClearRestoreLease("Public duty ended — Skippy restored to its previous enabled state.");
+                return;
+            }
+
+            if (!commandManager.Commands.ContainsKey("/skippy"))
+            {
+                Status = "Public duty ended, but /skippy is unavailable. Restore lease retained; enable Skippy manually.";
+                return;
+            }
+
+            if (!restoreCommandIssued)
+            {
+                commandManager.ProcessCommand("/skippy on");
+                restoreCommandIssued = true;
+                restoreDeadlineUtc = DateTime.UtcNow.AddSeconds(5);
+                Status = "Restoring Skippy to its previous enabled state; waiting for confirmation.";
+                log.Information("Requested /skippy on after public duty exit.");
+                return;
+            }
+
+            if (DateTime.UtcNow > restoreDeadlineUtc)
+                Status = "Skippy did not confirm re-enabling. Restore lease retained; enable manually if needed.";
+        }
+        catch (Exception ex)
+        {
+            Status = "Public duty ended, but Skippy could not be restored. Restore lease retained.";
+            log.Warning(ex, "Failed to restore Skippy after public duty.");
+        }
+    }
+
+    private void ClearRestoreLease(string status)
+    {
+        configuration.SkippyRestorePending = false;
+        configuration.SkippyRestoreWasEnabled = false;
+        saveConfiguration();
+        ClearRuntimeState();
+        Status = status;
+        log.Information("Cleared Skippy restore lease after state verification.");
+    }
+
+    private void ClearRuntimeState()
+    {
+        ownsTemporaryDisable = false;
+        sawPublicDuty = false;
+        safeForPublicDuty = false;
+        publicDutySafetyRequired = false;
+        restoreCommandIssued = false;
+        nextPollUtc = DateTime.MinValue;
+    }
+
+  catch (Exception ex)
         {
             Status = "Public duty ended, but Skippy could not be restored. Check /skippy manually.";
             log.Warning(ex, "Failed to restore Skippy after public duty.");
@@ -251,14 +311,9 @@ internal sealed class SkippyIntegration : IDisposable
 
     public void Dispose()
     {
-        // Do not switch Skippy back on while the player is still inside a public duty.
-        if (ownsTemporaryDisable && !sawPublicDuty)
-            RestoreAfterPublicDuty();
-
-        if (ownsTemporaryDisable && sawPublicDuty)
-        {
-            restorePendingAfterUnload = true;
-            log.Warning("Poetics Factory unloaded during a public duty. Skippy remains disabled; re-enable it manually after leaving the duty.");
-        }
+        // Restore lease is persisted before the Skippy toggle. A later plugin
+        // instance will restore only after the duty ends.
+        if (configuration.SkippyRestorePending)
+            log.Warning("Skippy restore lease remains pending; restoration will occur after leaving the duty.");
     }
 }
