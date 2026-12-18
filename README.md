@@ -6,8 +6,8 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Public Beta:** `v0.0.71` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
-[Download Poetics Factory v0.0.71 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.71/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.71)
+**Public Beta:** `v0.0.72` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
+[Download Poetics Factory v0.0.72 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.72/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.72)
 
 **v0.0.68 Gear weapon visibility fix:** restored the missing Level 90 Credendum weapons and Paladin shield to the supported Poetics Item ID catalogue. The Gear tab now has a combined **Weapons (Main Hand + Off Hand / Shield)** filter, while retaining each individual slot filter.
 
@@ -28,7 +28,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory (Beta)** | The Porta Decumana Poetics farming and AutoDuty gear handoff | Public Beta `v0.0.71` |
+| **Poetics Factory (Beta)** | The Porta Decumana Poetics farming and AutoDuty gear handoff | Public Beta `v0.0.72` |
 
 ## Features
 
@@ -44,7 +44,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - Provides one production entry point for an immediate selected-gear exchange across all required vendors, as well as the configured Poetics threshold trigger.
 - Adds Intelligent Leveling: observes AutoDuty's active Leveling loop, detects when that loop naturally ends at an item-level gate, prepares the minimum supported Poetics gear upgrades, and restores AutoDuty's automatic Support/Trust Leveling after live average iLvl verification. AutoDuty remains responsible for its level-based Support-to-Trust selection. If currency is short, Poetics Factory farms The Porta Decumana (Lv.50) and repairs between runs.
 - Removes the separate Developer Tools window and single-item/live-offer test controls. Purchase actions replay the native event registered on the actual button, require the UI addon to be fully loaded, and verify both the Poetics deduction and delivered inventory item before reporting success.
-- Uses one VNAV initial approach per duty, then hands movement to BossMod. No VNAV re-pathing during combat dodges, knockbacks, distance changes or later phases.
+- Uses VNAV only before combat begins. If FFXIV reports InCombat before reaching Boss range, the current VNAV route is stopped immediately and movement/actions return to BossMod for the rest of the duty. VNAV cannot restart after dodges, knockbacks or later phase transitions.
 - Supports role-based commendation in Party mode.
 - Supports optional NightmareXIV Stylist gearset refresh.
 - Provides `/pf`, `/pf status`, `/pf start npc`, `/pf start party` and `/pf stop`.
@@ -63,7 +63,7 @@ Plugins must be enabled and loaded; merely installed is not sufficient.
 
 ## Public Beta and Dalamud installation
 
-Poetics Factory v0.0.71 is distributed as a public Beta through the SIF Shifts shared Dalamud custom repository. It is a pre-release build, not a stable release. Players can also download the ZIP directly from the Beta release link above. The public Beta includes optional Skippy cutscene-safety integration; because Skippy only exposes read-only configuration IPC, Poetics Factory pauses the whole plugin for covered duties and restores it afterwards. v0.0.71 also fixes the Commence gate and limits VNAV to one initial approach per duty, leaving combat movement to BossMod.
+Poetics Factory v0.0.72 is distributed as a public Beta through the SIF Shifts shared Dalamud custom repository. It is a pre-release build, not a stable release. Players can also download the ZIP directly from the Beta release link above. The public Beta includes optional Skippy cutscene-safety integration; because Skippy only exposes read-only configuration IPC, Poetics Factory pauses the whole plugin for covered duties and restores it afterwards. v0.0.72 also fixes the Commence gate and limits VNAV to one initial approach per duty, leaving combat movement to BossMod.
 
 ## Install in Dalamud (shared custom repository)
 
@@ -79,7 +79,7 @@ Repository URL:
 
 Both SIF Shifts plugins use the same custom repository URL.
 
-> **Beta notice:** AutoDuty handoff, equipped-item verification, Party Finder auto-confirmation and BossMod/VNAV movement ownership still require live FFXIV testing. v0.0.71 uses VNAV only for one initial approach per duty; BossMod controls movement thereafter, including dodges and knockbacks. Skippy is temporarily disabled only when public-party protection is required. Report the exact plugin version shown in the window and include the complete Poetics Factory diagnostic when reporting problems.
+> **Beta notice:** AutoDuty handoff, equipped-item verification, Party Finder auto-confirmation and BossMod/VNAV movement ownership still require live FFXIV testing. v0.0.72 uses VNAV only before combat; if combat starts before reaching Boss range, VNAV stops immediately and BossMod controls movement thereafter, including dodges and knockbacks. Skippy is temporarily disabled only when public-party protection is required. Report the exact plugin version shown in the window and include the complete Poetics Factory diagnostic when reporting problems.
 
 ## Commands
 
@@ -150,7 +150,7 @@ Poetics Factory 是一款用於 **終末神殿（The Porta Decumana）** 詩學�
 - 顯示即時詩學點數。
 - 提供農場門檻、保留數量與裝備策略設定。
 - Gear 頁可跨所有職業、等級、欄位及商人一次清除勾選，職業下拉選單依職能分組。
-- 支援過場判斷、VNAV 每場副本只執行一次初始接近，之後交由 BossMod 負責戰鬥移動，不會在閃避或擊退後重新追 Boss。
+- 支援過場判斷，VNAV 只在戰鬥開始前執行初始接近；若 FFXIV 在抵達 Boss 攻擊距離前回報 InCombat，會立即停止 VNAV 並交回 BossMod，該場副本後續不再啟動 VNAV。
 - Party 模式支援職能推薦。
 - 可選擇整合 NightmareXIV Stylist 更新裝備套裝。
 - 新增 AutoDuty 練等整合：需先在 AD 開啟並運行 Leveling 模式。副本外、且沒有排隊時，Poetics Factory 可暫停 AD、兌換已勾選裝備；Stylist 確認已更新套裝後會自動恢復 AD，否則需手動換裝後按「Resume AutoDuty」。
@@ -188,7 +188,7 @@ Gear 頁籤是一份全局裝備清單，不需要手動記錄或選擇 NPC。�
 - Currency Exchange 同時讀取標準 AtkValue 版位與部分客戶端使用的前移兩格版位（1064/454/1308），依目標 Item ID 與有效商品資料選擇正確資料組。分頁與 Yes 按鈕只派送所屬 addon 上註冊的 ButtonClick 事件，保留原始事件鏈與旗標，不再派送任意事件或修改事件內容。購買後若商店關閉，會重新開啟同一商人以繼續佇列；成功仍須驗證背包數量增加才回報。
 - 裝備候選使用遊戲內 Item／ClassJob／裝備欄位資料表，Poetics Item Series 的分類仍需要不同語言客戶端與版本實測。
 - Stylist 不會購買角色尚未持有的物品。
-- CI 編譯與封裝成功不代表遊戲內測試完成；副本登記、Skippy 自動停用與恢復、出發確認、VNAV 初始接近後交由 BossMod 並在戰鬥中不再追 Boss、TextAdvance 控制權及 Stylist 整合仍需實測。
+- CI 編譯與封裝成功不代表遊戲內測試完成；副本登記、Skippy 自動停用與恢復、出發確認、戰鬥開始時即停止 VNAV 並交回 BossMod、TextAdvance 控制權及 Stylist 整合仍需實測。
 
 ### 安裝
 
