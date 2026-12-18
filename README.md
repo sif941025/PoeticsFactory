@@ -6,10 +6,12 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Public Beta:** `v0.0.67` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
-[Download Poetics Factory v0.0.67 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.67/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.67)
+**Public Beta:** `v0.0.68` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
+[Download Poetics Factory v0.0.68 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.68/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.68)
 
-**v0.0.67 authoritative equipped-item detection:** the gear planner and equip verifier use Dalamud `IGameInventory.GetInventoryItems(EquippedItems)` as the primary source, keyed by `GameInventoryItem.InventorySlot` and `BaseItemId`, then resolve symbolic links through the native backing item address and cross-check the native EquippedItems container. The same map is used for planning, already-equipped checks, protected-slot checks and owned-count calculations. If a Sage MainHand item such as Item 35779 is already in slot 0, the equip step is marked complete instead of searching the 15 bag/Armoury containers. The header now displays the actual assembly version.
+**v0.0.68 Gear weapon visibility fix:** restored the missing Level 90 Credendum weapons and Paladin shield to the supported Poetics Item ID catalogue. The Gear tab now has a combined **Weapons (Main Hand + Off Hand / Shield)** filter, while retaining each individual slot filter.
+
+**v0.0.68 authoritative equipped-item detection:** the gear planner and equip verifier use Dalamud `IGameInventory.GetInventoryItems(EquippedItems)` as the primary source, keyed by `GameInventoryItem.InventorySlot` and `BaseItemId`, then resolve symbolic links through the native backing item address and cross-check the native EquippedItems container. The same map is used for planning, already-equipped checks, protected-slot checks and owned-count calculations. If a Sage MainHand item such as Item 35779 is already in slot 0, the equip step is marked complete instead of searching the 15 bag/Armoury containers. The header now displays the actual assembly version.
 
 **v0.0.66 AutoDuty Leveling natural-stop handoff:** after you confirm Intelligent Leveling while AutoDuty is running, Poetics Factory observes the AutoDuty Leveling loop. If AutoDuty naturally stops while still configured as Looping with Support/Trust duty mode, and the next level-eligible duty requires a higher live average iLvl, Poetics Factory takes over after the current duty and queue clear. It preflights the complete AutoDuty recovery IPC path while the loop is still running, does not send a redundant Stop after a natural stop, and restores AutoDuty's built-in automatic Support/Trust Leveling after gear verification.
 
@@ -26,7 +28,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory (Beta)** | The Porta Decumana Poetics farming and AutoDuty gear handoff | Public Beta `v0.0.67` |
+| **Poetics Factory (Beta)** | The Porta Decumana Poetics farming and AutoDuty gear handoff | Public Beta `v0.0.68` |
 
 ## Features
 
@@ -60,7 +62,7 @@ Plugins must be enabled and loaded; merely installed is not sufficient.
 
 ## Public Beta and Dalamud installation
 
-Poetics Factory v0.0.67 is distributed as a public Beta through the SIF Shifts shared Dalamud custom repository. It is a pre-release build, not a stable release. Players can also download the ZIP directly from the Beta release link above.
+Poetics Factory v0.0.68 is distributed as a public Beta through the SIF Shifts shared Dalamud custom repository. It is a pre-release build, not a stable release. Players can also download the ZIP directly from the Beta release link above.
 
 ## Install in Dalamud (shared custom repository)
 
@@ -193,7 +195,7 @@ Gear 頁籤是一份全局裝備清單，不需要手動記錄或選擇 NPC。�
 
 `https://raw.githubusercontent.com/sif941025/GuildhestLooper/main/pluginmaster.json`
 
-在遊戲內輸入 `/xlsettings`，進入 Experimental，將網址加入 Custom Plugin Repositories 並儲存；接著輸入 `/xlplugins` 搜尋 Poetics Factory。若需要測試版本，請啟用 Testing Builds。
+在遊戲內輸入 `/xlsettings`，進入 Experimental，將網址加入 Custom Plugin Repositories 並儲存；接著輸入 `/xlplugins` 搜尋 Poetics Factory (Beta)。目前公開 Beta 位於一般 Install／Update 通道，不需要啟用 Testing Builds。
 
 ### 編譯
 
