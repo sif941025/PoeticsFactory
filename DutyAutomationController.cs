@@ -2775,6 +2775,14 @@ internal sealed unsafe class DutyAutomationController
         if (phaseBossTargetId != boss.GameObjectId)
             return;
 
+        // If combat begins before the initial approach reaches range, stop the
+        // current VNAV route and hand movement back to BossMod immediately.
+        if (!vnavInitialApproachCompletedThisDuty && condition[ConditionFlag.InCombat])
+        {
+            vnavInitialApproachCompletedThisDuty = true;
+            log.Information("Combat began before the initial VNAV approach completed; VNAV is disabled for the rest of this duty.");
+        }
+
         // VNAV owns only the first approach of this duty. After BossMod receives
         // combat control, mechanics, dodges, knockbacks and distance changes must
         // never trigger another route toward the Boss. Later phase gates may pause

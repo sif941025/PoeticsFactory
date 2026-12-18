@@ -740,3 +740,14 @@
 - On later phase/cutscene gates, preserve the duty-wide VNAV latch. After existing party state, three-second cutscene grace and required Skippy checks pass, release BossMod again without issuing another VNAV route. If an unexpected VNAV-owned route is active, request stop before restoring BossMod.
 - Reset the duty-wide latch only in `ResetBossPhaseState`, which is called for a new automation/duty lifecycle; `BeginBossPhaseGate` does not clear it.
 - v0.0.71 retains the v0.0.70 Commence retries, native ButtonClick payload validation, initialized AtkEventData and queue-state acknowledgement. Live client testing remains required.
+
+
+### 2026-12-19 — v0.0.72 stop VNAV immediately when combat begins
+
+- Follow-up hardening to v0.0.71 after reviewing the user's strict requirement that VNAV must never continue to chase the Boss while a battle is underway.
+- v0.0.71 already latched VNAV off after the one initial approach reached Boss range, preventing re-pathing after dodges, knockbacks, distance changes and later phase gates.
+- Additional edge case: if the game entered `ConditionFlag.InCombat` before that initial VNAV approach had reached its stop range, the current path could still remain active until arrival.
+- Added a direct `ConditionFlag.InCombat` check at the start of `UpdateVnavBossApproach`. When combat starts before the initial approach completes, mark the duty-wide VNAV latch immediately; the existing latch branch requests stop for any VNAV-owned route and releases BossMod movement/actions. VNAV stays disabled until the duty lifecycle resets.
+- This guarantees that VNAV is only used before combat begins; once FFXIV reports InCombat, movement control returns to BossMod immediately.
+- Retains the v0.0.71 Skippy gate fix, Party Finder Commence retry, three-second cutscene grace and phase safety checks.
+- Live-client verification required: start combat while VNAV is still moving, confirm its route stops, then verify BossMod can dodge/knockback and that VNAV does not restart.

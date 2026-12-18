@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.72] - 2026-12-19 (Public Beta)
+
+- Harden VNAV movement ownership: if FFXIV reports `InCombat` before the initial VNAV approach reaches Boss range, stop the current route and hand movement/actions to BossMod immediately.
+- VNAV remains disabled for the rest of the duty. Dodges, knockbacks, distance changes and later Boss phases cannot restart Boss pathfinding.
+- Retain v0.0.71 Skippy safety-gate and Party Finder auto-confirm fixes. Live-client testing remains required.
+
+
 ## [0.0.71] - 2026-12-19 (Public Beta)
 
 - Fix Party Finder auto-confirmation being blocked when Skippy safety is not required. Only block when `IsPublicDutySafetyRequired && !IsSafeForPublicDuty`.

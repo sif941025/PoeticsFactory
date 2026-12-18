@@ -1,14 +1,11 @@
-# Poetics Factory v0.0.71 Beta
+# Poetics Factory v0.0.72 Beta
 
-Public Beta bug-fix release for Party Finder confirmation and combat movement ownership.
+Public Beta hardening release for combat movement ownership.
 
-- Fix the Skippy safety gate: only block the Commence button when public-duty Skippy protection is required and still unverified. When protection is disabled or outside its configured scope, the auto-confirm flow proceeds normally.
-- Preserve Skippy temporary disable/restore behavior whenever protection is required.
-- Preserve the v0.0.70 Commence retry loop, native button event validation and queue-acceptance acknowledgement.
-- Restrict VNAV to the initial approach to the first Boss in each duty. Once the approach reaches range and BossMod receives movement control, VNAV stays out of combat movement for the rest of that duty.
-- Dodges, knockbacks, mechanics, Boss distance changes, target changes and later phase/cutscene gates do not trigger another VNAV path request.
-- During later cutscene/phase gates, BossMod is paused for safety and then re-enabled after the normal party cutscene and Skippy checks; VNAV does not take over again.
-- The one-time VNAV latch resets only when the duty/automation lifecycle resets for the next run.
-- Keep the three-second party cutscene-clear grace and BossMod combat protection.
+- Retain the v0.0.71 fix for Party Finder auto-confirmation and correctly scoped Skippy safety gating.
+- VNAV is allowed only before combat begins, for a single initial approach.
+- If the game reports `ConditionFlag.InCombat` before the player reaches Boss approach range, stop the current VNAV-owned route immediately and release BossMod movement/actions.
+- Latch VNAV off for the rest of the duty. Dodges, knockbacks, mechanics, distance changes, target changes and later cutscene/phase gates cannot initiate another VNAV Boss route.
+- Later cutscene/phase gates still pause BossMod for safety, then restore BossMod after the existing party cutscene and Skippy checks without another VNAV approach.
 
 Windows .NET 10 / Dalamud API 15 build and live-client verification are required.
