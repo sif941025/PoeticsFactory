@@ -526,6 +526,22 @@ internal sealed class MainWindow : Window
             ImGui.TextColored(WarningColor, "This spends Poetics on every missing item in your selected list.");
         }
 
+        if (ImGui.CollapsingHeader("Skippy public-party cutscene safety"))
+        {
+            var skippySafetyEnabled = configuration.SkippyPublicDutySafetyEnabled;
+            if (ImGui.Checkbox("Temporarily disable Skippy during Party Finder duties", ref skippySafetyEnabled))
+            {
+                configuration.SkippyPublicDutySafetyEnabled = skippySafetyEnabled;
+                saveConfiguration();
+            }
+
+            ImGui.TextWrapped("Recommended when queueing with strangers. Poetics Factory reads Skippy's public IPC, saves whether it was enabled, sends /skippy off and verifies the disabled state before accepting a multiplayer duty. It restores Skippy after leaving. Skippy's IPC is read-only, so this temporarily disables the entire Skippy plugin rather than editing one skip category.");
+            ImGui.TextWrapped("Safety is conservative: it applies to all Party Finder groups with multiple human players, including premade groups, because the public party API does not expose a reliable matched-party vs premade flag.");
+            ImGui.TextWrapped(automation.SkippySafetyStatus);
+            ImGui.BulletText("Optional plugin recommendation: Skippy — https://github.com/BoxuChan/Skippy");
+            ImGui.TextWrapped("Dalamud repository: https://raw.githubusercontent.com/BoxuChan/Hako/main/repo.json");
+        }
+
         if (ImGui.CollapsingHeader("Stylist gearset integration"))
         {
             var autoStylist = configuration.AutoRefreshGearsetsWithStylist;
