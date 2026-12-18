@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.71] - 2026-12-19 (Public Beta)
+
+- Fix Party Finder auto-confirmation being blocked when Skippy safety is not required. Only block when `IsPublicDutySafetyRequired && !IsSafeForPublicDuty`.
+- Make VNAV perform only one initial Boss approach per duty. After BossMod receives movement control, distance changes, dodges, knockbacks and later phases never re-enable VNAV pathing.
+- Re-enable BossMod after subsequent party cutscene/phase safety gates without re-approaching the Boss. Preserve Skippy state handling, native cutscene checks and three-second grace.
+- Retain the v0.0.70 Commence retry and native event validation. Live-client testing remains required.
+
+
 ## [0.0.70] - 2026-12-19 (Public Beta)
 
 - Fix Party Finder auto-confirmation by retrying the live Commence button every 500 ms for up to five seconds while the ready popup remains visible.

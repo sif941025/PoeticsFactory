@@ -121,6 +121,8 @@ internal sealed unsafe class DutyAutomationController
     private ulong lastForcedBossTargetId;
     private ulong vnavApproachTargetId;
     private bool vnavApproachCompleted;
+    private bool vnavInitialApproachCompletedThisDuty;
+    private bool bossModControlReleasedForCurrentPhase;
     private DateTime vnavNextAttemptUtc = DateTime.MinValue;
     private DateTime vnavMoveStartedAtUtc = DateTime.MinValue;
 
@@ -2242,7 +2244,7 @@ internal sealed unsafe class DutyAutomationController
                     true,
                     humanPartyCount,
                     out var skippyMessage);
-                if (!skippyIntegration.IsSafeForPublicDuty)
+                if (skippyIntegration.IsPublicDutySafetyRequired && !skippyIntegration.IsSafeForPublicDuty)
                 {
                     Status = $"Waiting for Skippy cutscene safety before commencing the multiplayer duty. {skippyMessage}";
                     return;
@@ -2696,6 +2698,7 @@ internal sealed unsafe class DutyAutomationController
 
         phaseBossTargetId = bossId;
         phaseApproachUnlocked = false;
+        bossModControlReleasedForCurrentPhase = false;
         phaseWaitStartedUtc = now;
         lastPartyCutsceneUtc = now;
         bossMissingSinceUtc = DateTime.MinValue;
@@ -2754,6 +2757,8 @@ internal sealed unsafe class DutyAutomationController
         partyMemberCount = 0;
         partyMembersInCutscene = 0;
         lastForcedBossTargetId = 0;
+        vnavInitialApproachCompletedThisDuty = false;
+        bossModControlReleasedForCurrentPhase = false;
         ResetVnavApproachState();
     }
 
@@ -2769,6 +2774,38 @@ internal sealed unsafe class DutyAutomationController
     {
         if (phaseBossTargetId != boss.GameObjectId)
             return;
+
+        // VNAV owns only the first approach of this duty. After BossMod receives
+        // combat control, mechanics, dodges, knockbacks and distance changes must
+        // never trigger another route toward the Boss. Later phase gates may pause
+        // BossMod, but restore it after safety checks without starting another VNAV path.
+        if (vnavInitialApproachCompletedThisDuty)
+        {
+            if (dependencies.VnavOwnsMovement)
+            {
+                dependencies.RequestStopVnav();
+                if (dependencies.VnavOwnsMovement)
+                {
+                    Status = "Stopping an unexpected VNAV route; BossMod combat movement remains in control.";
+                    return;
+                }
+            }
+
+            if (bossModControlReleasedForCurrentPhase)
+                return;
+
+            if (!TryReleaseBossModToCombat(out var phaseReleaseMessage))
+            {
+                Status = $"Boss phase is ready, but BossMod control could not be restored: {phaseReleaseMessage}";
+                return;
+            }
+
+            bossModControlReleasedForCurrentPhase = true;
+            vnavApproachCompleted = true;
+            Status = "BossMod controls combat movement — VNAV will not re-approach during this duty.";
+            log.Information("Restored BossMod movement for Boss {Name}; the duty-wide VNAV approach lock remains active.", boss.Name.TextValue);
+            return;
+        }
 
         var player = objectTable.LocalPlayer;
         if (player == null)
@@ -2847,13 +2884,13 @@ internal sealed unsafe class DutyAutomationController
             }
 
             vnavApproachCompleted = true;
-            Status = "At Boss approach range — BossMod actions and movement are now enabled.";
+            vnavInitialApproachCompletedThisDuty = true;
+            bossModControlReleasedForCurrentPhase = true;
+            Status = "At Boss approach range — BossMod actions and movement are now enabled. VNAV approach is locked for the rest of this duty.";
             log.Information("VNAV approach complete for Boss {Name}; BossMod combat control released.", boss.Name.TextValue);
             return;
         }
 
-        if (vnavApproachCompleted && distance > stopRange + 2f)
-            vnavApproachCompleted = false;
         if (vnavApproachCompleted)
             return;
 
@@ -3034,7 +3071,7 @@ internal sealed unsafe class DutyAutomationController
                 true,
                 humanPartyCount,
                 out var skippyMessage);
-            if (!skippyIntegration.IsSafeForPublicDuty)
+            if (skippyIntegration.IsPublicDutySafetyRequired && !skippyIntegration.IsSafeForPublicDuty)
             {
                 Status = $"Waiting for Skippy cutscene safety before accepting the duty. {skippyMessage}";
                 return;

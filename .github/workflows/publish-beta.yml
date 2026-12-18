@@ -3,14 +3,14 @@ name: Publish Poetics Factory Beta
 on:
   push:
     branches:
-      - beta/poetics-factory-v0.0.70
+      - beta/poetics-factory-v0.0.71
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: poetics-factory-beta-v0.0.70
+  group: poetics-factory-beta-v0.0.71
   cancel-in-progress: false
 
 jobs:
@@ -62,18 +62,18 @@ jobs:
       - name: Upload beta package artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.70-Beta
+          name: PoeticsFactory-v0.0.71-Beta
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
       - name: Publish public Beta release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: beta-v0.0.70
-          name: Poetics Factory v0.0.70 Beta
+          tag_name: beta-v0.0.71
+          name: Poetics Factory v0.0.71 Beta
           target_commitish: ${{ github.sha }}
           body: |
-            # Poetics Factory v0.0.70 Beta
+            # Poetics Factory v0.0.71 Beta
 
             Public beta release for players installing through the SIF Shifts Dalamud custom repository.
 
@@ -84,6 +84,8 @@ jobs:
             - Complete level 90 Credendum weapon and shield catalogue, plus a combined Weapons filter for Main Hand and Off Hand.
             - Optional Skippy safety: temporarily disable and verify Skippy before multiplayer Party Finder commencement, then restore its prior enabled state after leaving.
             - Retry the native Party Finder Commence click while the ready prompt remains open, and verify that the game acknowledges the queue transition.
+            - Only block Commence when Skippy public-duty protection is actually required and still unverified.
+            - Run VNAV only for the initial Boss approach in a duty. Once BossMod receives combat movement, never re-path to the Boss during dodges, knockbacks, distance changes or later Boss phases; restore BossMod after the party safety gate instead.
             - Adaptive leveling EXP gear protection (Item 52439).
             - Existing Poetics farming, multi-vendor exchange and queue handling.
 

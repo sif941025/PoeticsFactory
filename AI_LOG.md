@@ -726,3 +726,17 @@
 - Duty Support retains its previous one-click flow. Existing Skippy checks, Skippy original-state lease/restore, party cutscene detection, three-second cutscene grace and BossMod safety gates are retained.
 - New branch: `beta/poetics-factory-v0.0.70`, based on v0.0.69 beta commit `67840ee86010f7ce804c0987349ad7e5aca7d4f1`.
 - Windows .NET 10 / Dalamud API 15 build, package verification and public Beta release pending. In-game test must confirm that the ready prompt is automatically accepted, the queue moves to Accepted, Skippy remains disabled during the duty and its previous state is restored after leaving.
+
+
+### 2026-12-19 — v0.0.71 Skippy gate and VNAV combat movement ownership
+
+- User supplied a live screenshot from v0.0.70. Duty Ready was visibly open, Commence was available, Auto-accept duty was enabled, but status showed `Waiting for Skippy cutscene safety before commencing`.
+- Compared the working Guildhest Looper auto-confirm routine with Poetics Factory. Poetics Factory added a Skippy precondition before the same native Commence operation. `EnsureSafeForPartyDuty` explicitly leaves `IsSafeForPublicDuty=false` when `IsPublicDutySafetyRequired=false`; the controller was incorrectly blocking on the safety flag alone.
+- Fixed both Party Finder Commence safety guards to block only when `IsPublicDutySafetyRequired && !IsSafeForPublicDuty`. Required safety remains fail-closed. When the feature is disabled or the detected party is outside its scope, auto-confirm proceeds.
+- User also reported that VNAV repeatedly pathfinds back to the Boss during combat, interfering with BossMod dodges and mechanics.
+- Root cause in `UpdateVnavBossApproach`: after initial approach, `vnavApproachCompleted` was cleared whenever player-to-Boss distance exceeded `stopRange + 2f`. This caused another `TryVnavMoveCloseTo(boss.Position, ...)` request whenever a dodge/knockback/mechanic moved the player away.
+- Added `vnavInitialApproachCompletedThisDuty` as a duty-wide latch and `bossModControlReleasedForCurrentPhase` to track whether BossMod has been restored after a phase/cutscene gate.
+- On first successful Boss approach, latch VNAV off for the rest of the duty and hand movement/action control to BossMod. Distance changes no longer clear the approach-complete state.
+- On later phase/cutscene gates, preserve the duty-wide VNAV latch. After existing party state, three-second cutscene grace and required Skippy checks pass, release BossMod again without issuing another VNAV route. If an unexpected VNAV-owned route is active, request stop before restoring BossMod.
+- Reset the duty-wide latch only in `ResetBossPhaseState`, which is called for a new automation/duty lifecycle; `BeginBossPhaseGate` does not clear it.
+- v0.0.71 retains the v0.0.70 Commence retries, native ButtonClick payload validation, initialized AtkEventData and queue-state acknowledgement. Live client testing remains required.

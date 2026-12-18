@@ -12,7 +12,7 @@ on:
       - feature/automatic-leveling-v0.0.53-work
       - fix/vendor-navigation-and-multi-purchase-v0.0.54
       - feature/intelligent-leveling-duty-ilvl-controller
-      - beta/poetics-factory-v0.0.70
+      - beta/poetics-factory-v0.0.71
   pull_request:
     branches:
       - main
@@ -80,26 +80,26 @@ jobs:
       - name: Upload testing plugin package
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.70
+          name: PoeticsFactory-v0.0.71
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
       - name: Move testing tag to this commit
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/fix/vendor-navigation-and-multi-purchase-v0.0.54' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty' || github.ref == 'refs/heads/feature/intelligent-leveling-duty-ilvl-controller' || github.ref == 'refs/heads/beta/poetics-factory-v0.0.70')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/fix/vendor-navigation-and-multi-purchase-v0.0.54' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty' || github.ref == 'refs/heads/feature/intelligent-leveling-duty-ilvl-controller' || github.ref == 'refs/heads/beta/poetics-factory-v0.0.71')
         shell: pwsh
         run: |
-          git tag --force testing-v0.0.70 $env:GITHUB_SHA
-          git push origin --force refs/tags/testing-v0.0.70
+          git tag --force testing-v0.0.71 $env:GITHUB_SHA
+          git push origin --force refs/tags/testing-v0.0.71
 
       - name: Create GitHub Release and upload plugin package
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/fix/vendor-navigation-and-multi-purchase-v0.0.54' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty' || github.ref == 'refs/heads/feature/intelligent-leveling-duty-ilvl-controller' || github.ref == 'refs/heads/beta/poetics-factory-v0.0.70')
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/feature/automatic-exchange-purchasing' || github.ref == 'refs/heads/test/v0.0.21-vnav-vendor-approach' || github.ref == 'refs/heads/test/v0.0.45-framework-update' || github.ref == 'refs/heads/test/v0.0.46-eventdata-restore' || github.ref == 'refs/heads/fix/threshold-exchange-resume-loop' || github.ref == 'refs/heads/feature/automatic-leveling-v0.0.53-work' || github.ref == 'refs/heads/fix/vendor-navigation-and-multi-purchase-v0.0.54' || github.ref == 'refs/heads/staging/poetics-v0.0.52-gear-solo-autoduty' || github.ref == 'refs/heads/feature/intelligent-leveling-duty-ilvl-controller' || github.ref == 'refs/heads/beta/poetics-factory-v0.0.71')
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: testing-v0.0.70
-          name: Poetics Factory v0.0.70 (Testing)
+          tag_name: testing-v0.0.71
+          name: Poetics Factory v0.0.71 (Testing)
           target_commitish: ${{ github.sha }}
           body: |
-            Poetics Factory v0.0.70 Party Finder Commence auto-confirmation fix. Skippy safety integration and v0.0.69 gear catalog changes are retained.
+            Poetics Factory v0.0.71 fixes the Skippy Commence gate and prevents VNAV from re-approaching the Boss after initial arrival.
 
             - Replace fixed level 50/60/70/80/90 gear milestones with a duty-driven controller. Read the active job's character level and the game's actual equipped average item level, then compare them against AutoDuty's highest level-eligible leveling duty requirements.
             - Target the next leveling duty that becomes available at current character level + 1, so a level 60 character can prepare for the level 61 duty with level 60 Poetics gear, and likewise for levels 70/71, 80/81 and 90/91.
@@ -114,6 +114,8 @@ jobs:
             - AutoDuty must already be running in Leveling mode and that selection must be manually confirmed; Poetics Factory only detects AutoDuty's running-loop IPC. If the character is outside a duty and the next duty cannot queue because of insufficient iLvl, take over immediately. If already inside a duty, allow it to finish and wait until the queue clears before pausing.
             - Windows build/package validation is pending for this commit. Actual in-game queue stop, navigation, purchase, equipping, repair and AutoDuty restart behavior still require FFXIV testing.
             - Fix Party Finder auto-confirmation: retry the live Commence button every 500 ms for up to five seconds, validate the native event listener and initialized AtkEventData, and wait for Accepted queue state or duty entry before treating the prompt as accepted. Duty Support's existing one-click flow and Skippy disable/restore behavior are unchanged.
+            - Fix Skippy safety gate: only block Commence when public-duty Skippy protection is required and still unverified.
+            - Restrict VNAV to one initial approach per duty. After BossMod receives combat control, distance changes, dodges, knockbacks, target changes and later cutscene phases will never trigger another VNAV approach; BossMod regains control after phase safety checks.
 
             - UI refinement from v0.0.56: AutoDuty / Intelligent Leveling is the first tab; detailed explanations and secondary settings are in tooltips or expandable sections.
             - Fix temporary Intelligent Leveling purchase targets being skipped by later purchase-queue lookups when not manually checked in the Gear planner.
