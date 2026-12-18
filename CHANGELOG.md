@@ -3,7 +3,7 @@
 ## [0.0.73] - 2026-12-19 (Public Beta)
 
 - Add optional automatic melee Limit Break for The Porta Decumana, enabled by default and configurable independently.
-- Use the highest available melee LB during phase one when at least one full bar is ready; after detecting the intermission, reserve phase-two use for the actual Ultima hard-enrage cast and require a full LB3 gauge.
+- Use the highest available melee LB during phase one when at least one full bar is ready; after detecting the intermission, reserve phase-two use for the actual Ultima hard-enrage cast and require the full party-size gauge (LB2 in this four-player duty).
 - Resolve the Ultima cast through the English Action sheet instead of guessing a cast action ID.
 - Throttle LB evaluation/dispatch attempts to once every 3 seconds. Require 900 ms of player position stability, BossMod combat-control ownership, no VNAV movement ownership, no cutscene and no ongoing player cast before dispatch.
 - Verify shared party gauge consumption after dispatch and lock duplicate sends until gauge consumption or an 8-second timeout.
