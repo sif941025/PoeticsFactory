@@ -677,3 +677,27 @@
 - Updated the standalone repository README to explain installation: in FFXIV run `/xlsettings`, go to Experimental, add https://raw.githubusercontent.com/sif941025/GuildhestLooper/main/pluginmaster.json under Custom Plugin Repositories, save, then run `/xlplugins` and search for `Poetics Factory (Beta)`. No Testing opt-in is needed.
 - Distribution scope: this is a public Beta in the SIF Shifts **custom Dalamud repository**, not yet accepted into the official Dalamud mainline repository. Players must add the custom repository URL once; after that the plugin is available through Dalamud's plugin installer.
 - Beta notice: experimental release; live FFXIV verification is still required for AutoDuty Leveling natural-stop → Poetics exchange → automatic Leveling restore and equipped-slot detection for Sage Item 35779.
+
+
+### 2026-12-19 — v0.0.68 restore missing Poetics weapons in Gear planner
+
+- User reported that no weapons appeared in the Poetics Factory Gear menu.
+- Root cause: `GameDataCatalog` reads equipment correctly, but the Gear UI applies `ExchangeProfileManager.CanPlanItem`, which delegates to `PoeticsVendorCatalog.IsSupportedPoeticsGear` and the strict `PoeticsGearItemCatalog` Item ID whitelist. The Credendum whitelist began at Item 40110 and contained the armor/accessory group only, omitting the direct-purchase IL660 weapon/shield IDs.
+- Verified against external item records: Augmented Polaris Point is Item 40090, Augmented Bunny's Crescent 40098, Augmented Ignis Malus 40099, Augmented Higan Shigan 40103, Augmented Cerberus Fang 40105, Augmented Avatar's Scythe 40108, Augmented Dragon's Beard Fists 38691, and Augmented Zwill Crossblades (VPR) 43632. The Credendum direct-purchase weapon/shield sequence is 40090–40109; 40110–40164 remains armor/accessories.
+- Added Item IDs `38691`, `40090–40109` and `43632` to `PoeticsGearItemCatalog.Credendum`. They continue through the existing level 90 built-in Cihanti vendor mapping and existing duplicate/owned-gear protection.
+- Added a combined `Weapons` filter to `GameDataCatalog.SearchItems` and the Gear UI. It returns equipment with either MainHand or OffHand slot; individual Main Hand and Off Hand/Shield filters remain available.
+- Updated the empty-result hint, project/manifest/plugin version to v0.0.68, Windows build workflow, Beta release workflow, README and CHANGELOG.
+- Windows build/package and public Beta release have not yet been run at this point. Stable channel remains unchanged until the new Beta asset and manifest pass validation.
+
+
+### 2026-12-19 — v0.0.68 CI and public Beta release completed
+
+- Final source commit: `0bc9d9641e464892be805d236ae4a35cc28b9fab`.
+- Windows .NET 10 / Dalamud API 15 build and package workflow `50367793969` completed successfully. DLL/manifest version verification, package ZIP upload, Testing tag move and Testing Release creation all passed.
+- Testing Release: https://github.com/sif941025/PoeticsFactory/releases/tag/testing-v0.0.68. ZIP: https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.68/poetics-factory-latest.zip (160,253 bytes).
+- Public Beta branch `beta/poetics-factory-v0.0.68` built with the independent publish workflow `50367816537`; Windows .NET 10 / API 15 build, package version check, artifact upload and GitHub prerelease creation all succeeded.
+- Public Beta Release: https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.68. ZIP: https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.68/poetics-factory-latest.zip (160,253 bytes).
+- The exact IDs were cross-checked against item records: Item 40090 Augmented Polaris Point, 40098 Augmented Bunny's Crescent, 40099 Augmented Ignis Malus, 40103 Augmented Higan Shigan, 40105 Augmented Cerberus Fang, 40108 Augmented Avatar's Scythe, Item 38691 Augmented Dragon's Beard Fists, Item 43632 Augmented Zwill Crossblades. The Credendum weapon/shield range 40090–40109 is now included along with the special job weapon IDs 38691 and 43632.
+- Gear UI now exposes a combined Weapons filter for MainHand and OffHand/Shield. Existing Main Hand and Off Hand/Shield filters remain. Search results still pass the existing strict Poetics whitelist and vendor routing; non-Poetics weapons are not made purchasable by this change.
+- Stable release channel is unchanged. The SIF Shifts custom Dalamud repository manifest and website are being updated to point regular Install/Update at public Beta v0.0.68; no Testing opt-in is required.
+- In-game verification remains pending: verify Credendum weapons appear for multiple jobs at Gear Level 90 and that the Weapons filter returns both weapon and Paladin shield entries. Also confirm a checked item routes to Cihanti and remains protected against duplicate owned copies.
