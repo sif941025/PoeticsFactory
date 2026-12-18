@@ -6,8 +6,8 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Public Beta:** `v0.0.68` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
-[Download Poetics Factory v0.0.68 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.68/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.68)
+**Public Beta:** `v0.0.69` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
+[Download Poetics Factory v0.0.69 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.69/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.69)
 
 **v0.0.68 Gear weapon visibility fix:** restored the missing Level 90 Credendum weapons and Paladin shield to the supported Poetics Item ID catalogue. The Gear tab now has a combined **Weapons (Main Hand + Off Hand / Shield)** filter, while retaining each individual slot filter.
 
@@ -28,7 +28,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory (Beta)** | The Porta Decumana Poetics farming and AutoDuty gear handoff | Public Beta `v0.0.68` |
+| **Poetics Factory (Beta)** | The Porta Decumana Poetics farming and AutoDuty gear handoff | Public Beta `v0.0.69` |
 
 ## Features
 
@@ -57,12 +57,13 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - vnavmesh.
 - TextAdvance with its external-control IPC available.
 - NightmareXIV Stylist is optional.
+- Skippy is optional and recommended for players who use cutscene skipping. Install it from Hako's repository: `https://raw.githubusercontent.com/BoxuChan/Hako/main/repo.json`. During multiplayer Party Finder duties Poetics Factory can temporarily disable Skippy and restore its prior enabled state after leaving.
 
 Plugins must be enabled and loaded; merely installed is not sufficient.
 
 ## Public Beta and Dalamud installation
 
-Poetics Factory v0.0.68 is distributed as a public Beta through the SIF Shifts shared Dalamud custom repository. It is a pre-release build, not a stable release. Players can also download the ZIP directly from the Beta release link above.
+Poetics Factory v0.0.69 is distributed as a public Beta through the SIF Shifts shared Dalamud custom repository. It is a pre-release build, not a stable release. Players can also download the ZIP directly from the Beta release link above. The public Beta includes optional Skippy cutscene-safety integration; because Skippy only exposes read-only configuration IPC, Poetics Factory pauses the whole plugin for these duties and restores it afterwards.
 
 ## Install in Dalamud (shared custom repository)
 
@@ -78,7 +79,7 @@ Repository URL:
 
 Both SIF Shifts plugins use the same custom repository URL.
 
-> **Beta notice:** the natural AutoDuty Leveling handoff and equipped-item verification are still being validated in live FFXIV. Report the exact plugin version shown in the window and include the complete Poetics Factory diagnostic when reporting problems.
+> **Beta notice:** the natural AutoDuty Leveling handoff and equipped-item verification are still being validated in live FFXIV. Skippy is optional; for multiplayer Party Finder runs it is temporarily disabled before commencement and restored after leaving. Report the exact plugin version shown in the window and include the complete Poetics Factory diagnostic when reporting problems.
 
 ## Commands
 
