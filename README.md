@@ -191,6 +191,10 @@ Gear 頁籤是一份全局裝備清單，不需要手動記錄或選擇 NPC。�
 
 ### 安裝
 
+**選配插件：Skippy（建議）**。Skippy 可以獨立設定多種動畫／過場跳過分類。官方專案：[BoxuChan/Skippy](https://github.com/BoxuChan/Skippy)。在 Dalamud 自訂插件來源加入 `https://raw.githubusercontent.com/BoxuChan/Hako/main/repo.json` 後搜尋 Skippy。Poetics Factory 會讀取 Skippy 公開 IPC，並使用官方 `/skippy off`、`/skippy on` 指令，在多人 Party Finder 進本前暫時停用，離開後恢復原本啟用狀態。由於 Skippy 的公開 IPC 只有讀取功能，這項整合暫時停用整個 Skippy 插件，而不是改動個別跳過選項。
+
+真人排本安全功能預設啟用，保守套用於所有含多名真人玩家的 Party Finder 隊伍（包括預組隊伍）；目前公開隊伍 API 沒有可靠欄位區分隨機配對與預組隊伍。若未安裝 Skippy，插件仍會使用原本的隊友過場偵測及 BossMod 攻擊鎖。
+
 兩個 SIF Shifts 插件共用同一個 Dalamud 自訂插件來源：
 
 `https://raw.githubusercontent.com/sif941025/GuildhestLooper/main/pluginmaster.json`
