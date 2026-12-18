@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.0.73] - 2026-12-19 (Public Beta)
+
+- Add optional automatic melee Limit Break for The Porta Decumana, enabled by default and configurable independently.
+- Use the highest available melee LB during phase one when at least one full bar is ready; after detecting the intermission, reserve phase-two use for the actual Ultima hard-enrage cast and require a full LB3 gauge.
+- Resolve the Ultima cast through the English Action sheet instead of guessing a cast action ID.
+- Throttle LB evaluation/dispatch attempts to once every 3 seconds. Require 900 ms of player position stability, BossMod combat-control ownership, no VNAV movement ownership, no cutscene and no ongoing player cast before dispatch.
+- Verify shared party gauge consumption after dispatch and lock duplicate sends until gauge consumption or an 8-second timeout.
+- Retain v0.0.72 VNAV stop-on-combat, Skippy safety and Party Finder commence/cutscene protections. Live-client verification required.
+
+
 ## [0.0.72] - 2026-12-19 (Public Beta)
 
 - Harden VNAV movement ownership: if FFXIV reports `InCombat` before the initial VNAV approach reaches Boss range, stop the current route and hand movement/actions to BossMod immediately.
