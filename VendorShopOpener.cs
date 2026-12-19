@@ -41,6 +41,9 @@ internal sealed unsafe class VendorShopOpener
     private int interactionAttempts;
     private string lastSelectedMenu = string.Empty;
     private string lastPageStatus = string.Empty;
+    // Distinguish a stale/generic Currency Exchange window from the same native
+    // shop addon opened after the NPC's explicit Poetics Weapons route was selected.
+    private bool weaponExchangeRouteSelected;
 
     public bool IsRunning => phase != OpenPhase.Idle;
     public bool ShopReady { get; private set; }
@@ -243,6 +246,7 @@ internal sealed unsafe class VendorShopOpener
 
         profileId = profile.Id;
         territoryId = profile.TerritoryId;
+        weaponExchangeRouteSelected = false;
         requestedItemId = itemId;
         requestedItemName = item!.Name;
         vendorName = profile.NpcName;
@@ -292,11 +296,13 @@ internal sealed unsafe class VendorShopOpener
         var hasNpcMenu = DateTime.UtcNow >= nextMenuActionUtc &&
                          TryReadMenu(out menuAddon, out menuEntries);
 
-        // A generic Currency Exchange window can be left open on its Weapons tab,
-        // but that tab is not the NPC's dedicated weapon exchange. Give the NPC's
-        // SelectString/SelectIconString route priority and close this wrong window
-        // when it obscures the weapon dialogue.
-        if (isWeaponRequest && shopReader.IsCurrencyExchangeShop && !hasNpcMenu)
+        // ShopExchangeCurrency is also the native UI that can appear AFTER the NPC's
+        // explicit "Allagan Tomestones of Poetics (... Weapons)" dialogue route.
+        // Close it only when no Weapons route has been selected in this session.
+        // Once that NPC route has been selected, this same addon is the expected
+        // weapon shop context and must be inspected instead of immediately closed.
+        if (isWeaponRequest && shopReader.IsCurrencyExchangeShop &&
+            !hasNpcMenu && !weaponExchangeRouteSelected)
         {
             if (!TryCloseCurrencyExchangeForWeapon(out var closeMessage))
             {
@@ -327,7 +333,9 @@ internal sealed unsafe class VendorShopOpener
                     {
                         phase = OpenPhase.Idle;
                         ShopReady = true;
-                        Status = $"Opened {vendorName}'s Currency Exchange and selected the page containing {requestedItemName}. {shopReader.Listings.Count} live offers detected.";
+                        Status = weaponExchangeRouteSelected
+                            ? $"Opened {vendorName}'s NPC-selected Weapons exchange for {requestedItemName}. {shopReader.Listings.Count} live offers detected."
+                            : $"Opened {vendorName}'s Currency Exchange and selected the page containing {requestedItemName}. {shopReader.Listings.Count} live offers detected.";
                         log.Information(
                             "Opened Currency Exchange for {VendorName}; item {ItemId} is visible on the selected tab with {OfferCount} live offers.",
                             vendorName, requestedItemId, shopReader.Listings.Count);
@@ -422,6 +430,14 @@ internal sealed unsafe class VendorShopOpener
                 var selectedCategory = categoryOptions[0];
                 if (!string.Equals(selectedCategory.entry, lastSelectedMenu, StringComparison.Ordinal))
                 {
+                    if (string.Equals(requestedCategory, "Weapons", StringComparison.Ordinal))
+                    {
+                        weaponExchangeRouteSelected = true;
+                        log.Information(
+                            "NPC Weapons category selected for requested weapon {ItemId} ({ItemName}) at {VendorName}; the next ShopExchangeCurrency window is expected to be the weapon exchange context.",
+                            requestedItemId, requestedItemName, vendorName);
+                    }
+
                     FireMenu(addon, selectedCategory.index);
                     lastSelectedMenu = selectedCategory.entry;
                     nextMenuActionUtc = DateTime.UtcNow.AddMilliseconds(800);
@@ -466,6 +482,10 @@ internal sealed unsafe class VendorShopOpener
                         var chosenWeapon = directWeaponOptions[0];
                         if (!string.Equals(chosenWeapon.entry, lastSelectedMenu, StringComparison.Ordinal))
                         {
+                            weaponExchangeRouteSelected = true;
+                            log.Information(
+                                "NPC weapon route selected by exact localized weapon name for item {ItemId} ({ItemName}) at {VendorName}.",
+                                requestedItemId, requestedItemName, vendorName);
                             FireMenu(addon, chosenWeapon.index);
                             lastSelectedMenu = chosenWeapon.entry;
                             nextMenuActionUtc = DateTime.UtcNow.AddMilliseconds(800);
@@ -556,6 +576,14 @@ internal sealed unsafe class VendorShopOpener
                         var chosen = selected.Value;
                         if (!string.Equals(chosen.entry, lastSelectedMenu, StringComparison.Ordinal))
                         {
+                            if (isWeapon && IsWeaponExchangeMenuOption(chosen.entry))
+                            {
+                                weaponExchangeRouteSelected = true;
+                                log.Information(
+                                    "NPC Poetics Weapons route selected: {MenuOption}. Item {ItemId} ({ItemName}) will now be resolved against the resulting live shop listing.",
+                                    chosen.entry, requestedItemId, requestedItemName);
+                            }
+
                             FireMenu(addon, chosen.index);
                             lastSelectedMenu = chosen.entry;
                             nextMenuActionUtc = DateTime.UtcNow.AddMilliseconds(800);
@@ -673,6 +701,10 @@ internal sealed unsafe class VendorShopOpener
 
     private static bool IsWeaponItem(GameItemRecord item) =>
         item.Slots.Any(x => x is "MainHand" or "OffHand");
+
+    private static bool IsWeaponExchangeMenuOption(string value) =>
+        ContainsCategoryWord(value, "weapon") ||
+        value.Contains("武器", StringComparison.Ordinal);
 
     private static string NormalizeMenuItemName(string value) =>
         new(value.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
