@@ -159,7 +159,12 @@ internal sealed unsafe class VendorShopOpener
 
         var isWeaponRequest = IsWeaponItem(item!);
         var shopAlreadyOpen = shopReader.Refresh(force: true) && shopReader.IsShopOpen;
-        if (isWeaponRequest && shopAlreadyOpen && shopReader.IsCurrencyExchangeShop)
+        var existingWeaponOfferIsVisible = isWeaponRequest &&
+                                           shopAlreadyOpen &&
+                                           shopReader.IsCurrencyExchangeShop &&
+                                           shopReader.Listings.Any(x => x.ItemId == itemId);
+        if (isWeaponRequest && shopAlreadyOpen && shopReader.IsCurrencyExchangeShop &&
+            !existingWeaponOfferIsVisible)
         {
             if (!TryCloseCurrencyExchangeForWeapon(out var closeMessage))
             {
@@ -170,8 +175,14 @@ internal sealed unsafe class VendorShopOpener
 
             shopAlreadyOpen = false;
             log.Information(
-                "Closed the generic Currency Exchange window before opening the NPC's dedicated weapon dialogue for {ItemId} ({ItemName}) at {VendorName}.",
+                "Closed a Currency Exchange window that did not contain the requested weapon before opening the NPC's Poetics Weapons dialogue for {ItemId} ({ItemName}) at {VendorName}.",
                 itemId, item!.Name, profile.NpcName);
+        }
+        else if (existingWeaponOfferIsVisible)
+        {
+            log.Information(
+                "Reusing the already-open NPC-selected Weapons exchange because the exact requested Item ID {ItemId} ({ItemName}) is present in its live offers.",
+                itemId, item!.Name);
         }
 
         IGameObject? npc = null;
@@ -246,7 +257,7 @@ internal sealed unsafe class VendorShopOpener
 
         profileId = profile.Id;
         territoryId = profile.TerritoryId;
-        weaponExchangeRouteSelected = false;
+        weaponExchangeRouteSelected = existingWeaponOfferIsVisible;
         requestedItemId = itemId;
         requestedItemName = item!.Name;
         vendorName = profile.NpcName;
