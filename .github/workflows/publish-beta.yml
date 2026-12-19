@@ -3,14 +3,14 @@ name: Publish Poetics Factory Beta
 on:
   push:
     branches:
-      - beta/poetics-factory-v0.0.78
+      - beta/poetics-factory-v0.0.79
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: poetics-factory-beta-v0.0.78
+  group: poetics-factory-beta-v0.0.79
   cancel-in-progress: false
 
 jobs:
@@ -62,18 +62,18 @@ jobs:
       - name: Upload beta package artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.78-Beta
+          name: PoeticsFactory-v0.0.79-Beta
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
       - name: Publish public Beta release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: beta-v0.0.78
-          name: Poetics Factory v0.0.78 Beta
+          tag_name: beta-v0.0.79
+          name: Poetics Factory v0.0.79 Beta
           target_commitish: ${{ github.sha }}
           body: |
-            # Poetics Factory v0.0.78 Beta
+            # Poetics Factory v0.0.79 Beta
 
             Public beta release for players installing through the SIF Shifts Dalamud custom repository.
 
@@ -87,8 +87,9 @@ jobs:
             - Only block Commence when Skippy public-duty protection is actually required and still unverified.
             - Run VNAV only before combat begins. If the game enters InCombat before the initial approach reaches range, stop the current VNAV route and hand control to BossMod immediately; VNAV stays disabled for the rest of the duty.
             - After combat has started, never re-path to the Boss during dodges, knockbacks, distance changes or later Boss phases; restore BossMod after the party safety gate instead.
-            - Fix weapon exchange routing: a weapon request closes/rejects the generic ShopExchangeCurrency window, then drives the NPC's SelectString/SelectIconString dialogue to choose the dedicated Weapons exchange route; it no longer marks the Currency Exchange Weapons tab as a valid weapon shop.
-            - Refuse to start a weapon purchase if only the generic Currency Exchange window is available; require the actual requested weapon in the correct live Item Exchange offer list.
+            - Fix the false-close bug after selecting `Allagan Tomestones of Poetics (IL xxx Weapons)`: the native `ShopExchangeCurrency` addon can be the correct weapon shop after the NPC Weapons route is selected. Preserve that route state and inspect the live offers instead of immediately closing the addon.
+            - Close a pre-existing generic Currency Exchange window only when the requested weapon is not present and no explicit NPC Weapons route has been selected. Reuse an already-open shop when the exact requested Item ID is already visible.
+            - Retain fail-closed purchasing: the exact requested weapon must appear in the current live offer list before any purchase can start.
             - Optional automatic melee Limit Break in The Porta Decumana: spend available LB during the first phase, then reserve the full party-size gauge for the phase-two Ultima hard-enrage cast.
             - Fix Party Finder/Duty Finder scope detection by identifying The Porta Decumana through ContentFinderCondition row 830, with TerritoryType 348 as fallback; do not require BoundByDuty to be true.
             - Show the current duty row and territory in the waiting status so scope mismatches are diagnosable.
