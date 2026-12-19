@@ -154,11 +154,28 @@ internal sealed unsafe class VendorShopOpener
             return false;
         }
 
+        var isWeaponRequest = IsWeaponItem(item!);
         var shopAlreadyOpen = shopReader.Refresh(force: true) && shopReader.IsShopOpen;
+        if (isWeaponRequest && shopAlreadyOpen && shopReader.IsCurrencyExchangeShop)
+        {
+            if (!TryCloseCurrencyExchangeForWeapon(out var closeMessage))
+            {
+                message = closeMessage;
+                Status = message;
+                return false;
+            }
+
+            shopAlreadyOpen = false;
+            log.Information(
+                "Closed the generic Currency Exchange window before opening the NPC's dedicated weapon dialogue for {ItemId} ({ItemName}) at {VendorName}.",
+                itemId, item!.Name, profile.NpcName);
+        }
+
         IGameObject? npc = null;
         var distance = 0f;
+        var menuAlreadyOpen = TryReadMenu(out _, out _);
 
-        if (!shopAlreadyOpen)
+        if (!shopAlreadyOpen && !menuAlreadyOpen)
         {
             if (clientState.TerritoryType != profile.TerritoryId)
             {
@@ -268,7 +285,28 @@ internal sealed unsafe class VendorShopOpener
         }
 
         shopReader.Refresh();
-        if (shopReader.IsShopOpen)
+        var requestedItem = catalog.FindItem(requestedItemId);
+        var isWeaponRequest = requestedItem != null && IsWeaponItem(requestedItem);
+        var hasNpcMenu = DateTime.UtcNow >= nextMenuActionUtc &&
+                         TryReadMenu(out var menuAddon, out var menuEntries);
+
+        // A generic Currency Exchange window can be left open on its Weapons tab,
+        // but that tab is not the NPC's dedicated weapon exchange. Give the NPC's
+        // SelectString/SelectIconString route priority and close this wrong window
+        // when it obscures the weapon dialogue.
+        if (isWeaponRequest && shopReader.IsCurrencyExchangeShop && !hasNpcMenu)
+        {
+            if (!TryCloseCurrencyExchangeForWeapon(out var closeMessage))
+            {
+                Stop(closeMessage);
+                return;
+            }
+
+            shopReader.Refresh(force: true);
+            Status = $"Closed the generic Currency Exchange Weapons tab. Waiting for {vendorName}'s dedicated weapon exchange dialogue...";
+        }
+
+        if (shopReader.IsShopOpen && !(isWeaponRequest && hasNpcMenu))
         {
             if (shopReader.IsCurrencyExchangeShop)
             {
@@ -350,9 +388,10 @@ internal sealed unsafe class VendorShopOpener
             return;
         }
 
-        if (DateTime.UtcNow >= nextMenuActionUtc &&
-            TryReadMenu(out var addon, out var entries))
+        if (hasNpcMenu)
         {
+            var addon = menuAddon;
+            var entries = menuEntries;
             var item = catalog.FindItem(requestedItemId);
             if (item == null)
             {
@@ -406,9 +445,8 @@ internal sealed unsafe class VendorShopOpener
                 }
                 else
                 {
-                    var isWeapon = item.Slots.Any(x => x is "MainHand" or "OffHand");
-                    var hasSeparateLevelledWeaponShop = isWeapon && item.EquipLevel >= 60;
-                    var expectedRole = hasSeparateLevelledWeaponShop
+                    var isWeapon = IsWeaponItem(item);
+                    var expectedRole = isWeapon
                         ? "Weapons"
                         : IsMagicJobItem(item) ? "DoM" : "DoW";
 
@@ -584,6 +622,34 @@ internal sealed unsafe class VendorShopOpener
         };
 
         return item.JobAbbreviations.Any(magicJobs.Contains);
+    }
+
+
+    private static bool IsWeaponItem(GameItemRecord item) =>
+        item.Slots.Any(x => x is "MainHand" or "OffHand");
+
+    private bool TryCloseCurrencyExchangeForWeapon(out string message)
+    {
+        message = string.Empty;
+        var addon = gameGui.GetAddonByName<AtkUnitBase>("ShopExchangeCurrency", 1);
+        if (addon == null || !addon->IsVisible || !addon->IsReady)
+            return true;
+
+        var closed = addon->Close(true);
+        shopReader.Refresh(force: true);
+        if (shopReader.IsCurrencyExchangeShop)
+        {
+            message = "The generic Currency Exchange window is still open, so the dedicated NPC weapon exchange cannot be opened safely. Close the Currency Exchange manually and retry.";
+            log.Warning(
+                "Could not close the generic Currency Exchange window before opening the dedicated weapon dialogue. Close returned {CloseResult}; reader: {ReaderStatus}.",
+                closed, shopReader.Status);
+            return false;
+        }
+
+        log.Information(
+            "Closed the generic ShopExchangeCurrency addon before resolving the dedicated weapon exchange dialogue (Close returned {CloseResult}).",
+            closed);
+        return true;
     }
 
     private static string GetExchangeCategory(GameItemRecord item)
