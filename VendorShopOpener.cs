@@ -333,6 +333,17 @@ internal sealed unsafe class VendorShopOpener
             return;
         }
 
+        // The native addon can become visible a short time before its offer AtkValues
+        // are ready. Do not mistake this transition for a failed NPC interaction:
+        // a second InteractWithObject here can dismiss the shop and reopen the dialogue.
+        if (shopReader.HasVisibleExchangeWindow && !shopReader.IsShopOpen && !hasNpcMenu)
+        {
+            Status = $"The exchange window is visible but its offer data is still loading. Waiting without re-interacting with {vendorName}. Reader: {shopReader.Status}";
+            if (DateTime.UtcNow >= deadlineUtc)
+                Stop($"The exchange window remained visible but its offer data did not become ready for {requestedItemName}. Reader: {shopReader.Status}");
+            return;
+        }
+
         // ShopExchangeCurrency is also the native UI that can appear AFTER the NPC's
         // explicit "Allagan Tomestones of Poetics (... Weapons)" dialogue route.
         // Close it only when no Weapons route has been selected in this session.
@@ -617,6 +628,9 @@ internal sealed unsafe class VendorShopOpener
         // when the NPC becomes targetable a moment after the player arrives.
         if (interactionAttempts < 4 &&
             DateTime.UtcNow >= nextInteractionRetryUtc &&
+            string.IsNullOrEmpty(lastSelectedMenu) &&
+            menuSelectionAttempts == 0 &&
+            !shopReader.HasVisibleExchangeWindow &&
             !TryReadMenu(out _, out _))
         {
             var npc = objectTable.SearchById(vendorGameObjectId);
