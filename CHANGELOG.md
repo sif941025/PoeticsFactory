@@ -1,3 +1,12 @@
+## [0.0.80] - 2026-12-20 (Public Beta)
+
+- Keep the native `ShopExchangeCurrency` window open after the NPC's explicit Poetics Weapons route is selected; the game can use this same addon for the correct weapon offers.
+- Close a pre-existing Currency Exchange window only when no NPC Weapons route has been selected and the requested weapon Item ID is not present. Reuse an already-open shop if the exact target offer is visible.
+- Fix automatic purchase startup so it accepts a weapon only when its exact Item ID appears in the currently visible Currency Exchange offers.
+- Fix the purchase tick guard with the same exact-item check. Stop with the live offer list in the diagnostic if the requested weapon is absent.
+- Require exact Item ID visibility before native purchase confirmation and retain currency/inventory transaction verification.
+- Armor/accessory handling and all unrelated farming/combat automation remain unchanged. Live-client validation required.
+
 ## [0.0.79] - 2026-12-20 (Public Beta)
 
 - Fix automatic closing of the correct `ShopExchangeCurrency` weapon shop after selecting the NPC's explicit `Allagan Tomestones of Poetics (IL xxx Weapons)` route.
