@@ -1,3 +1,12 @@
+## [0.0.79] - 2026-12-20 (Public Beta)
+
+- Fix automatic closing of the correct `ShopExchangeCurrency` weapon shop after selecting the NPC's explicit `Allagan Tomestones of Poetics (IL xxx Weapons)` route.
+- Track the NPC Weapons menu selection. When that route has been selected, preserve the resulting Currency Exchange addon and inspect its live offer list instead of treating it as an unrelated/stale generic window.
+- Continue closing a pre-existing Currency Exchange window only when there is no selected NPC Weapons route and the exact requested weapon is not already visible.
+- Reuse an already-open exchange window when the exact requested weapon Item ID is present.
+- Improve timeout diagnostics with the selected NPC menu item, route-state flag and live listing information.
+- Purchase remains fail-closed until the exact requested Item ID appears in the active shop list. Armor/accessory flow and transaction checks are unchanged. Live-client validation required.
+
 ## [0.0.78] - 2026-12-20 (Public Beta)
 
 - Fix weapon exchange routing: the generic Currency Exchange Weapons tab is not treated as the dedicated weapon exchange.
