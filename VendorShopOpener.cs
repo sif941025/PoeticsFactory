@@ -598,25 +598,41 @@ internal sealed unsafe class VendorShopOpener
     private static bool IsSimpleExchangeCategoryOption(string value, string category)
     {
         var text = value.Trim();
-        if (text.Length > 40 ||
+        if (text.Length == 0 || text.Length > 80 ||
             text.Contains("Poetics", StringComparison.OrdinalIgnoreCase) ||
             text.Contains("Tomestone", StringComparison.OrdinalIgnoreCase) ||
             ContainsExplicitItemLevel(text))
             return false;
 
+        // The NPC may label the category as "Weapons", "Exchange Weapons" or
+        // "Purchase Weapons". Match the category word inside a short menu entry,
+        // not only when the entire label equals the tab name.
         return category switch
         {
-            "Weapons" => text.Equals("Weapons", StringComparison.OrdinalIgnoreCase) ||
-                         text.Equals("Weapon", StringComparison.OrdinalIgnoreCase) ||
-                         text.StartsWith("Weapons ", StringComparison.OrdinalIgnoreCase),
-            "Armor" => text.Equals("Armor", StringComparison.OrdinalIgnoreCase) ||
-                       text.Equals("Armour", StringComparison.OrdinalIgnoreCase) ||
-                       text.StartsWith("Armor ", StringComparison.OrdinalIgnoreCase) ||
-                       text.StartsWith("Armour ", StringComparison.OrdinalIgnoreCase),
-            "Accessories" => text.Equals("Accessories", StringComparison.OrdinalIgnoreCase) ||
-                             text.StartsWith("Accessories ", StringComparison.OrdinalIgnoreCase),
+            "Weapons" => ContainsCategoryWord(text, "weapon") || text.Contains("武器", StringComparison.Ordinal),
+            "Armor" => ContainsCategoryWord(text, "armor") ||
+                       ContainsCategoryWord(text, "armour") ||
+                       text.Contains("防具", StringComparison.Ordinal),
+            "Accessories" => ContainsCategoryWord(text, "accessor") ||
+                             text.Contains("アクセサリー", StringComparison.Ordinal) ||
+                             text.Contains("飾品", StringComparison.Ordinal) ||
+                             text.Contains("饰品", StringComparison.Ordinal),
             _ => false
         };
+    }
+
+    private static bool ContainsCategoryWord(string text, string token)
+    {
+        for (var index = 0; (index = text.IndexOf(token, index, StringComparison.OrdinalIgnoreCase)) >= 0; index += token.Length)
+        {
+            var beforeIsBoundary = index == 0 || !char.IsLetter(text[index - 1]);
+            var end = index + token.Length;
+            var afterIsBoundary = end >= text.Length || !char.IsLetter(text[end]);
+            if (beforeIsBoundary && afterIsBoundary)
+                return true;
+        }
+
+        return false;
     }
 
     private bool IsGenericPoeticsMenuOption(string value)
