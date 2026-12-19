@@ -3,7 +3,7 @@ name: Build and publish Poetics Factory testing build
 on:
   workflow_dispatch:
   push:
-    branches: [main, beta/poetics-factory-v0.0.74, beta/poetics-factory-v0.0.75, beta/poetics-factory-v0.0.76, beta/poetics-factory-v0.0.77]
+    branches: [main, beta/poetics-factory-v0.0.74, beta/poetics-factory-v0.0.75, beta/poetics-factory-v0.0.76, beta/poetics-factory-v0.0.78]
     paths:
       - "**"
       - ".github/workflows/poetics-factory-testing.yml"
