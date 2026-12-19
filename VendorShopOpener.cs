@@ -362,7 +362,7 @@ internal sealed unsafe class VendorShopOpener
             Status = $"Closed the generic Currency Exchange Weapons tab. Waiting for {vendorName}'s dedicated weapon exchange dialogue...";
         }
 
-        if (shopReader.IsShopOpen && !(isWeaponRequest && hasNpcMenu))
+        if (shopReader.IsShopOpen)
         {
             if (shopReader.IsCurrencyExchangeShop)
             {
@@ -686,6 +686,12 @@ internal sealed unsafe class VendorShopOpener
     private void TrySelectNpcMenuOption(nint addonAddress, string entry, int index, string description)
     {
         var now = DateTime.UtcNow;
+        if (shopReader.HasVisibleExchangeWindow && !shopReader.IsShopOpen)
+        {
+            Status = $"The native exchange window is visible while the NPC menu remains on screen. Waiting for its offer data instead of sending another dialogue callback. Reader: {shopReader.Status}";
+            return;
+        }
+
         if (!string.Equals(entry, lastSelectedMenu, StringComparison.Ordinal))
         {
             lastSelectedMenu = entry;
