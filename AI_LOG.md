@@ -778,3 +778,24 @@
 - Retain the 3-second attempt throttle, 900 ms movement-stability guard, BossMod combat ownership check, shared-gauge acknowledgement and pending-action latch.
 - Screenshot shows player as Dragoon in The Porta Decumana, targetable Boss at 46.9% HP. User was testing Party Duty Finder mode.
 - Windows .NET 10 / Dalamud API 15 CI and live test pending. Verify the status advances beyond the scope message to role/gauge readiness, then verify phase-one LB and phase-two LB timing.
+
+
+---
+
+## 2026-12-19 — Poetics Factory v0.0.77 Beta: NPC category menu and Party Finder threshold handoff
+
+### User-reported issues
+- Weapon exchanges were attempting to read/select the weapon listing before stepping through the NPC dialogue's Weapons category.
+- Party Finder Poetics farming reached the configured 1,900 threshold but did not reliably start the vendor exchange.
+
+### Changes
+- VendorShopOpener recognizes the NPC's intermediate Weapons / Armor / Accessories category menu, selects the category matching the requested item slot, then continues to the exact tier-specific Poetics route.
+- If a generic Poetics exchange parent entry is shown first, select it and process the newly exposed category menu on the next update.
+- Preserve exact Item Level matching for tier routes and refuse ambiguous options.
+- Party Finder threshold handoff forces leave after a completed run even when AutoLeaveAfterDuty is disabled.
+- If the duty exits without a completion event after the threshold is reached, start the gear exchange once outside the duty rather than stopping without a handoff.
+- When no checked missing gear exists at the threshold, pause farming and request a Gear planner correction instead of silently resuming.
+
+### Validation
+- Windows .NET 10 / Dalamud API 15 build and package verification required.
+- Live client test remains required for the NPC dialogue sequence and multiplayer duty-exit handoff.

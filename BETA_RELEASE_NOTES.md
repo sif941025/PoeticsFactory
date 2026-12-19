@@ -1,20 +1,20 @@
-# Poetics Factory v0.0.76 Beta
+# Poetics Factory v0.0.77 Beta
 
-## Resume the current multiplayer duty after reconnect
+## NPC weapon and category exchange
 
-- Fix the in-duty startup guard that previously rejected every multiplayer duty, including the supported four-player The Porta Decumana Party Finder run.
-- Poetics Factory can now attach to the current The Porta Decumana duty when the selected mode is Party Duty Finder and the human party size is 0–4 (the party roster may still be rebuilding immediately after reconnect). Other duty IDs/territories remain blocked.
-- Attaching marks the current duty as already in progress. The plugin will not submit a new Duty Finder registration, duplicate the party entry greeting, or start a Stylist gearset refresh from inside the duty.
-- On attach, re-arm BossMod movement/action suppression and the existing party cutscene gate. Non-tanks also enter the v0.0.75 opening barrier/tank-departure wait; the plugin will not acquire the Boss target or start VNAV before the tank gate is satisfied.
-- NPC Duty Support mode remains limited to the existing solo continuation path. A multiplayer group must select Party Duty Finder to attach.
-- The existing solo The Porta Decumana continuation behavior is preserved.
+- Support the NPC's multi-step Poetics dialogue: choose the requested Weapons, Armor or Accessories category when the NPC presents that intermediate menu, then choose the exact Poetics tier/Item Level route.
+- If the NPC first presents a generic Poetics exchange entry, select that parent entry and continue with the newly exposed category menu.
+- Keep exact Item Level matching for tier-specific routes. If the requested route is ambiguous or unavailable, the plugin refuses to guess and reports the visible menu entries.
 
-## Safety boundaries
+## Automatic Poetics threshold handoff
 
-- Only The Porta Decumana (ContentFinderCondition row 830 or TerritoryType 348) can be attached from inside a duty.
-- Party Finder attach is restricted to a light-party-sized group (no more than four human party members). An unavailable party roster does not cause an early approach; the tank and cutscene gates remain fail-closed.
-- Attaching never starts a new queue while the current duty is active.
+- When the configured Poetics purchase threshold is reached (default 1,900), the Party Finder loop finishes the current duty and transitions to the multi-vendor exchange workflow.
+- The threshold handoff now overrides the optional manual-leave preference, so a completed duty cannot remain open indefinitely while the plugin waits for the user to leave.
+- If the territory transition happens without a duty-completion event, the threshold handoff still starts after the plugin confirms that the player has exited the duty.
+- If there are no checked missing gear targets, farming is paused with a clear message instead of silently resuming and continuing toward the 2,000 cap.
 
-## Validation
+## Safety and validation
 
-Windows .NET 10 / Dalamud API 15 build and package verification are required. Live testing should cover a plugin reload/reconnect while inside a Party Finder Porta Decumana duty, then verify that /pf and Start selected mode reattach successfully, no new queue is created, and the opening tank/cutscene safety gates still hold.
+- No new queue is submitted after the threshold is reached.
+- The exchange workflow still purchases only enabled/missing gear and verifies both item delivery and Poetics deduction.
+- Live-client validation is required for the NPC dialogue wording/category transition and the multiplayer Party Finder duty-exit handoff.

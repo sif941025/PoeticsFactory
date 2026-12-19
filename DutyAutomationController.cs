@@ -2169,7 +2169,8 @@ internal sealed unsafe class DutyAutomationController
         {
             stopAfterCurrentDuty = true;
             thresholdTriggerSuppressed = true;
-            log.Information("Poetics purchase threshold reached: {Current}/{Threshold}. No further duty will be queued.",
+            Status = $"Poetics threshold reached ({poeticsBalance.Current.Value}/{configuration.PoeticsPurchaseThreshold}). Finishing the current duty, then leaving for automatic gear exchange.";
+            log.Information("Poetics purchase threshold reached: {Current}/{Threshold}. No further duty will be queued; the current run will hand off to gear exchange on exit.",
                 poeticsBalance.Current.Value, configuration.PoeticsPurchaseThreshold);
         }
 
@@ -2234,6 +2235,19 @@ internal sealed unsafe class DutyAutomationController
             commendation.ResetDuty();
             if (!dutyCompleted)
             {
+                if (stopAfterCurrentDuty)
+                {
+                    // Some Party Finder clears do not expose a completion event before
+                    // the territory transition. Once outside, honor the explicit Poetics
+                    // threshold handoff instead of stopping without starting the exchange.
+                    log.Warning("Duty exited without a completion signal after the Poetics threshold was reached; handing off to the gear exchange workflow.");
+                    if (intelligentFarmActive)
+                        FinishIntelligentPoeticsFarmAndExchange("Poetics target reached. The current duty exited without a completion event.");
+                    else
+                        StopFarmingAndStartGearExchange("Poetics purchase threshold reached. The current duty exited without a completion event.");
+                    return;
+                }
+
                 Stop("Duty ended without a completion signal. Loop paused to avoid re-queueing after an unexpected exit.");
                 return;
             }
@@ -2394,8 +2408,12 @@ internal sealed unsafe class DutyAutomationController
         {
             if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.NoWork)
             {
-                Status = $"{reason} No checked gear is missing; resuming farming.";
-                log.Information("Poetics threshold reached, but all checked gear is already owned. Farming will resume without repeating this threshold trigger.");
+                // Avoid silently restarting at the threshold when the Gear planner
+                // has no enabled missing targets. Let the user correct the selection.
+                resumeAfterGearExchange = false;
+                thresholdTriggerSuppressed = false;
+                Status = $"{reason} No checked Poetics gear is missing. Farming is paused; check the Gear planner and start again to retry the exchange.";
+                log.Warning("Poetics threshold reached, but the gear planner contains no checked missing target. Farming remains paused until the selection is corrected.");
                 return;
             }
 
@@ -2501,7 +2519,7 @@ internal sealed unsafe class DutyAutomationController
         if (activeMode == FarmingMode.PartyFinder)
             SendConfiguredPartyMessage(CompletionMessageEnabled, CompletionMessage, "duty-completion");
         StopBossApproachAndHoldForNextDuty();
-        Status = AutoLeaveAfterDuty
+        Status = AutoLeaveAfterDuty || stopAfterCurrentDuty
             ? $"Duty complete — leaving in {ExitDelaySeconds}s."
             : "Duty complete — waiting for manual exit.";
         log.Information("Duty completion detected from {Source}.", source);
@@ -2517,7 +2535,9 @@ internal sealed unsafe class DutyAutomationController
                 log.Debug("Automatic commendation status: {Message}.", voteMessage);
         }
 
-        if (!AutoLeaveAfterDuty)
+        // A reached Poetics threshold must hand over to the vendor workflow.
+        // Do not let the optional manual-leave preference strand an automatic farm.
+        if (!AutoLeaveAfterDuty && !stopAfterCurrentDuty)
         {
             Status = "Duty complete — waiting for manual exit.";
             return;

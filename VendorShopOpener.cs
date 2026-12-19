@@ -353,86 +353,140 @@ internal sealed unsafe class VendorShopOpener
         if (DateTime.UtcNow >= nextMenuActionUtc &&
             TryReadMenu(out var addon, out var entries))
         {
-            var poeticsOptions = entries
+            var item = catalog.FindItem(requestedItemId);
+            if (item == null)
+            {
+                Status = $"Could not resolve game data for {requestedItemName}; refusing to guess a vendor menu option.";
+                return;
+            }
+
+            // Some Poetics vendors expose an intermediate NPC dialogue category menu.
+            // Select Weapons/Armor/Accessories first, then choose the exact Poetics tier.
+            var requestedCategory = GetExchangeCategory(item);
+            var categoryOptions = entries
                 .Select((entry, index) => (entry, index))
-                .Where(x => IsPoeticsMenuOption(x.entry))
+                .Where(x => IsSimpleExchangeCategoryOption(x.entry, requestedCategory))
                 .ToArray();
 
-            if (poeticsOptions.Length == 0)
+            if (categoryOptions.Length > 1)
             {
-                Status = $"Vendor menu detected, but no Poetics exchange option matched. Visible options: {string.Join(" | ", entries.Take(8))}";
+                Status = $"Multiple {requestedCategory} category options appeared in {vendorName}'s dialogue. Refusing to guess. Options: {string.Join(" | ", categoryOptions.Select(x => x.entry))}";
+                log.Warning("Ambiguous {Category} category menu for {VendorName}, item {ItemId}.",
+                    requestedCategory, vendorName, requestedItemId);
+                return;
+            }
+
+            if (categoryOptions.Length == 1)
+            {
+                var selectedCategory = categoryOptions[0];
+                if (!string.Equals(selectedCategory.entry, lastSelectedMenu, StringComparison.Ordinal))
+                {
+                    FireMenu(addon, selectedCategory.index);
+                    lastSelectedMenu = selectedCategory.entry;
+                    nextMenuActionUtc = DateTime.UtcNow.AddMilliseconds(800);
+                    Status = $"Selected the NPC's {requestedCategory} exchange category. Waiting for the Poetics offer list...";
+                    log.Information(
+                        "Selected intermediate NPC exchange category {Category} for {VendorName}, item {ItemId} ({ItemName}), menu option {MenuOption}.",
+                        requestedCategory, vendorName, requestedItemId, requestedItemName, selectedCategory.entry);
+                    return;
+                }
+
+                Status = $"Selected {requestedCategory} in {vendorName}'s dialogue; waiting for its Poetics exchange options...";
             }
             else
             {
-                var item = catalog.FindItem(requestedItemId);
-                if (item == null)
-                {
-                    Status = $"Could not resolve game data for {requestedItemName}; refusing to guess a vendor menu option.";
-                    return;
-                }
-
-                var isWeapon = item.Slots.Any(x => x is "MainHand" or "OffHand");
-                var hasSeparateLevelledWeaponShop = isWeapon && item.EquipLevel >= 60;
-                var expectedRole = hasSeparateLevelledWeaponShop
-                    ? "Weapons"
-                    : IsMagicJobItem(item) ? "DoM" : "DoW";
-
-                var matchingOptions = poeticsOptions
-                    .Where(x => x.entry.Contains(expectedRole, StringComparison.OrdinalIgnoreCase))
+                var poeticsOptions = entries
+                    .Select((entry, index) => (entry, index))
+                    .Where(x => IsPoeticsMenuOption(x.entry))
                     .ToArray();
 
-                // Levels 60/70/80/90 have several Poetics shop rows on the same NPC:
-                // old (240/370/500/630) and augmented (270/400/530/660) variants.
-                // Match the exact ItemLevel encoded in the game's Item sheet so the
-                // dialogue cannot select a lower-level legacy shop by accident.
-                var levelSpecificOptions = matchingOptions
-                    .Where(x => ContainsExactNumber(x.entry, item.ItemLevel))
-                    .ToArray();
-
-                (string entry, int index) selected;
-                if (levelSpecificOptions.Length == 1)
+                if (poeticsOptions.Length == 0)
                 {
-                    selected = levelSpecificOptions[0];
-                }
-                else if (levelSpecificOptions.Length > 1)
-                {
-                    Status = $"Multiple {expectedRole} Poetics routes match iLvl {item.ItemLevel} for {requestedItemName}. Refusing to guess. Options: {string.Join(" | ", levelSpecificOptions.Select(x => x.entry))}";
-                    log.Warning("Ambiguous Poetics vendor menu for {ItemName} (iLvl {ItemLevel}, role {Role}).",
-                        requestedItemName, item.ItemLevel, expectedRole);
-                    return;
-                }
-                else if (item.EquipLevel == 50 &&
-                         matchingOptions.Length == 1 &&
-                         !ContainsExplicitItemLevel(matchingOptions[0].entry))
-                {
-                    // Auriana's level-50 vendor has one DoW and one DoM route and
-                    // does not expose separate item-level variants in this menu.
-                    selected = matchingOptions[0];
+                    Status = $"Vendor dialogue detected; waiting for a supported Poetics exchange or category option. Visible options: {string.Join(" | ", entries.Take(8))}";
                 }
                 else
                 {
-                    var visible = matchingOptions.Length == 0
-                        ? poeticsOptions.Select(x => x.entry)
-                        : matchingOptions.Select(x => x.entry);
-                    Status = $"No exact {expectedRole} Poetics route for {requestedItemName} (iLvl {item.ItemLevel}). Refusing to select a legacy or ambiguous offer. Matching options: {string.Join(" | ", visible)}";
-                    log.Warning("No exact Poetics vendor menu match for {ItemName} (iLvl {ItemLevel}, role {Role}); refusing to guess.",
-                        requestedItemName, item.ItemLevel, expectedRole);
-                    return;
-                }
+                    var isWeapon = item.Slots.Any(x => x is "MainHand" or "OffHand");
+                    var hasSeparateLevelledWeaponShop = isWeapon && item.EquipLevel >= 60;
+                    var expectedRole = hasSeparateLevelledWeaponShop
+                        ? "Weapons"
+                        : IsMagicJobItem(item) ? "DoM" : "DoW";
 
-                if (!string.Equals(selected.entry, lastSelectedMenu, StringComparison.Ordinal))
-                {
-                    FireMenu(addon, selected.index);
-                    lastSelectedMenu = selected.entry;
-                    nextMenuActionUtc = DateTime.UtcNow.AddMilliseconds(800);
-                    Status = $"Selected {expectedRole} Poetics exchange (iLvl {item.ItemLevel}): {selected.entry}. Waiting for Currency Exchange...";
-                    log.Information("Selected Poetics vendor menu option {MenuOption} for {VendorName}, role {Role}, and item level {ItemLevel}.",
-                        selected.entry, vendorName, expectedRole, item.ItemLevel);
-                    return;
+                    var matchingOptions = poeticsOptions
+                        .Where(x => x.entry.Contains(expectedRole, StringComparison.OrdinalIgnoreCase))
+                        .ToArray();
+                    var levelSpecificOptions = matchingOptions
+                        .Where(x => ContainsExactNumber(x.entry, item.ItemLevel))
+                        .ToArray();
+
+                    (string entry, int index)? selected = null;
+                    var selectedDescription = string.Empty;
+                    if (levelSpecificOptions.Length == 1)
+                    {
+                        selected = levelSpecificOptions[0];
+                        selectedDescription = $"exact {expectedRole} Poetics exchange (iLvl {item.ItemLevel})";
+                    }
+                    else if (levelSpecificOptions.Length > 1)
+                    {
+                        Status = $"Multiple {expectedRole} Poetics routes match iLvl {item.ItemLevel} for {requestedItemName}. Refusing to guess. Options: {string.Join(" | ", levelSpecificOptions.Select(x => x.entry))}";
+                        log.Warning("Ambiguous Poetics vendor menu for {ItemName} (iLvl {ItemLevel}, role {Role}).",
+                            requestedItemName, item.ItemLevel, expectedRole);
+                        return;
+                    }
+                    else if (item.EquipLevel == 50 &&
+                             matchingOptions.Length == 1 &&
+                             !ContainsExplicitItemLevel(matchingOptions[0].entry))
+                    {
+                        selected = matchingOptions[0];
+                        selectedDescription = $"{expectedRole} Poetics exchange";
+                    }
+                    else
+                    {
+                        // A generic parent option may reveal the category menu on the
+                        // next Tick. It is selected only when it is the unique candidate.
+                        var genericExchangeOptions = poeticsOptions
+                            .Where(x => IsGenericPoeticsMenuOption(x.entry))
+                            .ToArray();
+                        if (genericExchangeOptions.Length == 1)
+                        {
+                            selected = genericExchangeOptions[0];
+                            selectedDescription = "intermediate Poetics exchange menu";
+                        }
+                        else
+                        {
+                            var visible = matchingOptions.Length == 0
+                                ? poeticsOptions.Select(x => x.entry)
+                                : matchingOptions.Select(x => x.entry);
+                            Status = genericExchangeOptions.Length > 1
+                                ? $"Multiple generic Poetics exchange entries appeared for {requestedItemName}. Refusing to guess. Options: {string.Join(" | ", genericExchangeOptions.Select(x => x.entry))}"
+                                : $"No exact {expectedRole} Poetics route for {requestedItemName} (iLvl {item.ItemLevel}). Refusing to select a legacy or ambiguous offer. Matching options: {string.Join(" | ", visible)}";
+                            log.Warning(
+                                "No unique Poetics vendor route for {ItemName} (iLvl {ItemLevel}, role {Role}); generic route count {GenericCount}.",
+                                requestedItemName, item.ItemLevel, expectedRole, genericExchangeOptions.Length);
+                            return;
+                        }
+                    }
+
+                    if (selected.HasValue)
+                    {
+                        var chosen = selected.Value;
+                        if (!string.Equals(chosen.entry, lastSelectedMenu, StringComparison.Ordinal))
+                        {
+                            FireMenu(addon, chosen.index);
+                            lastSelectedMenu = chosen.entry;
+                            nextMenuActionUtc = DateTime.UtcNow.AddMilliseconds(800);
+                            Status = $"Selected {selectedDescription}: {chosen.entry}. Waiting for the next exchange menu...";
+                            log.Information(
+                                "Selected Poetics vendor menu option {MenuOption} for {VendorName}, item {ItemId} ({ItemName}); route {Route}.",
+                                chosen.entry, vendorName, requestedItemId, requestedItemName, selectedDescription);
+                            return;
+                        }
+
+                        Status = $"Selected {chosen.entry}; waiting for the next Poetics exchange menu or shop window...";
+                    }
                 }
             }
         }
-
         // Retry transient interaction failures, but never fire another interact while a
         // vendor dialogue is already on screen. This matters after zone transitions and
         // when the NPC becomes targetable a moment after the player arrives.
@@ -530,6 +584,51 @@ internal sealed unsafe class VendorShopOpener
         };
 
         return item.JobAbbreviations.Any(magicJobs.Contains);
+    }
+
+    private static string GetExchangeCategory(GameItemRecord item)
+    {
+        if (item.Slots.Any(x => x is "MainHand" or "OffHand"))
+            return "Weapons";
+        if (item.Slots.Any(x => x is "Ears" or "Neck" or "Wrists" or "FingerL" or "FingerR"))
+            return "Accessories";
+        return "Armor";
+    }
+
+    private static bool IsSimpleExchangeCategoryOption(string value, string category)
+    {
+        var text = value.Trim();
+        if (text.Length > 40 ||
+            text.Contains("Poetics", StringComparison.OrdinalIgnoreCase) ||
+            text.Contains("Tomestone", StringComparison.OrdinalIgnoreCase) ||
+            ContainsExplicitItemLevel(text))
+            return false;
+
+        return category switch
+        {
+            "Weapons" => text.Equals("Weapons", StringComparison.OrdinalIgnoreCase) ||
+                         text.Equals("Weapon", StringComparison.OrdinalIgnoreCase) ||
+                         text.StartsWith("Weapons ", StringComparison.OrdinalIgnoreCase),
+            "Armor" => text.Equals("Armor", StringComparison.OrdinalIgnoreCase) ||
+                       text.Equals("Armour", StringComparison.OrdinalIgnoreCase) ||
+                       text.StartsWith("Armor ", StringComparison.OrdinalIgnoreCase) ||
+                       text.StartsWith("Armour ", StringComparison.OrdinalIgnoreCase),
+            "Accessories" => text.Equals("Accessories", StringComparison.OrdinalIgnoreCase) ||
+                             text.StartsWith("Accessories ", StringComparison.OrdinalIgnoreCase),
+            _ => false
+        };
+    }
+
+    private bool IsGenericPoeticsMenuOption(string value)
+    {
+        if (!IsPoeticsMenuOption(value) || ContainsExplicitItemLevel(value))
+            return false;
+
+        return !new[]
+        {
+            "Weapons", "Weapon", "DoW", "DoM", "Special Arms", "Other",
+            "Accessories", "Armor", "Armour"
+        }.Any(token => value.Contains(token, StringComparison.OrdinalIgnoreCase));
     }
 
     private bool IsPoeticsMenuOption(string value)

@@ -2,12 +2,12 @@
   "Author": "SIF Shifts",
   "Name": "Poetics Factory",
   "InternalName": "PoeticsFactory",
-  "AssemblyVersion": "0.0.76.0",
-  "Description": "Public Beta Poetics farming and AutoDuty gear handoff. Can reattach to an active Porta Decumana Party Finder duty after reconnect, with safe BossMod and opening gates restored. Includes Party Finder opening barrier safety, NPC Duty Support, scoped Skippy safety, BossMod movement and automatic melee Limit Break.",
+  "AssemblyVersion": "0.0.77.0",
+  "Description": "Public Beta Poetics farming and automatic gear exchange. Handles the NPC's intermediate Weapons/Armor/Accessories exchange menu and resumes gear exchange after the Party Finder farm reaches its Poetics threshold. Includes reconnect-safe Porta Decumana Party Finder, BossMod safety gates, NPC Duty Support and AutoDuty gear handoff.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "RepoUrl": "https://github.com/sif941025/PoeticsFactory",
-  "Punchline": "Poetics farming, reconnect-safe Party Finder resume, AutoDuty Leveling and BossMod integration.",
+  "Punchline": "Poetics farming with NPC category-menu handling, automatic 1,900-Poetics gear exchange and reconnect-safe Party Finder.",
   "Tags": [
     "utility",
     "duty"
