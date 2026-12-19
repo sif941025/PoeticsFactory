@@ -1,20 +1,14 @@
-# Poetics Factory v0.0.81 Beta
+# Poetics Factory v0.0.82 Beta
 
-## NPC weapon exchange: retry menu selection and wait for shop loading
+## Protect the NPC-selected Weapons exchange page from stale menu and shop state
 
-- Fix the menu-selection latch that treated the first `FireCallback` dispatch as final. If the same NPC Poetics Weapons option remains visible, re-send that exact menu selection no more than 3 times, at 1.5-second intervals; record the native callback acknowledgement for diagnosis.
-- Retry is bounded. If the menu does not advance after 3 attempts, stop sending callbacks and show the still-visible menu option and attempt count instead of leaving an apparently selected menu latched indefinitely.
-- Expose whether the native `ShopExchangeCurrency` / `InclusionShop` addon is visible even before its AtkValue offer data is ready.
-- While an exchange addon is visible but its listing data is not ready, wait for the shop reader. Do not interact with the NPC again, because a second interaction can dismiss the newly opened shop and reopen the dialogue.
-- Once the exact requested weapon Item ID is present in the live Currency Exchange offers, mark the weapon shop ready immediately even if a stale NPC menu addon remains visible.
-- Stop retrying NPC interaction once any NPC menu selection has been sent; only the bounded menu-selection retry is allowed during the rest of that vendor route.
-- Expand vendor-route failure diagnostics with the last menu option, selection attempt count, Weapons route state, visible-addon state, parser status and actual live offers.
-
-## Retained behavior
-
-- Automatic weapon purchase still requires the exact requested Item ID in the live offers, followed by the normal native confirmation, Poetics deduction and inventory-delivery verification.
-- Armor/accessory exchange, farming, AutoDuty handoff, Skippy safety, BossMod movement and automatic melee LB are unchanged.
+- Treat a visible native `ShopExchangeCurrency` addon as the active exchange context immediately, even if the addon is still initializing or its AtkValue offer list is not populated.
+- Check Currency Exchange visibility changes before the 400 ms reader cache returns. This prevents the previous InclusionShop page snapshot from being mistaken for the newly opened weapon page.
+- While Currency Exchange is visible but not ready, clear the old parsed listing state and do not parse or control a stale InclusionShop addon behind it.
+- VendorShopOpener now waits whenever any native exchange window is visible but not yet parsed. A leftover SelectString / SelectIconString addon no longer permits another dialogue callback or InclusionShop category/subcategory selection during the shop transition.
+- Keep the exact requested Item ID check as the only condition that marks a weapon exchange ready and allows purchase.
+- Keep bounded NPC menu retries, existing currency / inventory transaction checks, and Armor / Accessories switching after the weapon item is resolved.
 
 ## Validation
 
-Windows .NET 10 / Dalamud API 15 build and package verification required. In-game test at Cihanti should confirm the `IL 660 Weapons` option advances without reopening the NPC dialogue, the shop remains open while its data loads, the exact weapon offer is detected, and the normal purchase workflow begins. If selection still fails, the plugin should stop after three attempts and expose the callback acknowledgement and offer-reader diagnostics.
+Windows .NET 10 / Dalamud API 15 build and package validation runs automatically for this branch. Live-client testing at Cihanti is still required: confirm the NPC's Weapons option opens the weapon exchange, the page remains selected while the addon loads, the requested Item ID appears, and the purchase starts only after that exact live listing is detected. Also retest Armor and Accessories to confirm their normal page switching still works after weapon processing.

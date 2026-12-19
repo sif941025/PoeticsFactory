@@ -840,3 +840,15 @@
 - Gear workflow failure diagnostics now include shop opener status, addon visibility, parsed-reader status and the exact live offer rows.
 - Exact-item purchase gate, native SelectYesno/item-bearing confirmation validation, Poetics deduction and inventory delivery verification remain intact.
 - CI pending. Live test must exercise Cihanti IL660 Weapons: option should advance, no repeated NPC interaction while shop loads, item should be detected and purchase started only on exact Item ID. If the game callback does not advance after three attempts, status and log must show attempts and callback acknowledgement.
+
+
+### 2026-12-20 — v0.0.82 prioritize visible Currency Exchange window during NPC Weapons transition
+
+- User reports that the NPC Weapons exchange page now opens and stays visible, but the plugin immediately switches it to another page and then stalls.
+- Source review found a transition race in `InclusionShopReader.Refresh`: the Currency Exchange branch was entered only after the addon was fully ready. If `ShopExchangeCurrency` was already visible but still initializing, the reader could fall through and parse a still-visible/stale `InclusionShop` addon. `VendorShopOpener` could then invoke `TrySelectItemPage`, which uses `AgentInclusionShop.SelectCategory` / `SelectSubCategory`, while the newly opened weapon page was taking ownership of the UI.
+- Another race existed in the reader's 400 ms cache throttle: a cached InclusionShop snapshot could be returned on the same frame the Currency Exchange addon became visible, before the parser noticed the new window.
+- `InclusionShopReader.Refresh` now checks native Currency Exchange visibility before the cache early-return and forces a scan whenever that visibility changes. A visible-but-not-ready Currency Exchange addon owns the UI immediately; the reader clears stale offer data and does not fall through to InclusionShop parsing.
+- `VendorShopOpener.Tick` now waits on every visible-but-unparsed native exchange window regardless of whether a stale SelectString / SelectIconString menu remains visible. While waiting, it dispatches no additional NPC menu callbacks and cannot trigger InclusionShop category/subcategory selection.
+- Exact target Item ID detection remains the readiness gate. The existing bounded menu retries, weapon route latch, fail-closed purchase validation, native confirmation checks, exact Poetics deduction and inventory delivery verification are preserved.
+- Armor/Accessories Currency Exchange tab handling is unchanged after the weapon route is resolved.
+- Source branch: `beta/poetics-factory-v0.0.82`. CI and live-client verification pending. Test Cihanti's NPC Weapons route with the target offer initially absent, verify the page is not changed during addon initialization, then confirm the exact target listing appears and only then purchase. Retest mixed weapon + armor/accessory profiles.

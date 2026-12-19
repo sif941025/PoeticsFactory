@@ -44,6 +44,7 @@ internal sealed class InclusionShopReader
     private readonly IPluginLog log;
     private readonly GameDataCatalog catalog;
     private DateTime nextScanUtc = DateTime.MinValue;
+    private bool lastCurrencyAddonVisible;
     private ExchangeShopKind shopKind;
     private uint preferredCurrencyItemId;
     private uint currencyPageSelectionItemId;
@@ -87,14 +88,22 @@ internal sealed class InclusionShopReader
 
     public bool Refresh(bool force = false)
     {
-        if (!force && DateTime.UtcNow < nextScanUtc)
-            return IsShopOpen;
-
-        nextScanUtc = DateTime.UtcNow.AddMilliseconds(400);
         unsafe
         {
             var currencyAddon = gameGui.GetAddonByName<AtkUnitBase>(CurrencyShopAddonName, 1);
-            if (currencyAddon != null && currencyAddon->IsVisible &&
+            var currencyAddonVisible = currencyAddon != null && currencyAddon->IsVisible;
+            var currencyVisibilityChanged = currencyAddonVisible != lastCurrencyAddonVisible;
+            lastCurrencyAddonVisible = currencyAddonVisible;
+
+            // Do not return a cached InclusionShop snapshot on the same frame that
+            // ShopExchangeCurrency becomes visible. That stale snapshot could cause
+            // AgentInclusionShop to switch categories while the new weapon page loads.
+            if (!force && DateTime.UtcNow < nextScanUtc && !currencyVisibilityChanged)
+                return IsShopOpen;
+
+            nextScanUtc = DateTime.UtcNow.AddMilliseconds(400);
+
+            if (currencyAddonVisible &&
                 currencyAddon->IsReady &&
                 currencyAddon->UldManager.LoadedState == AtkLoadState.Loaded &&
                 currencyAddon->IsFullyLoaded())
@@ -162,6 +171,17 @@ internal sealed class InclusionShopReader
                         selectedLayout, preferredCurrencyItemId,
                         string.Join(" | ", Listings.Select(x => $"{x.ItemId}:{x.Name}@{x.CostPerItem}/row{x.Index}")));
                 }
+            }
+            else if (currencyAddonVisible)
+            {
+                // The Currency Exchange window owns the UI as soon as it is visible,
+                // even while its native addon/AtkValues are still initializing.
+                // Never fall through to a stale InclusionShop addon in this state.
+                IsShopOpen = false;
+                Listings = [];
+                CurrencyBalance = 0;
+                shopKind = ExchangeShopKind.None;
+                Status = "Currency Exchange window is visible but its native UI is still loading; ignoring any stale InclusionShop window.";
             }
             else
             {

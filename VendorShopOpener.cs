@@ -336,9 +336,13 @@ internal sealed unsafe class VendorShopOpener
         // The native addon can become visible a short time before its offer AtkValues
         // are ready. Do not mistake this transition for a failed NPC interaction:
         // a second InteractWithObject here can dismiss the shop and reopen the dialogue.
-        if (shopReader.HasVisibleExchangeWindow && !shopReader.IsShopOpen && !hasNpcMenu)
+        if (shopReader.HasVisibleExchangeWindow && !shopReader.IsShopOpen)
         {
-            Status = $"The exchange window is visible but its offer data is still loading. Waiting without re-interacting with {vendorName}. Reader: {shopReader.Status}";
+            // A stale SelectString/SelectIconString addon can remain visible while
+            // the exchange window replaces it. The native exchange window takes
+            // priority: do not dispatch another menu callback or category switch
+            // until its own offer data has been parsed.
+            Status = $"The native exchange window is visible but its offer data is still loading. Waiting without NPC menu actions or category changes. Reader: {shopReader.Status}";
             if (DateTime.UtcNow >= deadlineUtc)
                 Stop($"The exchange window remained visible but its offer data did not become ready for {requestedItemName}. Reader: {shopReader.Status}");
             return;

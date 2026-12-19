@@ -1,3 +1,12 @@
+## [0.0.82] - 2026-12-20 (Public Beta)
+
+- Give the native `ShopExchangeCurrency` window priority as soon as it becomes visible, even before the addon or its offer data is fully loaded.
+- Detect Currency Exchange visibility transitions before the reader's 400 ms cache throttle, so an old InclusionShop snapshot cannot be reused on the frame the weapon exchange window appears.
+- While Currency Exchange is visible but not ready, clear stale parsed offers and do not fall back to a still-visible InclusionShop addon.
+- Make VendorShopOpener wait on any visible-but-unparsed exchange window, even when a stale SelectString / SelectIconString menu remains visible. No further NPC menu callback or InclusionShop category/subcategory switch is sent during this transition.
+- Preserve exact requested Item ID gating, NPC Weapons route state, bounded menu retries and the existing purchase confirmation, Poetics deduction and inventory-delivery verification.
+- Armor and accessory page changes remain available after the current vendor's weapon queue item is resolved. Live-client validation required.
+
 ## [0.0.81] - 2026-12-20 (Public Beta)
 
 - Retry an NPC Poetics Weapons menu selection when the same menu remains visible. Send at most 3 callbacks at 1.5-second intervals and record the native callback acknowledgement instead of permanently latching the first attempted click.
