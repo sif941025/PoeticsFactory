@@ -1,3 +1,12 @@
+## [0.0.75] - 2026-12-19 (Public Beta)
+
+- Add a Guildhest Looper-style opening gate to multiplayer Party Finder only. Non-tank players remain stationary while BossMod global AI is paused and the separate VBM AI preset (including automatic targeting) is deactivated.
+- Arm party tank movement tracking only after the tank enters combat or the Boss targets the tank; this is used as the in-game confirmation that the opening barrier has cleared. Capture a fresh tank-position baseline only after this signal.
+- Do not use a timeout fallback if the party tank object is missing. Continue waiting rather than risk an early approach.
+- After the tank advances from the post-barrier baseline, restore global AI and VBM AI while retaining the existing VNAV movement/action and party cutscene safety gates.
+- Tank-role players do not enter the non-tank wait. NPC Duty Support mode is unchanged.
+- Barrier detection is inferred from tank combat/Boss target state, not a direct visual query of the barrier object. Live multiplayer duty validation is required.
+
 # Changelog
 
 ## [0.0.74] - 2026-12-19 (Public Beta)

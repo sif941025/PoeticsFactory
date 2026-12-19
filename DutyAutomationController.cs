@@ -5,6 +5,7 @@ using Dalamud.Game.Command;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Party;
 using Dalamud.Game.ClientState.Objects.Types;
+using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Enums;
@@ -131,6 +132,12 @@ internal sealed unsafe class DutyAutomationController
     private bool vnavApproachCompleted;
     private bool vnavInitialApproachCompletedThisDuty;
     private bool bossModControlReleasedForCurrentPhase;
+    private bool partyOpeningWaitPending;
+    private bool partyOpeningAiPaused;
+    private bool partyOpeningTankTrackingArmed;
+    private bool partyOpeningTankInitialPositionCaptured;
+    private ulong partyOpeningTankObjectId;
+    private Vector3 partyOpeningTankInitialPosition;
     private DateTime vnavNextAttemptUtc = DateTime.MinValue;
     private DateTime vnavMoveStartedAtUtc = DateTime.MinValue;
     private DateTime nextMeleeLimitBreakAttemptUtc = DateTime.MinValue;
@@ -2163,6 +2170,13 @@ internal sealed unsafe class DutyAutomationController
                 leaveAtUtc = DateTime.MinValue;
                 commendation.ResetDuty();
                 BeginBossPhaseGate(now, 0, "duty entry");
+                if (!enabled)
+                    return;
+                if (!BeginPartyOpeningTankWait(out var openingWaitReason))
+                {
+                    Stop($"Stopped: could not safely pause BossMod for the party opening tank wait. {openingWaitReason}");
+                    return;
+                }
                 entryMessageSentThisDuty = false;
                 entryMessageSendAtUtc = DateTime.MinValue;
                 Status = activeMode == FarmingMode.NpcSupport
@@ -2518,6 +2532,13 @@ internal sealed unsafe class DutyAutomationController
             condition[ConditionFlag.BoundByDuty],
             humanPartyCount,
             out var skippySafetyMessage);
+
+        // This gate runs before any Boss target lock or VNAV request. It may
+        // release only the temporary global-AI pause after tank departure; the
+        // existing action/movement gates remain active until the normal handoff.
+        if (!UpdatePartyOpeningTankWait())
+            return;
+
         if (skippyIntegration.IsPublicDutySafetyRequired && !skippyIntegration.IsSafeForPublicDuty)
         {
             if (!TrySuppressBossModForApproach(out var suppressMessage))
@@ -2628,6 +2649,178 @@ internal sealed unsafe class DutyAutomationController
         LockBossTarget(boss);
         UpdateVnavBossApproach(now, boss);
         UpdateAutomaticMeleeLimitBreak(now, boss);
+    }
+
+    private bool BeginPartyOpeningTankWait(out string message)
+    {
+        message = string.Empty;
+        partyOpeningWaitPending = false;
+        partyOpeningAiPaused = false;
+        partyOpeningTankTrackingArmed = false;
+        partyOpeningTankInitialPositionCaptured = false;
+        partyOpeningTankObjectId = 0;
+        partyOpeningTankInitialPosition = Vector3.Zero;
+
+        // NPC Duty Support retains its existing cutscene/phase gate unchanged.
+        if (activeMode != FarmingMode.PartyFinder)
+            return true;
+
+        var player = objectTable.LocalPlayer;
+        if (player != null && player.ClassJob.Value.Role == 1)
+        {
+            // The tank's own character does not enter the non-tank opening wait.
+            return dependencies.SetOpeningAiPaused(false, out message);
+        }
+
+        partyOpeningWaitPending = true;
+        if (!dependencies.SetOpeningAiPaused(true, out message))
+        {
+            partyOpeningWaitPending = false;
+            return false;
+        }
+
+        partyOpeningAiPaused = true;
+        Status = player == null
+            ? "Waiting for local player data before checking the party opening barrier."
+            : "Waiting for the opening barrier; BossMod global AI and VBM AI auto-target are paused.";
+        log.Information(
+            "Party Finder non-tank opening gate armed. BossMod global AI and the separate VBM AI auto-target preset are paused until the party tank engages and advances.");
+        return true;
+    }
+
+    private bool UpdatePartyOpeningTankWait()
+    {
+        if (!partyOpeningWaitPending || activeMode != FarmingMode.PartyFinder)
+            return true;
+
+        var player = objectTable.LocalPlayer;
+        if (player == null)
+        {
+            Status = "Waiting for local player data before checking the party opening barrier.";
+            return false;
+        }
+
+        if (player.ClassJob.Value.Role == 1)
+        {
+            if (partyOpeningAiPaused && !dependencies.SetOpeningAiPaused(false, out var resumeForTankMessage))
+            {
+                Stop($"Stopped: BossMod could not be restored for the tank role. {resumeForTankMessage}");
+                return false;
+            }
+
+            partyOpeningAiPaused = false;
+            partyOpeningWaitPending = false;
+            partyOpeningTankTrackingArmed = false;
+            partyOpeningTankInitialPositionCaptured = false;
+            Status = "Tank role detected — normal Boss approach gate.";
+            return true;
+        }
+
+        if (!partyOpeningAiPaused)
+        {
+            if (!dependencies.SetOpeningAiPaused(true, out var pauseMessage))
+            {
+                Stop($"Stopped: BossMod could not be paused for the party opening tank wait. {pauseMessage}");
+                return false;
+            }
+
+            partyOpeningAiPaused = true;
+        }
+
+        var partyTank = objectTable
+            .OfType<IPlayerCharacter>()
+            .Where(member => member.GameObjectId != player.GameObjectId && member.ClassJob.Value.Role == 1)
+            .OrderBy(member => Vector3.DistanceSquared(member.Position, player.Position))
+            .FirstOrDefault();
+
+        if (partyTank == null)
+        {
+            Status = "Waiting for the party tank to appear";
+            return false;
+        }
+
+        var boss = FindBossCandidate();
+        if (boss != null && targetManager.Target?.GameObjectId == boss.GameObjectId)
+        {
+            targetManager.Target = null;
+            lastForcedBossTargetId = 0;
+        }
+
+        if (!partyOpeningTankTrackingArmed)
+        {
+            // Match Guildhest Looper's verified signal: the tank entering combat
+            // or the Boss targeting it confirms that the opening barrier has cleared.
+            var tankHasEngaged =
+                partyTank.StatusFlags.HasFlag(StatusFlags.InCombat) ||
+                (boss != null && boss.TargetObjectId == partyTank.GameObjectId);
+
+            if (!tankHasEngaged)
+            {
+                Status = "Waiting for the opening barrier to clear before tracking the party tank";
+                return false;
+            }
+
+            partyOpeningTankTrackingArmed = true;
+            partyOpeningTankObjectId = partyTank.GameObjectId;
+            partyOpeningTankInitialPosition = partyTank.Position;
+            partyOpeningTankInitialPositionCaptured = true;
+            log.Information(
+                "Opening barrier clear confirmed by party tank engagement. Started tracking tank {Name} from position ({X:F2}, {Y:F2}, {Z:F2}).",
+                partyTank.Name.TextValue,
+                partyTank.Position.X,
+                partyTank.Position.Y,
+                partyTank.Position.Z);
+            Status = "Opening barrier cleared; tracking party tank movement";
+            return false;
+        }
+
+        if (!partyOpeningTankInitialPositionCaptured || partyOpeningTankObjectId != partyTank.GameObjectId)
+        {
+            partyOpeningTankObjectId = partyTank.GameObjectId;
+            partyOpeningTankInitialPosition = partyTank.Position;
+            partyOpeningTankInitialPositionCaptured = true;
+            log.Information("Reacquired party tank {Name} for opening movement tracking.", partyTank.Name.TextValue);
+        }
+
+        var tankDisplacement = Vector3.Distance(partyTank.Position, partyOpeningTankInitialPosition);
+        var tankHasAdvanced = false;
+        if (boss != null)
+        {
+            var tankBossDistance = Vector3.Distance(partyTank.Position, boss.Position);
+            var playerBossDistance = Vector3.Distance(player.Position, boss.Position);
+            tankHasAdvanced =
+                tankDisplacement >= 1.25f ||
+                tankBossDistance + 1.5f < playerBossDistance ||
+                tankBossDistance <= boss.HitboxRadius + 6f;
+        }
+        else
+        {
+            tankHasAdvanced = tankDisplacement >= 1.25f;
+        }
+
+        if (!tankHasAdvanced)
+        {
+            Status = "Waiting for the party tank to start moving";
+            return false;
+        }
+
+        // Restore the AI preset/global AI, but keep attacks disabled while the
+        // existing VNAV or party cutscene gate still owns the action handoff.
+        if (!dependencies.SetOpeningAiPaused(false, out var resumeMessage))
+        {
+            Status = $"Party tank advanced, but BossMod AI could not be resumed: {resumeMessage}";
+            log.Warning("Party tank departure was detected, but BossMod opening AI could not be resumed: {Reason}", resumeMessage);
+            return false;
+        }
+
+        partyOpeningAiPaused = false;
+        partyOpeningWaitPending = false;
+        Status = "Party tank started moving; beginning Boss approach";
+        log.Information(
+            "Party tank {Name} advanced ({Displacement:F1}y from the post-barrier baseline); restored BossMod global AI and VBM AI. Existing cutscene/action/movement gates remain active until the normal VNAV handoff.",
+            partyTank.Name.TextValue,
+            tankDisplacement);
+        return true;
     }
 
     private PartyCutsceneState ReadPartyCutsceneState()
@@ -3097,6 +3290,8 @@ internal sealed unsafe class DutyAutomationController
             dependencies.RequestStopVnav();
 
         _ = TrySuppressBossModForApproach(out _);
+        if (partyOpeningAiPaused && !dependencies.SetOpeningAiPaused(false, out var openingResumeMessage))
+            log.Warning("Duty ended while the party opening AI was paused, and BossMod could not be fully restored yet: {Reason}", openingResumeMessage);
         ResetBossPhaseState();
     }
 
@@ -3112,6 +3307,12 @@ internal sealed unsafe class DutyAutomationController
         lastForcedBossTargetId = 0;
         vnavInitialApproachCompletedThisDuty = false;
         bossModControlReleasedForCurrentPhase = false;
+        partyOpeningWaitPending = false;
+        partyOpeningAiPaused = false;
+        partyOpeningTankTrackingArmed = false;
+        partyOpeningTankInitialPositionCaptured = false;
+        partyOpeningTankObjectId = 0;
+        partyOpeningTankInitialPosition = Vector3.Zero;
         ResetMeleeLimitBreakDutyState();
         ResetVnavApproachState();
     }

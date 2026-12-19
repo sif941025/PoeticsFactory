@@ -2,12 +2,12 @@
   "Author": "SIF Shifts",
   "Name": "Poetics Factory",
   "InternalName": "PoeticsFactory",
-  "AssemblyVersion": "0.0.74.0",
-  "Description": "Public Beta Poetics farming and AutoDuty gear handoff with scoped Skippy safety, BossMod-owned combat movement and throttled automatic melee Limit Break for The Porta Decumana, identified by the current duty row or exact territory instead of BoundByDuty.",
+  "AssemblyVersion": "0.0.75.0",
+  "Description": "Public Beta Poetics farming and AutoDuty gear handoff. In multiplayer Party Finder, non-tanks wait for the opening barrier signal and party tank departure before Boss approach; NPC Duty Support and tank-role behavior remain unchanged. Includes scoped Skippy safety, BossMod-owned movement and automatic melee Limit Break.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "RepoUrl": "https://github.com/sif941025/PoeticsFactory",
-  "Punchline": "Poetics farming, AutoDuty Leveling, Skippy safety, BossMod combat and automatic melee Limit Break with robust duty identification.",
+  "Punchline": "Poetics farming, AutoDuty Leveling, Party Finder opening barrier safety, Skippy and BossMod integration.",
   "Tags": [
     "utility",
     "duty"

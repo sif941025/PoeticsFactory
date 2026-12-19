@@ -1,13 +1,18 @@
-# Poetics Factory v0.0.74 Beta
+# Poetics Factory v0.0.75 Beta
 
-Fix automatic melee Limit Break being incorrectly blocked by the duty-scope check.
+## Party Finder opening barrier safety
 
-- Root cause: v0.0.73 required `ConditionFlag.BoundByDuty` to be true. The automation's existing duty detection also accepts Duty Finder/Party Finder `QueueState.InContent`, so the LB controller could reject a valid active duty while the player was already fighting The Porta Decumana.
-- Identify The Porta Decumana via `IDutyState.ContentFinderCondition.RowId == 830`, with exact `IClientState.TerritoryType == 348` as fallback. `BoundByDuty` is no longer required for this scope check.
-- Show the current duty row and territory in the blocked-scope status, and display the current filled/maximum LB bar count when waiting for the first phase-one bar.
-- Correct the UI explanation: phase two waits for the full party-size gauge; the expected full-gauge melee action in this four-player duty is LB2, not LB3.
-- Preserve the 3-second attempt throttle, 900 ms movement-stability guard, BossMod movement ownership check and shared-gauge pending-action latch.
+- In multiplayer Party Finder, non-tank characters remain stationary at duty entry instead of allowing BossMod/VBM to select and attack the Boss immediately.
+- Temporarily pause BossMod global AI and deactivate the separate VBM AI preset, including its independent AutoTarget module. Boss target locking and VNAV approach remain blocked during this wait.
+- Arm tank tracking only after the party tank enters combat or the Boss targets the tank. This engagement signal is used as confirmation that the opening barrier has cleared; the tank position baseline is captured only after this signal.
+- Wait for the tank to advance from the post-barrier baseline before resuming global AI and restoring VBM AI. The existing VNAV movement/action gate and party cutscene/Skippy protections remain in force until their normal handoff.
+- If the party tank object is unavailable, keep waiting; do not use a timeout fallback that could cause an early approach.
+- Tank-role players keep the existing behavior. NPC Duty Support is not changed.
+
+## Detection note
+
+The plugin does not directly inspect the blue barrier's visual object. As in Guildhest Looper v1.2.24, it infers that the barrier has cleared from the party tank entering combat or the Boss targeting that tank. It then records a clean tank-position baseline and waits for actual tank movement.
 
 ## Validation
 
-Windows .NET 10 / Dalamud API 15 build and package verification required. Live testing must confirm that Duty Finder/Party Finder now passes the scope gate, phase-one LB fires once the first gauge bar is full, and phase-two waits for the full light-party gauge and Ultima hard-enrage cast.
+Windows .NET 10 / Dalamud API 15 build and package verification are required. Live-client testing should confirm that non-tanks remain stationary before the tank engages, no Boss target or attack is acquired during the wait, tank movement releases the gate, and existing cutscene/VNAV handoff still behaves correctly. Confirm tank jobs and NPC Duty Support are unchanged.

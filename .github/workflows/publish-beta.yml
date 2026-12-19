@@ -3,14 +3,14 @@ name: Publish Poetics Factory Beta
 on:
   push:
     branches:
-      - beta/poetics-factory-v0.0.74
+      - beta/poetics-factory-v0.0.75
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: poetics-factory-beta-v0.0.74
+  group: poetics-factory-beta-v0.0.75
   cancel-in-progress: false
 
 jobs:
@@ -62,18 +62,18 @@ jobs:
       - name: Upload beta package artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.74-Beta
+          name: PoeticsFactory-v0.0.75-Beta
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
       - name: Publish public Beta release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: beta-v0.0.74
-          name: Poetics Factory v0.0.74 Beta
+          tag_name: beta-v0.0.75
+          name: Poetics Factory v0.0.75 Beta
           target_commitish: ${{ github.sha }}
           body: |
-            # Poetics Factory v0.0.74 Beta
+            # Poetics Factory v0.0.75 Beta
 
             Public beta release for players installing through the SIF Shifts Dalamud custom repository.
 
@@ -91,11 +91,15 @@ jobs:
             - Fix Party Finder/Duty Finder scope detection by identifying The Porta Decumana through ContentFinderCondition row 830, with TerritoryType 348 as fallback; do not require BoundByDuty to be true.
             - Show the current duty row and territory in the waiting status so scope mismatches are diagnosable.
             - Limit Break attempts are throttled to one every three seconds, wait for BossMod to own movement, and require the player's position to settle before dispatch.
+            - In multiplayer Party Finder, non-tanks remain stationary at the opening barrier. Global BossMod AI and the separate VBM AI auto-target preset are paused until the party tank engages and advances.
+            - Tank tracking arms only after tank InCombat or Boss targeting the tank, then captures a fresh position baseline. There is no missing-tank timeout fallback.
+            - After tank departure, VBM AI/global AI are restored while existing VNAV/cutscene action and movement suppression remains active. Tank-role and NPC Duty Support behavior are unchanged.
+            - Barrier clearance is inferred from tank engagement; the blue barrier visual object is not directly queried.
             - Adaptive leveling EXP gear protection (Item 52439).
             - Existing Poetics farming, multi-vendor exchange and queue handling.
 
             ## Beta notice
-            This is an experimental public beta, not a stable release. The AutoDuty handoff, equipped-item detection and automatic melee Limit Break behavior still require live-client verification. Please report the exact plugin version shown in the window and attach the full diagnostic message when reporting an issue.
+            This is an experimental public beta, not a stable release. The Party Finder opening gate, AutoDuty handoff, equipped-item detection and automatic melee Limit Break behavior still require live-client verification. Please report the exact plugin version shown in the window and attach the full diagnostic message when reporting an issue.
 
           files: poetics-factory-latest.zip
           overwrite_files: true
