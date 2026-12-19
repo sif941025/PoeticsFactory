@@ -1,3 +1,13 @@
+## [0.0.81] - 2026-12-20 (Public Beta)
+
+- Retry an NPC Poetics Weapons menu selection when the same menu remains visible. Send at most 3 callbacks at 1.5-second intervals and record the native callback acknowledgement instead of permanently latching the first attempted click.
+- Stop automatic NPC re-interaction after any dialogue selection has been sent.
+- Expose visibility of the native `ShopExchangeCurrency` / `InclusionShop` addons even before their offer data is ready.
+- Wait for visible-but-not-ready exchange addons instead of re-interacting with the NPC, preventing the new shop from being dismissed/replaced by a repeated interaction.
+- Accept the weapon shop as ready immediately when the exact requested Item ID appears in live offers, even if a stale NPC menu is still visible.
+- Include selected menu option, click attempt count, route flag, addon visibility, reader state and actual offers in vendor-route failure diagnostics.
+- Keep exact Item ID purchase gate and native confirmation/currency/inventory transaction verification. Armor/accessory flow unchanged. Live-client validation required.
+
 ## [0.0.80] - 2026-12-20 (Public Beta)
 
 - Keep the native `ShopExchangeCurrency` window open after the NPC's explicit Poetics Weapons route is selected; the game can use this same addon for the correct weapon offers.
