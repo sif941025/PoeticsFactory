@@ -1,20 +1,19 @@
-# Poetics Factory v0.0.79 Beta
+# Poetics Factory v0.0.80 Beta
 
-## Fix weapon exchange window closing immediately
+## NPC weapon exchange: preserve the selected shop and permit exact-item purchase
 
-- Root cause: after the NPC's explicit `Allagan Tomestones of Poetics (IL xxx Weapons)` menu option was selected, the game could open the correct weapon list using the same `ShopExchangeCurrency` addon as the generic Currency Exchange page. v0.0.78 treated every `ShopExchangeCurrency` window as stale and closed it immediately.
-- Track whether the NPC's explicit Weapons category / Poetics weapon-tier / exact weapon-name option was selected during the current vendor route.
-- Once that NPC route is selected, keep the resulting `ShopExchangeCurrency` window open and inspect its live offers. Only mark the shop ready when the exact requested Item ID appears.
-- Continue closing a pre-existing Currency Exchange window when no NPC Weapons route has been selected and the requested weapon is not present.
-- Reuse an already-open Currency Exchange window when its live offer list already contains the exact requested weapon, rather than closing and reopening it.
-- Add timeout diagnostics that report whether the NPC Weapons route was selected, the last menu option and the live shop offer list.
+- Fix the false-close bug after selecting the NPC's explicit `Allagan Tomestones of Poetics (IL xxx Weapons)` menu option. The game may use the same native `ShopExchangeCurrency` addon for the correct NPC-selected weapon list; the plugin remembers the NPC Weapons route and preserves the resulting window.
+- Close a pre-existing Currency Exchange window only when no NPC Weapons route has been selected and the requested weapon is not already present. Reuse an already-open shop if the exact requested Item ID is visible.
+- Fix the automatic-purchase start guard: a weapon is allowed on `ShopExchangeCurrency` only if its exact requested Item ID is in the currently visible offers.
+- Fix the purchase tick guard with the same exact-item rule. If the target weapon is missing from the active Currency Exchange list, stop with the visible offers in the diagnostic instead of trying to purchase from the wrong page.
+- Purchase remains fail-closed. The target Item ID must be present before the normal native confirmation, currency deduction and inventory-delivery checks can proceed.
 
-## Safety and retained behavior
+## Retained behavior
 
-- Automatic purchasing remains blocked until the exact requested weapon appears in the live shop listings; no purchase is made from an empty or unrelated page.
-- Armor and accessory Currency Exchange routing and all transaction verification remain unchanged.
-- Poetics farming, AutoDuty Leveling, Skippy cutscene safety, BossMod movement ownership and automatic melee Limit Break remain unchanged.
+- Armor and accessory Currency Exchange selection is unchanged.
+- Existing item quantity, inventory, currency deduction, native confirmation and transaction verification safeguards remain.
+- Poetics farming, AutoDuty Leveling, Skippy cutscene safety, BossMod movement ownership and automatic melee Limit Break are unchanged.
 
 ## Validation
 
-Windows .NET 10 / Dalamud API 15 build and package verification required. In-game test should confirm the NPC's IL660 Weapons dialogue selection opens and leaves its associated `ShopExchangeCurrency` window open, then the exact requested weapon is detected in live offers. Also verify a stale empty Currency Exchange window is still dismissed before a weapon route begins.
+Windows .NET 10 / Dalamud API 15 build and package verification required. In-game test at Cihanti should select the requested `IL 660 Weapons` NPC option, keep the resulting ShopExchangeCurrency window open, find the exact Dark Knight weapon Item ID, and permit purchase. An unrelated empty Currency Exchange window must still be rejected. Also verify the purchase state machine does not stop when the exact target weapon is present, but does stop when it is absent.
