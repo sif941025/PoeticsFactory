@@ -820,3 +820,11 @@
 - Timeout diagnostics now include the selected NPC menu entry, whether the Weapons route was selected, and the live offer parser's status/offers. Automatic purchase remains fail-closed and requires exact Item ID match.
 - Armor/accessory flow is unchanged. No modification to Poetics farming, AutoDuty, BossMod, Skippy or melee LB.
 - CI and live-client validation pending. Test Cihanti / IL660 Weapons: route must leave the resulting ShopExchangeCurrency window open, identify the requested weapon offer and only then permit the purchase. Also retest an unrelated empty Currency Exchange window at route start; it should still be dismissed.
+
+### 2026-12-20 — v0.0.80 make automatic purchase accept the route-selected weapon listing
+
+- During final cross-flow review of the v0.0.79 route-latch fix, found that two existing v0.0.78 guards in `ExchangeProfileManager` still rejected every weapon whenever `shopReader.IsCurrencyExchangeShop` was true. This would block even the correct NPC-selected ShopExchangeCurrency window after the exact weapon had appeared in live offers.
+- `StartAutomaticPurchaseCore` now rejects a Currency Exchange weapon queue only when the exact first requested weapon Item ID is absent from the active live offers. If the exact item is listed, the native shop context is considered valid and the normal purchase state machine may begin.
+- `TickAutomaticPurchase` now applies the same exact-item test for each weapon: allow the weapon when its exact Item ID is present; stop with all live offers in the diagnostic only when the target is absent. This prevents both false rejection of the correct NPC-selected shop and accidental purchase/skip on an unrelated empty page.
+- v0.0.80 bundles this purchase-gate correction with v0.0.79's `weaponExchangeRouteSelected` latch that prevents closing the valid ShopExchangeCurrency addon after the NPC's explicit Poetics Weapons menu option.
+- Live test must confirm Cihanti IL660 Weapons route: correct shop remains open, exact Dark Knight weapon item appears, purchase is allowed, and successful transaction is still verified by currency deduction plus inventory delta. Empty/wrong Currency Exchange page must still fail closed.
