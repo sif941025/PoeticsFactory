@@ -348,7 +348,7 @@ internal sealed unsafe class VendorShopOpener
                     var offers = shopReader.Listings.Count == 0
                         ? "none"
                         : string.Join(" | ", shopReader.Listings.Select(x => $"{x.ItemId}:{x.Name} ({x.CostPerItem}, row {x.Index})"));
-                    var reason = $"Timed out selecting the Currency Exchange page for {requestedItemName} (expected Item ID {requestedItemId}). {currencyTabMessage} Reader: {shopReader.Status} Parsed offers: {offers}";
+                    var reason = $"Timed out selecting the Currency Exchange page for {requestedItemName} (expected Item ID {requestedItemId}; NPC Weapons route selected: {weaponExchangeRouteSelected}). {currencyTabMessage} Reader: {shopReader.Status} Parsed offers: {offers}";
                     log.Warning(
                         "Currency Exchange page did not resolve expected item {ItemId} ({ItemName}) for {VendorName}. Reader status: {ReaderStatus}. Parsed offers: {Offers}",
                         requestedItemId, requestedItemName, vendorName, shopReader.Status, offers);
@@ -632,7 +632,7 @@ internal sealed unsafe class VendorShopOpener
 
         if (DateTime.UtcNow >= deadlineUtc)
         {
-            Stop($"Timed out opening {vendorName}'s Item Exchange. Last menu: {lastSelectedMenu}. Check the vendor's available Poetics options.");
+            Stop($"Timed out opening {vendorName}'s Item Exchange for {requestedItemName}. Last NPC menu: {lastSelectedMenu}. NPC Weapons route selected: {weaponExchangeRouteSelected}. Check whether the NPC accepted the selected option and whether its exchange window appeared.");
             return;
         }
 
