@@ -6,8 +6,8 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Public Beta:** `v0.0.68` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
-[Download Poetics Factory v0.0.68 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.68/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.68)
+**Public Beta:** `v0.0.80` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
+[Download Poetics Factory v0.0.80 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.80/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.80)
 
 **v0.0.68 Gear weapon visibility fix:** restored the missing Level 90 Credendum weapons and Paladin shield to the supported Poetics Item ID catalogue. The Gear tab now has a combined **Weapons (Main Hand + Off Hand / Shield)** filter, while retaining each individual slot filter.
 
@@ -28,7 +28,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 | Plugin | Purpose | Current channel |
 |---|---|---|
 | [Guildhest Looper](https://github.com/sif941025/GuildhestLooper) | Repeated Under the Armor guildhest runs | Stable `v1.2.12` |
-| **Poetics Factory (Beta)** | The Porta Decumana Poetics farming and AutoDuty gear handoff | Public Beta `v0.0.68` |
+| **Poetics Factory (Beta)** | The Porta Decumana Poetics farming and AutoDuty gear handoff | Public Beta `v0.0.80` |
 
 ## Features
 
@@ -39,8 +39,8 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 - Searches item names from the active game data language (Japanese, English, German or French) and keeps Item IDs internal.
 - Plans Poetics equipment globally by combat job (excluding limited jobs such as Blue Mage), with jobs grouped by role, equipment level (50/60/70/80/90), item level and slot; each checked item is automatically assigned to the correct built-in vendor.
 - Fixes equipment target quantity to one; non-equipment items can use custom target quantities.
-- Scans the currently open Item Exchange page, matches live offers to selected items, and calculates inventory gaps and currency costs.
-- Starts a multi-vendor gear exchange automatically when the configured Poetics trigger is reached: it finishes the current duty, stops re-queueing, visits each built-in vendor needed by the checked gear list, switches Weapons / Armor / Accessories tabs, purchases missing items and verifies inventory.
+- Scans the currently open Item Exchange page, matches live offers to selected items, and calculates inventory gaps and currency costs. After selecting an NPC's explicit Poetics Weapons route, it preserves the resulting ShopExchangeCurrency window and only allows a weapon purchase when the exact requested Item ID is present.
+- Starts a multi-vendor gear exchange automatically when the configured Poetics trigger is reached: it finishes the current duty, stops re-queueing, visits each built-in vendor needed by the checked gear list, follows the NPC's correct Weapons route, verifies the exact Item ID is in the live exchange offers, then purchases missing items and verifies inventory.
 - Provides one production entry point for an immediate selected-gear exchange across all required vendors, as well as the configured Poetics threshold trigger.
 - Adds Intelligent Leveling: observes AutoDuty's active Leveling loop, detects when that loop naturally ends at an item-level gate, prepares the minimum supported Poetics gear upgrades, and restores AutoDuty's automatic Support/Trust Leveling after live average iLvl verification. AutoDuty remains responsible for its level-based Support-to-Trust selection. If currency is short, Poetics Factory farms The Porta Decumana (Lv.50) and repairs between runs.
 - Removes the separate Developer Tools window and single-item/live-offer test controls. Purchase actions replay the native event registered on the actual button, require the UI addon to be fully loaded, and verify both the Poetics deduction and delivered inventory item before reporting success.
@@ -62,7 +62,7 @@ Plugins must be enabled and loaded; merely installed is not sufficient.
 
 ## Public Beta and Dalamud installation
 
-Poetics Factory v0.0.68 is distributed as a public Beta through the SIF Shifts shared Dalamud custom repository. It is a pre-release build, not a stable release. Players can also download the ZIP directly from the Beta release link above.
+Poetics Factory v0.0.80 is distributed as a public Beta through the SIF Shifts shared Dalamud custom repository. It is a pre-release build, not a stable release. Players can also download the ZIP directly from the Beta release link above.
 
 ## Install in Dalamud (shared custom repository)
 
