@@ -3,14 +3,14 @@ name: Publish Poetics Factory Beta
 on:
   push:
     branches:
-      - beta/poetics-factory-v0.0.75
+      - beta/poetics-factory-v0.0.76
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: poetics-factory-beta-v0.0.75
+  group: poetics-factory-beta-v0.0.76
   cancel-in-progress: false
 
 jobs:
@@ -62,18 +62,18 @@ jobs:
       - name: Upload beta package artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.75-Beta
+          name: PoeticsFactory-v0.0.76-Beta
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
       - name: Publish public Beta release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: beta-v0.0.75
-          name: Poetics Factory v0.0.75 Beta
+          tag_name: beta-v0.0.76
+          name: Poetics Factory v0.0.76 Beta
           target_commitish: ${{ github.sha }}
           body: |
-            # Poetics Factory v0.0.75 Beta
+            # Poetics Factory v0.0.76 Beta
 
             Public beta release for players installing through the SIF Shifts Dalamud custom repository.
 
@@ -95,6 +95,7 @@ jobs:
             - Tank tracking arms only after tank InCombat or Boss targeting the tank, then captures a fresh position baseline. There is no missing-tank timeout fallback.
             - After tank departure, VBM AI/global AI are restored while existing VNAV/cutscene action and movement suppression remains active. Tank-role and NPC Duty Support behavior are unchanged.
             - Barrier clearance is inferred from tank engagement; the blue barrier visual object is not directly queried.
+            - After reconnect/plugin reload, Party Finder can attach to an already-running Porta Decumana duty; it does not queue another duty or refresh gearsets inside the active instance.
             - Adaptive leveling EXP gear protection (Item 52439).
             - Existing Poetics farming, multi-vendor exchange and queue handling.
 

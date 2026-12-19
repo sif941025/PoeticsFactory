@@ -1833,15 +1833,24 @@ internal sealed unsafe class DutyAutomationController
             inDuty &&
             isPortaDecumana &&
             humanPartyCount <= 1;
+        var continuingPartyPortaDecumana =
+            inDuty &&
+            isPortaDecumana &&
+            mode == FarmingMode.PartyFinder &&
+            humanPartyCount <= 4;
+        var continuingPortaDecumana =
+            continuingSoloPortaDecumana || continuingPartyPortaDecumana;
 
-        if (inDuty && !continuingSoloPortaDecumana)
+        if (inDuty && !continuingPortaDecumana)
         {
-            Status = humanPartyCount > 1
-                ? "Cannot start inside a multiplayer duty. Finish or leave the duty first."
-                : $"In-duty start could not verify The Porta Decumana as a solo run (ContentFinderCondition {currentContentId}, TerritoryType {currentTerritoryId}, human players {humanPartyCount}).";
+            Status = !isPortaDecumana
+                ? $"Cannot attach to this duty. Only The Porta Decumana is supported (ContentFinderCondition {currentContentId}, TerritoryType {currentTerritoryId})."
+                : mode == FarmingMode.PartyFinder
+                    ? $"Cannot attach to The Porta Decumana because the human party size is outside the supported light-party range (0–4; current {humanPartyCount})."
+                    : $"Cannot attach to an existing multiplayer duty in NPC Duty Support mode. Select Party Duty Finder to resume a current player-party run (human players {humanPartyCount}).";
             log.Information(
-                "Blocked in-duty farming start. ContentFinderCondition {ContentId}; TerritoryType {TerritoryId}; human party members {HumanPartyCount}.",
-                currentContentId, currentTerritoryId, humanPartyCount);
+                "Blocked in-duty farming start. Mode {Mode}; ContentFinderCondition {ContentId}; TerritoryType {TerritoryId}; human party members {HumanPartyCount}.",
+                mode, currentContentId, currentTerritoryId, humanPartyCount);
             return false;
         }
 
@@ -1884,7 +1893,7 @@ internal sealed unsafe class DutyAutomationController
 
         activeMode = mode;
         enabled = true;
-        wasInDuty = continuingSoloPortaDecumana;
+        wasInDuty = continuingPortaDecumana;
         dutyCompleted = false;
         stopAfterCurrentDuty = false;
         resumeAfterGearExchange = false;
@@ -1903,11 +1912,26 @@ internal sealed unsafe class DutyAutomationController
         lastLeaveAttemptUtc = DateTime.MinValue;
         nextCombatCheckUtc = DateTime.UtcNow.AddSeconds(3);
         entryMessageSendAtUtc = DateTime.MinValue;
-        entryMessageSentThisDuty = continuingSoloPortaDecumana;
+        entryMessageSentThisDuty = continuingPortaDecumana;
         ResetBossPhaseState();
         commendation.ResetDuty();
 
-        if (configuration.AutoRefreshGearsetsWithStylist)
+        // Attach to the supported duty already in progress after reconnect/reload.
+        // Never queue a second duty or run gearset refresh from inside the instance.
+        if (continuingPortaDecumana)
+        {
+            BeginBossPhaseGate(DateTime.UtcNow, 0, "attached to an existing Porta Decumana duty");
+            if (!enabled)
+                return false;
+
+            if (!BeginPartyOpeningTankWait(out var openingWaitReason))
+            {
+                Stop($"Stopped: could not safely restore the current duty's opening gate. {openingWaitReason}");
+                return false;
+            }
+        }
+
+        if (configuration.AutoRefreshGearsetsWithStylist && !continuingPortaDecumana)
         {
             if (!stylist.TryBeginUpdateAll(out var stylistMessage))
             {
@@ -1920,6 +1944,10 @@ internal sealed unsafe class DutyAutomationController
 
             waitingForStylist = true;
             Status = "Waiting for Stylist to finish its gearset update before farming.";
+        }
+        else if (continuingPartyPortaDecumana)
+        {
+            Status = "Reattached to the current multiplayer Party Finder run of The Porta Decumana. No new queue will be created.";
         }
         else if (continuingSoloPortaDecumana)
         {
@@ -1934,7 +1962,9 @@ internal sealed unsafe class DutyAutomationController
 
         log.Information("{Mode} farming loop started{CurrentDuty}. BossMod: {Message}",
             mode == FarmingMode.NpcSupport ? "NPC Duty Support" : "Party Duty Finder",
-            continuingSoloPortaDecumana ? " inside the current solo duty" : string.Empty,
+            continuingPartyPortaDecumana
+                ? " by attaching to the current multiplayer duty"
+                : continuingSoloPortaDecumana ? " inside the current solo duty" : string.Empty,
             combatMessage);
         return true;
     }

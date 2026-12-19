@@ -2,12 +2,12 @@
   "Author": "SIF Shifts",
   "Name": "Poetics Factory",
   "InternalName": "PoeticsFactory",
-  "AssemblyVersion": "0.0.75.0",
-  "Description": "Public Beta Poetics farming and AutoDuty gear handoff. In multiplayer Party Finder, non-tanks wait for the opening barrier signal and party tank departure before Boss approach; NPC Duty Support and tank-role behavior remain unchanged. Includes scoped Skippy safety, BossMod-owned movement and automatic melee Limit Break.",
+  "AssemblyVersion": "0.0.76.0",
+  "Description": "Public Beta Poetics farming and AutoDuty gear handoff. Can reattach to an active Porta Decumana Party Finder duty after reconnect, with safe BossMod and opening gates restored. Includes Party Finder opening barrier safety, NPC Duty Support, scoped Skippy safety, BossMod movement and automatic melee Limit Break.",
   "ApplicableVersion": "any",
   "DalamudApiLevel": 15,
   "RepoUrl": "https://github.com/sif941025/PoeticsFactory",
-  "Punchline": "Poetics farming, AutoDuty Leveling, Party Finder opening barrier safety, Skippy and BossMod integration.",
+  "Punchline": "Poetics farming, reconnect-safe Party Finder resume, AutoDuty Leveling and BossMod integration.",
   "Tags": [
     "utility",
     "duty"

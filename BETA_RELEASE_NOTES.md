@@ -1,18 +1,20 @@
-# Poetics Factory v0.0.75 Beta
+# Poetics Factory v0.0.76 Beta
 
-## Party Finder opening barrier safety
+## Resume the current multiplayer duty after reconnect
 
-- In multiplayer Party Finder, non-tank characters remain stationary at duty entry instead of allowing BossMod/VBM to select and attack the Boss immediately.
-- Temporarily pause BossMod global AI and deactivate the separate VBM AI preset, including its independent AutoTarget module. Boss target locking and VNAV approach remain blocked during this wait.
-- Arm tank tracking only after the party tank enters combat or the Boss targets the tank. This engagement signal is used as confirmation that the opening barrier has cleared; the tank position baseline is captured only after this signal.
-- Wait for the tank to advance from the post-barrier baseline before resuming global AI and restoring VBM AI. The existing VNAV movement/action gate and party cutscene/Skippy protections remain in force until their normal handoff.
-- If the party tank object is unavailable, keep waiting; do not use a timeout fallback that could cause an early approach.
-- Tank-role players keep the existing behavior. NPC Duty Support is not changed.
+- Fix the in-duty startup guard that previously rejected every multiplayer duty, including the supported four-player The Porta Decumana Party Finder run.
+- Poetics Factory can now attach to the current The Porta Decumana duty when the selected mode is Party Duty Finder and the human party size is 0–4 (the party roster may still be rebuilding immediately after reconnect). Other duty IDs/territories remain blocked.
+- Attaching marks the current duty as already in progress. The plugin will not submit a new Duty Finder registration, duplicate the party entry greeting, or start a Stylist gearset refresh from inside the duty.
+- On attach, re-arm BossMod movement/action suppression and the existing party cutscene gate. Non-tanks also enter the v0.0.75 opening barrier/tank-departure wait; the plugin will not acquire the Boss target or start VNAV before the tank gate is satisfied.
+- NPC Duty Support mode remains limited to the existing solo continuation path. A multiplayer group must select Party Duty Finder to attach.
+- The existing solo The Porta Decumana continuation behavior is preserved.
 
-## Detection note
+## Safety boundaries
 
-The plugin does not directly inspect the blue barrier's visual object. As in Guildhest Looper v1.2.24, it infers that the barrier has cleared from the party tank entering combat or the Boss targeting that tank. It then records a clean tank-position baseline and waits for actual tank movement.
+- Only The Porta Decumana (ContentFinderCondition row 830 or TerritoryType 348) can be attached from inside a duty.
+- Party Finder attach is restricted to a light-party-sized group (no more than four human party members). An unavailable party roster does not cause an early approach; the tank and cutscene gates remain fail-closed.
+- Attaching never starts a new queue while the current duty is active.
 
 ## Validation
 
-Windows .NET 10 / Dalamud API 15 build and package verification are required. Live-client testing should confirm that non-tanks remain stationary before the tank engages, no Boss target or attack is acquired during the wait, tank movement releases the gate, and existing cutscene/VNAV handoff still behaves correctly. Confirm tank jobs and NPC Duty Support are unchanged.
+Windows .NET 10 / Dalamud API 15 build and package verification are required. Live testing should cover a plugin reload/reconnect while inside a Party Finder Porta Decumana duty, then verify that /pf and Start selected mode reattach successfully, no new queue is created, and the opening tank/cutscene safety gates still hold.

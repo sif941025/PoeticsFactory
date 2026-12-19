@@ -1,3 +1,11 @@
+## [0.0.76] - 2026-12-19 (Public Beta)
+
+- Allow Poetics Factory to attach to an already-running The Porta Decumana Party Finder duty after a disconnect/reconnect or plugin reload. The previous in-duty guard incorrectly rejected every multiplayer party.
+- In-duty attach is limited to the supported Porta Decumana instance and Party Finder mode, with no more than four human party members. Other duties and NPC Duty Support in a multiplayer party remain blocked.
+- Attaching marks the current duty as already in progress, so the plugin does not issue another queue request, duplicate the entry greeting, or invoke Stylist gearset refresh while the party is fighting.
+- Re-arm the BossMod movement/action gate and the Party Finder opening tank wait when attaching. Non-tanks still wait for tank engagement and post-barrier movement; existing cutscene and Skippy checks continue to apply.
+- Keep the existing solo Porta Decumana continuation path unchanged.
+
 ## [0.0.75] - 2026-12-19 (Public Beta)
 
 - Add a Guildhest Looper-style opening gate to multiplayer Party Finder only. Non-tank players remain stationary while BossMod global AI is paused and the separate VBM AI preset (including automatic targeting) is deactivated.
