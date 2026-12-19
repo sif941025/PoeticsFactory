@@ -1224,6 +1224,18 @@ internal sealed unsafe class ExchangeProfileManager
             return false;
         }
 
+        var queuedWeapon = automaticPurchaseQueue
+            .Select(catalog.FindItem)
+            .FirstOrDefault(item => item != null && item.Slots.Any(slot => slot is "MainHand" or "OffHand"));
+        if (shopReader.IsCurrencyExchangeShop && queuedWeapon != null)
+        {
+            message = $"Cannot start a weapon purchase from Currency Exchange. {queuedWeapon.Name} must be opened through the NPC's dedicated Weapons dialogue option; the Currency Exchange Weapons tab is not the weapon exchange list.";
+            AutomaticPurchaseStatus = message;
+            log.Warning("Refused to start weapon purchase for item {ItemId} ({ItemName}) from the generic Currency Exchange window.",
+                queuedWeapon.ItemId, queuedWeapon.Name);
+            return false;
+        }
+
         automaticPurchaseProfileId = profile.Id;
         automaticPurchaseCursor = 0;
         automaticPurchaseItemId = 0;
@@ -1493,6 +1505,15 @@ internal sealed unsafe class ExchangeProfileManager
             }
 
             var item = catalog.FindItem(itemId);
+            if (shopReader.IsCurrencyExchangeShop &&
+                item != null &&
+                item.Slots.Any(slot => slot is "MainHand" or "OffHand"))
+            {
+                StopAutomaticPurchase(
+                    $"Stopped: {item.Name} is still on the generic Currency Exchange window. Weapons must be purchased from the NPC's dedicated Weapons dialogue list, not the Currency Exchange Weapons tab.");
+                return;
+            }
+
             var listing = FindShopListing(itemId);
             if (listing == null)
             {
