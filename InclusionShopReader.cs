@@ -54,6 +54,24 @@ internal sealed class InclusionShopReader
     private enum ExchangeShopKind { None, InclusionShop, CurrencyExchange }
 
     public bool IsCurrencyExchangeShop => shopKind == ExchangeShopKind.CurrencyExchange;
+
+    // An addon can be visible while its AtkValue data is still being populated.
+    // The vendor opener must not interact with the NPC again during that interval,
+    // because a second interaction can dismiss/replace the shop that just appeared.
+    public bool HasVisibleExchangeWindow
+    {
+        get
+        {
+            unsafe
+            {
+                var currencyAddon = gameGui.GetAddonByName<AtkUnitBase>(CurrencyShopAddonName, 1);
+                var itemExchangeAddon = gameGui.GetAddonByName<AtkUnitBase>(ShopAddonName, 1);
+                return currencyAddon != null && currencyAddon->IsVisible ||
+                       itemExchangeAddon != null && itemExchangeAddon->IsVisible;
+            }
+        }
+    }
+
     public string Status { get; private set; } = "Open an NPC Item Exchange window to scan its offers.";
     public uint CurrencyBalance { get; private set; }
     public bool IsShopOpen { get; private set; }
