@@ -1,3 +1,13 @@
+## [0.0.78] - 2026-12-20 (Public Beta)
+
+- Fix weapon exchange routing: the generic Currency Exchange Weapons tab is not treated as the dedicated weapon exchange.
+- Close an open `ShopExchangeCurrency` window for weapon requests and resume NPC SelectString / SelectIconString dialogue handling.
+- Process NPC dialogue menus before open-shop handling, choose the explicit Weapons category, and then resolve the exact Poetics / Item Level route.
+- Route all Main Hand and Off Hand items to the Weapons dialogue option, including level 50 weapons.
+- Mark the shop ready only when the requested weapon Item ID appears in the correct live Item Exchange listing.
+- Refuse automatic weapon purchases when only the generic Currency Exchange UI is open; display a clear error rather than skipping or buying from the wrong page.
+- Preserve armor/accessory Currency Exchange handling and all existing purchase verification safeguards. Live-client validation required.
+
 ## [0.0.77] - 2026-12-19 (Public Beta)
 
 - Fix Poetics weapon exchanges for NPCs that present an intermediate category dialogue. Select the requested Weapons, Armor or Accessories category first, then resolve the exact Poetics tier/Item Level option before waiting for the live shop listing.
