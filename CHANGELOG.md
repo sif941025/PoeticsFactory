@@ -1,3 +1,11 @@
+## [0.0.83] - 2026-12-20 (Public Beta)
+
+- Choose the vendor NPC dialogue route from the first enabled item that is actually missing, using the same Weapons → Armor → Accessories priority as the purchase queue. Already-owned weapons can no longer force an armor-only plan into the NPC's Weapons route.
+- Carry the exact requested Item ID through VendorNavigationController so the NPC menu is resolved for the intended missing item after Lifestream/VNAV travel.
+- When a Currency Exchange purchase closes the native shop between queued items, restart VendorNavigationController for the next item instead of calling InteractWithObject immediately from the player's current position.
+- Wait for the active vendor navigation / approach / shop-opening phases before continuing the purchase queue. This avoids failing when the player is outside the 4-yalm direct interaction range after a purchase.
+- Preserve the v0.0.82 native ShopExchangeCurrency visibility lock, stale InclusionShop protection, exact Item ID purchase gate, and transaction verification.
+
 ## [0.0.82] - 2026-12-20 (Public Beta)
 
 - Give the native `ShopExchangeCurrency` window priority as soon as it becomes visible, even before the addon or its offer data is fully loaded.

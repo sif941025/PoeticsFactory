@@ -45,6 +45,7 @@ internal sealed class VendorNavigationController
     private DateTime nextVendorSearchDiagnosticUtc = DateTime.MinValue;
     private int approachAttempts;
     private float lastApproachStartDistance;
+    private uint requestedItemId;
 
     public bool IsRunning => phase is NavigationPhase.WaitingForTerritory
         or NavigationPhase.WaitingForVendorObject
@@ -69,7 +70,10 @@ internal sealed class VendorNavigationController
         this.log = log;
     }
 
-    public bool TryStart(ExchangeProfile profile, out string message)
+    public bool TryStart(ExchangeProfile profile, out string message) =>
+        TryStart(profile, 0, out message);
+
+    public bool TryStart(ExchangeProfile profile, uint itemId, out string message)
     {
         message = string.Empty;
         if (!clientState.IsLoggedIn)
@@ -93,6 +97,7 @@ internal sealed class VendorNavigationController
         }
 
         profileId = profile.Id;
+        requestedItemId = itemId;
         vendorBaseId = profile.NpcBaseId;
         additionalVendorBaseIds = profile.AdditionalNpcBaseIds?.ToArray() ?? [];
         vendorName = string.IsNullOrWhiteSpace(profile.NpcName) ? profile.Name : profile.NpcName;
@@ -254,6 +259,7 @@ internal sealed class VendorNavigationController
             vendorShopOpener.Stop(reason);
 
         phase = NavigationPhase.Idle;
+        requestedItemId = 0;
         Status = reason;
         log.Information("Vendor travel stopped: {Reason}", reason);
     }
@@ -399,7 +405,11 @@ internal sealed class VendorNavigationController
 
     private bool TryOpenShopDirectly(ExchangeProfile profile, float distance)
     {
-        if (!vendorShopOpener.TryStartForProfile(profile, out var message))
+        string message;
+        var started = requestedItemId > 0
+            ? vendorShopOpener.TryStart(profile, requestedItemId, out message)
+            : vendorShopOpener.TryStartForProfile(profile, out message);
+        if (!started)
         {
             Status = $"At {distance:F1} yalms from {vendorName}, but direct interaction failed: {message}";
             return false;

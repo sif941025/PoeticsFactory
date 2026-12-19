@@ -852,3 +852,14 @@
 - Exact target Item ID detection remains the readiness gate. The existing bounded menu retries, weapon route latch, fail-closed purchase validation, native confirmation checks, exact Poetics deduction and inventory delivery verification are preserved.
 - Armor/Accessories Currency Exchange tab handling is unchanged after the weapon route is resolved.
 - Source branch: `beta/poetics-factory-v0.0.82`. CI and live-client verification pending. Test Cihanti's NPC Weapons route with the target offer initially absent, verify the page is not changed during addon initialization, then confirm the exact target listing appears and only then purchase. Retest mixed weapon + armor/accessory profiles.
+
+
+### 2026-12-20 — v0.0.83 choose the NPC route from missing gear and re-approach before reopening
+
+- Review of the user's v0.0.82 game recording shows the saved Cihanti plan has the Augmented Blood Rapture weapon already owned (To acquire 0 / Owned 1), while selected Augmented Credendum armor pieces remain missing.
+- Despite that, the Gear workflow selected the NPC option `Allagan Tomestones of Poetics (IL 660 Weapons)`. Source review traced this to `VendorShopOpener.TryStartForProfile`, which picked the first enabled item ordered Weapons → Armor → Accessories without considering `GetMissingCount`. The vendor was therefore opened for an already-owned weapon rather than the first missing armor item; the subsequent purchase queue correctly skipped the owned weapon and began with armor, leaving the shop on the wrong NPC route.
+- `ExchangeProfileManager.FindFirstMissingTargetItemId` now selects the first genuinely missing enabled target using the same Weapons → Armor → Accessories ordering as the purchase queue.
+- `StartNextGearExchangeVendor`, manual vendor shop opening and manual travel now pass that exact missing Item ID through `VendorNavigationController`. The navigation controller carries the Item ID to the final NPC interaction so the NPC's dialogue route matches the intended purchase queue.
+- The recording also shows the preceding run stopped with `Cihanti is 6.9 yalms away`. The old between-item recovery in `TickAutomaticPurchase` called `VendorShopOpener.TryStart` directly after the native shop closed, which fails beyond the 4-yalm interaction range. It now restarts `VendorNavigationController` for the next queued item, waits through navigation/approach/shop opening, and then resumes the same purchase queue.
+- v0.0.82's native Currency Exchange visibility lock, 400 ms cache-transition check, stale InclusionShop protection and exact target Item ID purchase gate are retained.
+- CI and live-client testing pending. Verify armor-only plan with an owned weapon, mixed weapon+armor order, and between-purchase reopen when farther than 4 yalms.

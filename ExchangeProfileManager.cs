@@ -1448,9 +1448,9 @@ internal sealed unsafe class ExchangeProfileManager
             // after the confirmation is accepted. If this vendor still has selected
             // items queued, reopen its exchange for the next item instead of ending the
             // entire all-checked-gear workflow after the first purchase.
-            if (vendorShopOpener.IsRunning)
+            if (vendorNavigation.IsRunning || vendorShopOpener.IsRunning)
             {
-                AutomaticPurchaseStatus = $"Reopening {profile.NpcName}'s exchange before the next selected item...";
+                AutomaticPurchaseStatus = $"Reopening {profile.NpcName}'s exchange before the next selected item: {VendorTravelStatus} {VendorShopOpeningStatus}";
                 nextAutomaticPurchaseTickUtc = now.AddMilliseconds(300);
                 return;
             }
@@ -1472,16 +1472,16 @@ internal sealed unsafe class ExchangeProfileManager
                 }
 
                 vendorShopReadyHandled = false;
-                if (!vendorShopOpener.TryStart(profile, nextItemId, out var reopenMessage))
+                if (!vendorNavigation.TryStart(profile, nextItemId, out var reopenMessage))
                 {
                     StopAutomaticPurchase(
                         $"Stopped after the previous purchase because {profile.NpcName}'s exchange could not be reopened for {catalog.FindItem(nextItemId)?.Name ?? nextEntry.ItemName}: {reopenMessage}");
                     return;
                 }
 
-                AutomaticPurchaseStatus = $"Reopening {profile.NpcName}'s exchange for {catalog.FindItem(nextItemId)?.Name ?? nextEntry.ItemName}...";
+                AutomaticPurchaseStatus = $"Reapproaching {profile.NpcName} to reopen the exchange for {catalog.FindItem(nextItemId)?.Name ?? nextEntry.ItemName}...";
                 log.Information(
-                    "Reopening {VendorName}'s Poetics exchange for queued item {ItemId} after the previous confirmation closed the shop.",
+                    "Restarted vendor navigation to reopen {VendorName}'s Poetics exchange for queued item {ItemId} after the previous confirmation closed the shop.",
                     profile.NpcName, nextItemId);
                 nextAutomaticPurchaseTickUtc = now.AddMilliseconds(300);
                 return;
@@ -1909,6 +1909,18 @@ internal sealed unsafe class ExchangeProfileManager
         }
     }
 
+    private uint FindFirstMissingTargetItemId(ExchangeProfile profile) =>
+        profile.Items
+            .Where(entry =>
+                IsAutomaticPurchaseTarget(entry) &&
+                (gearWorkflowAllowedItemIds == null || gearWorkflowAllowedItemIds.Contains(entry.ItemId)) &&
+                IsSupportedPoeticsEntry(entry) &&
+                GetMissingCount(entry) > 0)
+            .OrderBy(entry => GetCurrencyExchangePageOrder(entry.ItemId))
+            .ThenBy(entry => entry.ItemId)
+            .Select(entry => entry.ItemId)
+            .FirstOrDefault();
+
     private bool StartNextGearExchangeVendor(out string message)
     {
         message = string.Empty;
@@ -1917,11 +1929,18 @@ internal sealed unsafe class ExchangeProfileManager
         {
             var profileId = gearWorkflowVendorIds[gearWorkflowVendorCursor];
             var profile = configuration.ExchangeProfiles.FirstOrDefault(x => x.Id == profileId);
-            if (profile == null ||
-                !profile.Items.Any(entry =>
-                    IsAutomaticPurchaseTarget(entry) &&
-                    (gearWorkflowAllowedItemIds == null || gearWorkflowAllowedItemIds.Contains(entry.ItemId)) &&
-                    IsSupportedPoeticsEntry(entry) && GetMissingCount(entry) > 0))
+            if (profile == null)
+            {
+                gearWorkflowVendorCursor++;
+                continue;
+            }
+
+            // Choose the NPC dialogue route from the first item that is actually
+            // missing, not merely the first enabled item. An already-owned weapon
+            // must not force the vendor into its Weapons-only route when the queue
+            // contains armor or accessories.
+            var firstMissingItemId = FindFirstMissingTargetItemId(profile);
+            if (firstMissingItemId == 0)
             {
                 gearWorkflowVendorCursor++;
                 continue;
@@ -1936,14 +1955,15 @@ internal sealed unsafe class ExchangeProfileManager
             gearWorkflowStartError = string.Empty;
             vendorShopOpener.Stop("Preparing the next Poetics vendor route.");
 
-            if (!vendorNavigation.TryStart(profile, out message))
+            if (!vendorNavigation.TryStart(profile, firstMissingItemId, out message))
                 return false;
 
             gearWorkflowPhase = GearWorkflowPhase.Traveling;
             GearWorkflowStatus = $"Vendor {gearWorkflowVendorCursor + 1}/{gearWorkflowVendorIds.Count}: travelling to {profile.NpcName} ({profile.Name}, Lv.{profile.GearLevel}) — {message}";
             log.Information(
-                "Started multi-vendor gear route {Current}/{Total} to {VendorName} ({ProfileName}, Lv.{GearLevel}).",
-                gearWorkflowVendorCursor + 1, gearWorkflowVendorIds.Count, profile.NpcName, profile.Name, profile.GearLevel);
+                "Started multi-vendor gear route {Current}/{Total} to {VendorName} ({ProfileName}, Lv.{GearLevel}) for first missing item {ItemId} ({ItemName}).",
+                gearWorkflowVendorCursor + 1, gearWorkflowVendorIds.Count, profile.NpcName, profile.Name, profile.GearLevel,
+                firstMissingItemId, catalog.FindItem(firstMissingItemId)?.Name ?? "unknown item");
             return true;
         }
 
@@ -2029,7 +2049,17 @@ internal sealed unsafe class ExchangeProfileManager
             return false;
         }
 
-        return vendorShopOpener.TryStartForProfile(profile, out message);
+        RefreshInventory(clientState.IsLoggedIn, force: true);
+        if (inventoryReadFailed)
+        {
+            message = "Inventory could not be read safely; the vendor route was not started.";
+            return false;
+        }
+
+        var requestedItemId = FindFirstMissingTargetItemId(profile);
+        return requestedItemId > 0
+            ? vendorShopOpener.TryStart(profile, requestedItemId, out message)
+            : vendorShopOpener.TryStartForProfile(profile, out message);
     }
 
     public void TickVendorShopOpener()
@@ -2090,7 +2120,15 @@ internal sealed unsafe class ExchangeProfileManager
             return false;
         }
 
-        return vendorNavigation.TryStart(profile, out message);
+        RefreshInventory(clientState.IsLoggedIn, force: true);
+        if (inventoryReadFailed)
+        {
+            message = "Inventory could not be read safely; vendor travel was not started.";
+            return false;
+        }
+
+        var requestedItemId = FindFirstMissingTargetItemId(profile);
+        return vendorNavigation.TryStart(profile, requestedItemId, out message);
     }
 
     public void StopVendorTravel() => vendorNavigation.Stop();
