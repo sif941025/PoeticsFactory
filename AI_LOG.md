@@ -799,3 +799,14 @@
 ### Validation
 - Windows .NET 10 / Dalamud API 15 build and package verification required.
 - Live client test remains required for the NPC dialogue sequence and multiplayer duty-exit handoff.
+
+### 2026-12-20 — v0.0.78 fix weapon exchange using the wrong Currency Exchange Weapons tab
+
+- User supplied a screenshot showing the native `Currency Exchange` window on the `Weapons` tab with the message `No items are available for exchange.` User explicitly corrected the workflow: weapons are not bought from this generic Currency Exchange page; the correct flow is to speak to the NPC, select the first explicit Weapons exchange dialogue option, then choose the weapon from the dedicated list.
+- Root cause in v0.0.77: `VendorShopOpener.TryStart` treated any open supported exchange window as `shopAlreadyOpen`, even if it belonged to the wrong UI/context or did not contain the requested weapon. `VendorShopOpener.Tick` then processed `shopReader.IsShopOpen` before reading `SelectString` / `SelectIconString`, so an open `ShopExchangeCurrency` window blocked the NPC dialogue route. The code also called `TrySelectCurrencyExchangeItemPage` for weapons and treated the default Weapons tab as the expected purchase page.
+- v0.0.78 now closes `ShopExchangeCurrency` for weapon requests and performs the direct NPC interaction instead. An already-visible NPC menu is reused rather than firing another interaction. If a weapon request reaches an open generic Currency Exchange without a live NPC menu, the generic window is closed and dialogue resolution resumes.
+- The shop opener now snapshots and prioritizes live `SelectString` / `SelectIconString` menu entries before processing any open shop. It selects the explicit Weapons dialogue category, then resolves the requested item-level Poetics route. Every Main Hand and Off Hand request uses the Weapons route, including level 50 weapons (no fallback to DoW/DoM gear route).
+- The shop can only be marked ready for a weapon after the exact requested Item ID appears in the current live Item Exchange listing. Generic Currency Exchange is never a valid ready state for a weapon.
+- `ExchangeProfileManager` now refuses to start or continue automatic purchasing of a weapon while the generic Currency Exchange UI is active. This is fail-closed and must not mark the item as merely unavailable or skip to the next item.
+- Armor and accessory Currency Exchange tab handling is retained. Inventory delta, Poetics deduction and native confirmation checks remain unchanged.
+- Build and live-client validation pending. Test a weapon-only profile and a mixed armor+weapon profile; confirm the NPC dialogue category route and exact listing detection; verify no purchase begins while the generic Currency Exchange window is active.
