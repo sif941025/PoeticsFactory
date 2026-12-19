@@ -287,8 +287,10 @@ internal sealed unsafe class VendorShopOpener
         shopReader.Refresh();
         var requestedItem = catalog.FindItem(requestedItemId);
         var isWeaponRequest = requestedItem != null && IsWeaponItem(requestedItem);
+        nint menuAddon = 0;
+        List<string> menuEntries = [];
         var hasNpcMenu = DateTime.UtcNow >= nextMenuActionUtc &&
-                         TryReadMenu(out var menuAddon, out var menuEntries);
+                         TryReadMenu(out menuAddon, out menuEntries);
 
         // A generic Currency Exchange window can be left open on its Weapons tab,
         // but that tab is not the NPC's dedicated weapon exchange. Give the NPC's
