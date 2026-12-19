@@ -436,6 +436,50 @@ internal sealed unsafe class VendorShopOpener
             }
             else
             {
+                // Some NPCs reveal a dedicated weapon list after the initial Weapons
+                // dialogue option. These menus list weapon names directly instead of
+                // another "Poetics" category, so match the requested localized item
+                // name before trying the older tier-menu route.
+                if (IsWeaponItem(item))
+                {
+                    var normalizedRequestedName = NormalizeMenuItemName(item.Name);
+                    var directWeaponOptions = entries
+                        .Select((entry, index) => (entry, index))
+                        .Where(x =>
+                        {
+                            var normalizedEntry = NormalizeMenuItemName(x.entry);
+                            return normalizedRequestedName.Length > 0 &&
+                                   normalizedEntry.Contains(normalizedRequestedName, StringComparison.Ordinal);
+                        })
+                        .ToArray();
+
+                    if (directWeaponOptions.Length > 1)
+                    {
+                        Status = $"Multiple weapon dialogue entries match {requestedItemName}. Refusing to guess. Options: {string.Join(" | ", directWeaponOptions.Select(x => x.entry))}";
+                        log.Warning("Ambiguous direct weapon menu entries for item {ItemId} ({ItemName}) at {VendorName}.",
+                            requestedItemId, requestedItemName, vendorName);
+                        return;
+                    }
+
+                    if (directWeaponOptions.Length == 1)
+                    {
+                        var chosenWeapon = directWeaponOptions[0];
+                        if (!string.Equals(chosenWeapon.entry, lastSelectedMenu, StringComparison.Ordinal))
+                        {
+                            FireMenu(addon, chosenWeapon.index);
+                            lastSelectedMenu = chosenWeapon.entry;
+                            nextMenuActionUtc = DateTime.UtcNow.AddMilliseconds(800);
+                            Status = $"Selected the exact weapon {requestedItemName} from {vendorName}'s dedicated Weapons list. Waiting for its exchange window...";
+                            log.Information(
+                                "Selected direct weapon offer {MenuOption} for item {ItemId} ({ItemName}) from {VendorName}'s NPC dialogue.",
+                                chosenWeapon.entry, requestedItemId, requestedItemName, vendorName);
+                            return;
+                        }
+
+                        Status = $"Selected {requestedItemName}; waiting for {vendorName}'s dedicated weapon exchange window...";
+                    }
+                }
+
                 var poeticsOptions = entries
                     .Select((entry, index) => (entry, index))
                     .Where(x => IsPoeticsMenuOption(x.entry))
@@ -629,6 +673,9 @@ internal sealed unsafe class VendorShopOpener
 
     private static bool IsWeaponItem(GameItemRecord item) =>
         item.Slots.Any(x => x is "MainHand" or "OffHand");
+
+    private static string NormalizeMenuItemName(string value) =>
+        new(value.Where(char.IsLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
 
     private bool TryCloseCurrencyExchangeForWeapon(out string message)
     {
