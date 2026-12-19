@@ -19,6 +19,8 @@ namespace PoeticsFactory;
 internal sealed unsafe class VendorShopOpener
 {
     private const float MaxInteractDistance = 4f;
+    private const int MaximumNpcMenuSelectionAttempts = 3;
+    private static readonly TimeSpan NpcMenuSelectionRetryInterval = TimeSpan.FromMilliseconds(1500);
     private enum OpenPhase { Idle, WaitingForMenuOrShop }
 
     private readonly IClientState clientState;
@@ -40,6 +42,8 @@ internal sealed unsafe class VendorShopOpener
     private ulong vendorGameObjectId;
     private int interactionAttempts;
     private string lastSelectedMenu = string.Empty;
+    private int menuSelectionAttempts;
+    private DateTime nextMenuSelectionRetryUtc = DateTime.MinValue;
     private string lastPageStatus = string.Empty;
     // Distinguish a stale/generic Currency Exchange window from the same native
     // shop addon opened after the NPC's explicit Poetics Weapons route was selected.
@@ -268,6 +272,8 @@ internal sealed unsafe class VendorShopOpener
         vendorGameObjectId = npc?.GameObjectId ?? 0;
         interactionAttempts = shopAlreadyOpen ? 0 : 1;
         lastSelectedMenu = string.Empty;
+        menuSelectionAttempts = 0;
+        nextMenuSelectionRetryUtc = DateTime.MinValue;
         lastPageStatus = string.Empty;
         phase = OpenPhase.WaitingForMenuOrShop;
 
@@ -306,6 +312,26 @@ internal sealed unsafe class VendorShopOpener
         List<string> menuEntries = [];
         var hasNpcMenu = DateTime.UtcNow >= nextMenuActionUtc &&
                          TryReadMenu(out menuAddon, out menuEntries);
+
+        // The exact requested offer in the live native shop is stronger evidence
+        // than a stale SelectString addon that can remain visible during the UI
+        // transition. Accept the shop immediately once that Item ID is present.
+        if (isWeaponRequest &&
+            shopReader.IsCurrencyExchangeShop &&
+            shopReader.Listings.Any(x => x.ItemId == requestedItemId))
+        {
+            phase = OpenPhase.Idle;
+            ShopReady = true;
+            weaponExchangeRouteSelected = true;
+            Status = $"Opened {vendorName}'s NPC-selected Weapons exchange for {requestedItemName}; exact Item ID {requestedItemId} is present in {shopReader.Listings.Count} live offers.";
+            lastSelectedMenu = string.Empty;
+            menuSelectionAttempts = 0;
+            nextMenuSelectionRetryUtc = DateTime.MinValue;
+            log.Information(
+                "Weapon exchange is ready for {VendorName}: exact requested Item ID {ItemId} ({ItemName}) is present in live Currency Exchange offers. Ignoring stale NPC menu visibility.",
+                vendorName, requestedItemId, requestedItemName);
+            return;
+        }
 
         // ShopExchangeCurrency is also the native UI that can appear AFTER the NPC's
         // explicit "Allagan Tomestones of Poetics (... Weapons)" dialogue route.
@@ -439,27 +465,20 @@ internal sealed unsafe class VendorShopOpener
             if (categoryOptions.Length == 1)
             {
                 var selectedCategory = categoryOptions[0];
-                if (!string.Equals(selectedCategory.entry, lastSelectedMenu, StringComparison.Ordinal))
+                if (string.Equals(requestedCategory, "Weapons", StringComparison.Ordinal))
                 {
-                    if (string.Equals(requestedCategory, "Weapons", StringComparison.Ordinal))
-                    {
-                        weaponExchangeRouteSelected = true;
-                        log.Information(
-                            "NPC Weapons category selected for requested weapon {ItemId} ({ItemName}) at {VendorName}; the next ShopExchangeCurrency window is expected to be the weapon exchange context.",
-                            requestedItemId, requestedItemName, vendorName);
-                    }
-
-                    FireMenu(addon, selectedCategory.index);
-                    lastSelectedMenu = selectedCategory.entry;
-                    nextMenuActionUtc = DateTime.UtcNow.AddMilliseconds(800);
-                    Status = $"Selected the NPC's {requestedCategory} exchange category. Waiting for the Poetics offer list...";
+                    weaponExchangeRouteSelected = true;
                     log.Information(
-                        "Selected intermediate NPC exchange category {Category} for {VendorName}, item {ItemId} ({ItemName}), menu option {MenuOption}.",
-                        requestedCategory, vendorName, requestedItemId, requestedItemName, selectedCategory.entry);
-                    return;
+                        "NPC Weapons category route is being selected for requested weapon {ItemId} ({ItemName}) at {VendorName}.",
+                        requestedItemId, requestedItemName, vendorName);
                 }
 
-                Status = $"Selected {requestedCategory} in {vendorName}'s dialogue; waiting for its Poetics exchange options...";
+                TrySelectNpcMenuOption(
+                    addon,
+                    selectedCategory.entry,
+                    selectedCategory.index,
+                    $"NPC {requestedCategory} exchange category");
+                return;
             }
             else
             {
@@ -491,23 +510,13 @@ internal sealed unsafe class VendorShopOpener
                     if (directWeaponOptions.Length == 1)
                     {
                         var chosenWeapon = directWeaponOptions[0];
-                        if (!string.Equals(chosenWeapon.entry, lastSelectedMenu, StringComparison.Ordinal))
-                        {
-                            weaponExchangeRouteSelected = true;
-                            log.Information(
-                                "NPC weapon route selected by exact localized weapon name for item {ItemId} ({ItemName}) at {VendorName}.",
-                                requestedItemId, requestedItemName, vendorName);
-                            FireMenu(addon, chosenWeapon.index);
-                            lastSelectedMenu = chosenWeapon.entry;
-                            nextMenuActionUtc = DateTime.UtcNow.AddMilliseconds(800);
-                            Status = $"Selected the exact weapon {requestedItemName} from {vendorName}'s dedicated Weapons list. Waiting for its exchange window...";
-                            log.Information(
-                                "Selected direct weapon offer {MenuOption} for item {ItemId} ({ItemName}) from {VendorName}'s NPC dialogue.",
-                                chosenWeapon.entry, requestedItemId, requestedItemName, vendorName);
-                            return;
-                        }
-
-                        Status = $"Selected {requestedItemName}; waiting for {vendorName}'s dedicated weapon exchange window...";
+                        weaponExchangeRouteSelected = true;
+                        TrySelectNpcMenuOption(
+                            addon,
+                            chosenWeapon.entry,
+                            chosenWeapon.index,
+                            $"Exact weapon {requestedItemName} from the NPC's dedicated Weapons list");
+                        return;
                     }
                 }
 
@@ -585,27 +594,20 @@ internal sealed unsafe class VendorShopOpener
                     if (selected.HasValue)
                     {
                         var chosen = selected.Value;
-                        if (!string.Equals(chosen.entry, lastSelectedMenu, StringComparison.Ordinal))
+                        if (isWeapon && IsWeaponExchangeMenuOption(chosen.entry))
                         {
-                            if (isWeapon && IsWeaponExchangeMenuOption(chosen.entry))
-                            {
-                                weaponExchangeRouteSelected = true;
-                                log.Information(
-                                    "NPC Poetics Weapons route selected: {MenuOption}. Item {ItemId} ({ItemName}) will now be resolved against the resulting live shop listing.",
-                                    chosen.entry, requestedItemId, requestedItemName);
-                            }
-
-                            FireMenu(addon, chosen.index);
-                            lastSelectedMenu = chosen.entry;
-                            nextMenuActionUtc = DateTime.UtcNow.AddMilliseconds(800);
-                            Status = $"Selected {selectedDescription}: {chosen.entry}. Waiting for the next exchange menu...";
+                            weaponExchangeRouteSelected = true;
                             log.Information(
-                                "Selected Poetics vendor menu option {MenuOption} for {VendorName}, item {ItemId} ({ItemName}); route {Route}.",
-                                chosen.entry, vendorName, requestedItemId, requestedItemName, selectedDescription);
-                            return;
+                                "NPC Poetics Weapons route is being selected: {MenuOption}. Item {ItemId} ({ItemName}) will be checked against the resulting live shop listing.",
+                                chosen.entry, requestedItemId, requestedItemName);
                         }
 
-                        Status = $"Selected {chosen.entry}; waiting for the next Poetics exchange menu or shop window...";
+                        TrySelectNpcMenuOption(
+                            addon,
+                            chosen.entry,
+                            chosen.index,
+                            $"{selectedDescription}: {chosen.entry}");
+                        return;
                     }
                 }
             }
@@ -643,7 +645,11 @@ internal sealed unsafe class VendorShopOpener
 
         if (DateTime.UtcNow >= deadlineUtc)
         {
-            Stop($"Timed out opening {vendorName}'s Item Exchange for {requestedItemName}. Last NPC menu: {lastSelectedMenu}. NPC Weapons route selected: {weaponExchangeRouteSelected}. Check whether the NPC accepted the selected option and whether its exchange window appeared.");
+            var offers = shopReader.Listings.Count == 0
+                ? "none"
+                : string.Join(" | ", shopReader.Listings.Select(x => $"{x.ItemId}:{x.Name} (row {x.Index}, cost {x.CostPerItem})"));
+            Stop(
+                $"Timed out opening {vendorName}'s exchange for {requestedItemName}. Last NPC option: {lastSelectedMenu}; menu selection attempts: {menuSelectionAttempts}/{MaximumNpcMenuSelectionAttempts}; NPC Weapons route selected: {weaponExchangeRouteSelected}; shop open: {shopReader.IsShopOpen}; reader: {shopReader.Status}; live offers: {offers}.");
             return;
         }
 
@@ -657,8 +663,48 @@ internal sealed unsafe class VendorShopOpener
     {
         phase = OpenPhase.Idle;
         ShopReady = false;
+        menuSelectionAttempts = 0;
+        nextMenuSelectionRetryUtc = DateTime.MinValue;
         Status = reason;
         log.Information("Vendor shop opener stopped: {Reason}", reason);
+    }
+
+    private void TrySelectNpcMenuOption(nint addonAddress, string entry, int index, string description)
+    {
+        var now = DateTime.UtcNow;
+        if (!string.Equals(entry, lastSelectedMenu, StringComparison.Ordinal))
+        {
+            lastSelectedMenu = entry;
+            menuSelectionAttempts = 0;
+            nextMenuSelectionRetryUtc = DateTime.MinValue;
+        }
+
+        if (menuSelectionAttempts >= MaximumNpcMenuSelectionAttempts)
+        {
+            Status =
+                $"NPC menu option '{entry}' is still visible after {menuSelectionAttempts} selection attempts. The game has not advanced to the exchange shop; automatic re-interaction is paused to avoid reopening the same dialogue endlessly.";
+            return;
+        }
+
+        if (now < nextMenuSelectionRetryUtc)
+        {
+            Status =
+                $"Waiting for the NPC to advance after selecting '{entry}' ({menuSelectionAttempts}/{MaximumNpcMenuSelectionAttempts} attempts sent)...";
+            return;
+        }
+
+        var callbackAccepted = FireMenu(addonAddress, index);
+        menuSelectionAttempts++;
+        nextMenuActionUtc = now.AddMilliseconds(500);
+        nextMenuSelectionRetryUtc = now + NpcMenuSelectionRetryInterval;
+        Status = callbackAccepted
+            ? $"Sent NPC menu selection for {description} (attempt {menuSelectionAttempts}/{MaximumNpcMenuSelectionAttempts}). Waiting for the game to advance to the exchange shop..."
+            : $"NPC menu callback was not acknowledged for {description} (attempt {menuSelectionAttempts}/{MaximumNpcMenuSelectionAttempts}). Will retry only if the same menu remains visible.";
+
+        log.Information(
+            "NPC menu selection dispatched for {VendorName}: {MenuOption} (option index {OptionIndex}), attempt {Attempt}/{MaximumAttempts}, callback accepted={CallbackAccepted}, route={Route}.",
+            vendorName, entry, index, menuSelectionAttempts, MaximumNpcMenuSelectionAttempts, callbackAccepted,
+            weaponExchangeRouteSelected ? "Weapons" : "standard exchange");
     }
 
     private static bool ContainsExactNumber(string text, int number)
@@ -847,16 +893,16 @@ internal sealed unsafe class VendorShopOpener
         return false;
     }
 
-    private static void FireMenu(nint addonAddress, int index)
+    private static bool FireMenu(nint addonAddress, int index)
     {
         var addon = (AtkUnitBase*)addonAddress;
         if (addon == null || !addon->IsVisible || !addon->IsReady)
-            return;
+            return false;
 
         var values = stackalloc AtkValue[1];
         values[0] = default;
         values[0].Type = AtkValueType.Int;
         values[0].Int = index;
-        addon->FireCallback(1, values, true);
+        return addon->FireCallback(1, values, true);
     }
 }
