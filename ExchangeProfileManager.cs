@@ -1227,12 +1227,15 @@ internal sealed unsafe class ExchangeProfileManager
         var queuedWeapon = automaticPurchaseQueue
             .Select(catalog.FindItem)
             .FirstOrDefault(item => item != null && item.Slots.Any(slot => slot is "MainHand" or "OffHand"));
-        if (shopReader.IsCurrencyExchangeShop && queuedWeapon != null)
+        if (shopReader.IsCurrencyExchangeShop &&
+            queuedWeapon != null &&
+            !shopReader.Listings.Any(x => x.ItemId == queuedWeapon.ItemId))
         {
-            message = $"Cannot start a weapon purchase from Currency Exchange. {queuedWeapon.Name} must be opened through the NPC's dedicated Weapons dialogue option; the Currency Exchange Weapons tab is not the weapon exchange list.";
+            message = $"Cannot start the weapon purchase: {queuedWeapon.Name} (Item ID {queuedWeapon.ItemId}) is not present in the current Currency Exchange offer list. Select the NPC's Poetics Weapons route first; no purchase will be attempted from an unrelated or empty page.";
             AutomaticPurchaseStatus = message;
-            log.Warning("Refused to start weapon purchase for item {ItemId} ({ItemName}) from the generic Currency Exchange window.",
-                queuedWeapon.ItemId, queuedWeapon.Name);
+            log.Warning("Refused to start weapon purchase because the active Currency Exchange listing does not contain requested item {ItemId} ({ItemName}). Offers: {Offers}",
+                queuedWeapon.ItemId, queuedWeapon.Name,
+                string.Join(" | ", shopReader.Listings.Select(x => $"{x.ItemId}:{x.Name}")));
             return false;
         }
 
@@ -1505,16 +1508,18 @@ internal sealed unsafe class ExchangeProfileManager
             }
 
             var item = catalog.FindItem(itemId);
+            var listing = FindShopListing(itemId);
             if (shopReader.IsCurrencyExchangeShop &&
                 item != null &&
-                item.Slots.Any(slot => slot is "MainHand" or "OffHand"))
+                item.Slots.Any(slot => slot is "MainHand" or "OffHand") &&
+                listing == null)
             {
+                var offers = string.Join(" | ", shopReader.Listings.Select(x =>
+                    $"{x.ItemId}:{x.Name} ({x.CostPerItem}, row {x.Index})"));
                 StopAutomaticPurchase(
-                    $"Stopped: {item.Name} is still on the generic Currency Exchange window. Weapons must be purchased from the NPC's dedicated Weapons dialogue list, not the Currency Exchange Weapons tab.");
+                    $"Stopped: the active Currency Exchange offer list does not contain requested weapon {item.Name} (Item ID {itemId}). The NPC Weapons route may not have been selected or the shop has not loaded the correct offers. Live offers: {offers}");
                 return;
             }
-
-            var listing = FindShopListing(itemId);
             if (listing == null)
             {
                 if (automaticPurchasePageSwitchItemId != itemId)
