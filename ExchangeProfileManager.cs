@@ -1840,8 +1840,12 @@ internal sealed unsafe class ExchangeProfileManager
 
                 if (!vendorShopOpener.ShopReady || !shopReader.IsShopOpen || !vendorShopReadyHandled)
                 {
+                    var liveOffers = shopReader.Listings.Count == 0
+                        ? "none"
+                        : string.Join(" | ", shopReader.Listings.Select(x =>
+                            $"{x.ItemId}:{x.Name} (row {x.Index}, cost {x.CostPerItem})"));
                     StopGearExchangeWorkflow(
-                        $"Vendor route ended without opening the exchange shop. Travel: {VendorTravelStatus} Shop: {VendorShopOpeningStatus}");
+                        $"Vendor route ended without opening the exchange shop. Travel: {VendorTravelStatus} Shop opener: {VendorShopOpeningStatus} Exchange addon visible: {shopReader.HasVisibleExchangeWindow}; parsed shop open: {shopReader.IsShopOpen}; reader: {shopReader.Status}; live offers: {liveOffers}");
                     return;
                 }
 
