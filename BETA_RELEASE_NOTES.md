@@ -1,13 +1,19 @@
-# Poetics Factory v0.0.84 Beta
+# Poetics Factory v0.0.85 Beta
 
-## Resume farming when a partial gear exchange runs out of Poetics
+## Make Party Finder Commence confirmation more resilient
 
-- If the threshold-triggered gear exchange successfully buys some selected gear but then stops because the next item costs more Poetics than the remaining spendable balance, the previous farming mode now resumes automatically.
-- The plugin refreshes the live Poetics balance and calculates a safe retry threshold from the configured purchase threshold and the exact remaining currency shortfall (including the configured reserve).
-- Farming resumes in the same mode that was active before the exchange: NPC Duty Support or Party Duty Finder. Once the retry threshold is reached, the plugin stops queueing, returns to the vendor workflow and continues purchasing the remaining checked gear.
-- When the reserve or current balance would otherwise cause an immediate retry loop, the higher retry threshold prevents repeated vendor trips without earning more currency.
-- If the required retry balance exceeds the 2,000 Poetics cap, or the balance cannot be read safely, farming remains paused with an explicit diagnostic rather than looping.
+- Start the Duty Finder retry timer only after a native Commence click was successfully dispatched. Addon loading, a disabled button, Skippy preparation or an unavailable native button event no longer consumes the confirmation retry window.
+- Extend the fast retry phase to 15 seconds and 30 successful native click dispatches.
+- When the fast retry phase is exhausted, continue attempting confirmation once per second while the live Commence prompt remains available. The plugin no longer gives up automatic confirmation after five seconds while the prompt is still open.
+- Keep checking Duty Finder queue state and the actual duty area transition as the only success signals; dispatching a click is not treated as acceptance.
+- Rate-limit repeated warnings when the native Commence ButtonClick event is missing or ambiguous, so logs remain useful during retries.
+
+## Preserved behavior
+
+- v0.0.84 partial-exchange Poetics shortfall recovery.
+- v0.0.83 missing-item-aware NPC routing and VNAV-assisted vendor reopening.
+- Existing Skippy public-duty safety gate and BossMod movement safeguards.
 
 ## Validation
 
-Windows .NET 10 / Dalamud API 15 Beta and Testing builds must pass. In-game test: begin with enough Poetics to purchase some selected pieces but not the final piece; confirm the plugin returns to the original farming mode, queues the next duty, reaches the retry threshold, then reopens the vendor and continues the remaining exchange.
+Windows .NET 10 / Dalamud API 15 Beta and Testing builds must pass. In-game test: allow a Party Finder Commence prompt to appear, verify that automatic confirmation continues until queue state becomes Accepted or duty entry begins, and verify that click dispatch alone is never reported as acceptance.
