@@ -81,6 +81,7 @@ jobs:
             - Route NPC dialogue using the first actually missing selected gear item; do not choose an already-owned weapon ahead of missing armor. Reopen a closed exchange through Lifestream/VNAV and wait for approach before the next purchase.
             - If a threshold-triggered exchange runs out of spendable Poetics after partial purchases, resume the previous NPC Support or Party Duty Finder farm and retry the remaining gear at a computed safe threshold; fail closed if the target exceeds the 2,000 currency cap.
             - Party Finder Commence retries now start their timer only after a native click is dispatched; continue fast retries for 15 seconds / 30 dispatches, then retry once per second while the live prompt remains open. Addon loading and disabled-button states no longer consume the retry window.
+            - Detect a visible native ContentsFinderConfirm prompt directly, including brief periods when Duty Finder queue-state flags have not synchronized with the UI. Queue acceptance or actual duty entry remains the only success signal.
             - Protect the NPC-selected Weapons page from stale InclusionShop state: detect ShopExchangeCurrency visibility changes before the reader cache returns, prioritize the native window while it initializes, and suppress NPC/menu/category actions until its live offers are ready.
             - AutoDuty Leveling natural-stop handoff to Poetics Factory gear preparation.
             - Automatic restoration of AutoDuty Leveling after gear verification.
