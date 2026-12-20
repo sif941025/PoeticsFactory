@@ -2219,7 +2219,7 @@ internal sealed unsafe class DutyAutomationController
         {
             thresholdTriggerSuppressed = false;
             log.Information("Poetics threshold re-armed after balance fell below {Threshold}.",
-                configuration.PoeticsPurchaseThreshold);
+                EffectivePoeticsPurchaseThreshold);
         }
 
         // Finish only the duty already queued/in progress after reaching the configured Poetics trigger.
@@ -2230,9 +2230,9 @@ internal sealed unsafe class DutyAutomationController
         {
             stopAfterCurrentDuty = true;
             thresholdTriggerSuppressed = true;
-            Status = $"Poetics threshold reached ({poeticsBalance.Current.Value}/{configuration.PoeticsPurchaseThreshold}). Finishing the current duty, then leaving for automatic gear exchange.";
+            Status = $"Poetics threshold reached ({poeticsBalance.Current.Value}/{EffectivePoeticsPurchaseThreshold}). Finishing the current duty, then leaving for automatic gear exchange.";
             log.Information("Poetics purchase threshold reached: {Current}/{Threshold}. No further duty will be queued; the current run will hand off to gear exchange on exit.",
-                poeticsBalance.Current.Value, configuration.PoeticsPurchaseThreshold);
+                poeticsBalance.Current.Value, EffectivePoeticsPurchaseThreshold);
         }
 
         if (stopAfterCurrentDuty && !inDuty && !wasInDuty && queueState == ContentsFinderQueueState.None)
