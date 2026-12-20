@@ -11,6 +11,8 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 
 **v0.0.86 repeatable Poetics cycle:** the threshold is re-armed after successful exchanges and when farming restarts. Automatic exchange interrupts farming only while enabled Poetics gear is still missing. The Overview tab displays the effective next trigger when shortfall recovery temporarily raises it.
 
+**v0.0.86 repeatable Poetics cycle:** the threshold is re-armed after successful exchanges and when farming restarts. Automatic exchange interrupts farming only while enabled Poetics gear is still missing. The Overview tab displays the effective next trigger when shortfall recovery temporarily raises it.
+
 **v0.0.86 Party Finder Commence recovery:** the plugin detects the visible native Commence prompt even if queue-state flags lag behind. It retries the native click for 15 seconds / 30 successful dispatches, then continues slower retries while the prompt remains open. The retry timer starts only after an actual click dispatch, so addon loading, disabled-button states and unavailable click events cannot consume it.
 
 **v0.0.84 Poetics shortfall recovery:** after a partial gear exchange runs out of spendable Poetics, automatically resume the previous NPC Duty Support or Party Duty Finder farming mode and retry the remaining selected gear at a safe currency threshold.
