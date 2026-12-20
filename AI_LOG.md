@@ -873,3 +873,12 @@
 - The retry threshold is transient and cleared on a later stop/successful handoff. If the balance cannot be read, the configured threshold is disabled, or the target would exceed the 2,000 Poetics cap, the plugin remains paused with a diagnostic rather than silently looping.
 - This recovery applies to the threshold-farming handoff. Manual gear-only exchanges remain manual; Intelligent Leveling already has its own shortfall-to-Poetics-farming path.
 - Branch: `beta/poetics-factory-v0.0.84`. Build and in-game verification pending. Test a partially affordable selected gear plan, verify the previous farm mode re-queues, then confirm the remaining exchange starts again once the retry target is reached.
+
+
+### 2026-12-20 — v0.0.85 direct prompt detection and persistent Commence retries
+
+- Follow-up source inspection identified a second gap: automatic Commence handling was reached mainly through `QueueState.Ready` or `ConditionFlag.WaitingForDutyFinder`. A visible native `ContentsFinderConfirm` prompt could therefore be missed if queue-state flags temporarily lagged the UI.
+- The v0.0.85 update now checks the live native Commence addon directly before relying on the queue-state branch. When the Party Finder prompt is visibly open and the player is not already in a duty, it invokes the same guarded confirmation routine.
+- The confirmation routine still validates addon readiness, visibility, button enabled state, Skippy public-party safety and the native ButtonClick event. Only the Duty Finder `Accepted` state or actual duty-area transition is considered success.
+- Retry timing now starts only after the first successful native click dispatch. The fast phase lasts up to 15 seconds / 30 dispatches; after that, one-second retries continue while the prompt remains available. Missing/ambiguous native event warnings are throttled to once per five seconds.
+- Branch: `beta/poetics-factory-v0.0.85`. Build and game-client validation pending. User reported a real Duty Finder penalty after a Commence prompt was not automatically accepted; the latest version is intended to prevent the previous early retry exhaustion and state-trigger gap.
