@@ -9,7 +9,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 **Public Beta:** `v0.0.85` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
 [Download Poetics Factory v0.0.85 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.85/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.85)
 
-**v0.0.85 Party Finder Commence recovery:** Duty Finder retries the native Commence click for 15 seconds / 30 dispatches, then continues slower retries while the prompt remains open. The retry timer starts only after an actual click dispatch, so addon loading and disabled-button states cannot consume it.
+**v0.0.85 Party Finder Commence recovery:** the plugin detects the visible native Commence prompt even if queue-state flags lag behind. It retries the native click for 15 seconds / 30 successful dispatches, then continues slower retries while the prompt remains open. The retry timer starts only after an actual click dispatch, so addon loading, disabled-button states and unavailable click events cannot consume it.
 
 **v0.0.84 Poetics shortfall recovery:** after a partial gear exchange runs out of spendable Poetics, automatically resume the previous NPC Duty Support or Party Duty Finder farming mode and retry the remaining selected gear at a safe currency threshold.
 
