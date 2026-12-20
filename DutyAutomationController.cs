@@ -80,6 +80,12 @@ internal sealed unsafe class DutyAutomationController
     private bool stopAfterCurrentDuty;
     private bool thresholdTriggerSuppressed;
     private bool resumeAfterGearExchange;
+    private int poeticsRetryPurchaseThreshold;
+
+    private int EffectivePoeticsPurchaseThreshold =>
+        poeticsRetryPurchaseThreshold > 0
+            ? Math.Max(configuration.PoeticsPurchaseThreshold, poeticsRetryPurchaseThreshold)
+            : configuration.PoeticsPurchaseThreshold;
     private bool autoDutyPausedForGearExchange;
     private bool autoDutyStoppedForIntelligentLeveling;
     private uint intelligentResumeTerritoryTypeId;
@@ -1973,6 +1979,7 @@ internal sealed unsafe class DutyAutomationController
     {
         // An explicit stop during intelligent Poetics farming must not silently resume AutoDuty.
         resumeAfterGearExchange = false;
+        poeticsRetryPurchaseThreshold = 0;
         if (!stoppingIntelligentFarmInternally &&
             intelligentLevelingPhase == IntelligentLevelingPhase.FarmingPoetics)
         {
@@ -2042,14 +2049,14 @@ internal sealed unsafe class DutyAutomationController
             if (exchangeFinished)
             {
                 poeticsBalance.Update(clientState.IsLoggedIn, force: true);
-                var threshold = configuration.PoeticsPurchaseThreshold;
-                if (threshold > 0 && poeticsBalance.Current.HasValue &&
-                    poeticsBalance.Current.Value < threshold)
+                if (EffectivePoeticsPurchaseThreshold > 0 && poeticsBalance.Current.HasValue &&
+                    poeticsBalance.Current.Value < EffectivePoeticsPurchaseThreshold)
                     thresholdTriggerSuppressed = false;
 
+                poeticsRetryPurchaseThreshold = 0;
                 var mode = resumeFarmingMode;
                 resumeAfterGearExchange = false;
-                        log.Information(
+                log.Information(
                     "Poetics exchange phase finished; resuming the previous {Mode} farming mode. Current Poetics: {Poetics}.",
                     mode == FarmingMode.NpcSupport ? "NPC Duty Support" : "Party Duty Finder",
                     poeticsBalance.Current?.ToString() ?? "unavailable");
@@ -2062,6 +2069,60 @@ internal sealed unsafe class DutyAutomationController
                 else
                 {
                     Status = $"Gear exchange finished. Resumed {mode} farming.";
+                }
+                return;
+            }
+
+            if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.Failed &&
+                exchangeProfiles.RequiredCurrencyShortfall > 0)
+            {
+                var shortfall = exchangeProfiles.RequiredCurrencyShortfall;
+                poeticsBalance.Update(clientState.IsLoggedIn, force: true);
+                if (!poeticsBalance.Current.HasValue)
+                {
+                    Status = $"Gear exchange needs {shortfall:N0} more Poetics, but the current balance could not be read. Farming remains paused.";
+                    return;
+                }
+
+                var currentPoetics = (long)poeticsBalance.Current.Value;
+                var configuredThreshold = configuration.PoeticsPurchaseThreshold;
+                if (configuredThreshold <= 0)
+                {
+                    Status = $"Gear exchange needs {shortfall:N0} more Poetics, but the automatic purchase threshold is disabled. Set a threshold before resuming farming.";
+                    return;
+                }
+
+                // The retry target must cover both the normal purchase threshold and
+                // the exact currency shortfall (including any configured reserve).
+                // When the reserve keeps the current balance above the normal threshold,
+                // the higher retry target prevents an immediate exchange/retry loop.
+                var retryTarget = Math.Max((long)configuredThreshold, currentPoetics + shortfall);
+                const long poeticsCurrencyCap = 2000;
+                if (retryTarget > poeticsCurrencyCap)
+                {
+                    Status = $"The next selected item needs {shortfall:N0} more Poetics, but the required retry target would exceed the {poeticsCurrencyCap:N0} currency cap. Reduce the selected quantity or Poetics reserve before restarting.";
+                    log.Warning(
+                        "Could not resume farming after an insufficient-currency exchange: retry target {RetryTarget} exceeds the currency cap. Current {Current}, shortfall {Shortfall}.",
+                        retryTarget, currentPoetics, shortfall);
+                    return;
+                }
+
+                poeticsRetryPurchaseThreshold = (int)retryTarget;
+                thresholdTriggerSuppressed = false;
+                var mode = resumeFarmingMode;
+                resumeAfterGearExchange = false;
+                log.Warning(
+                    "Poetics exchange stopped with a verified shortfall of {Shortfall}. Resuming {Mode} farming; the next exchange attempt is gated at {RetryTarget} Poetics.",
+                    shortfall, mode, retryTarget);
+
+                if (!Start(mode))
+                {
+                    Status = $"Poetics short by {shortfall:N0}. Could not resume {mode} farming automatically: {Status}";
+                    log.Warning("Automatic farming resume after a Poetics shortfall failed: {Reason}", Status);
+                }
+                else
+                {
+                    Status = $"Gear exchange paused for {shortfall:N0} more Poetics. Resumed {mode} farming; the selected gear exchange will retry at {retryTarget:N0} Poetics.";
                 }
                 return;
             }
@@ -2152,9 +2213,9 @@ internal sealed unsafe class DutyAutomationController
         }
 
         // Re-arm only after the verified manual Poetics threshold exchange lowers the balance.
-        if (!intelligentFarmActive && thresholdTriggerSuppressed && configuration.PoeticsPurchaseThreshold > 0 &&
+        if (!intelligentFarmActive && thresholdTriggerSuppressed && EffectivePoeticsPurchaseThreshold > 0 &&
             poeticsBalance.Current.HasValue &&
-            poeticsBalance.Current.Value < configuration.PoeticsPurchaseThreshold)
+            poeticsBalance.Current.Value < EffectivePoeticsPurchaseThreshold)
         {
             thresholdTriggerSuppressed = false;
             log.Information("Poetics threshold re-armed after balance fell below {Threshold}.",
@@ -2163,9 +2224,9 @@ internal sealed unsafe class DutyAutomationController
 
         // Finish only the duty already queued/in progress after reaching the configured Poetics trigger.
         if (!intelligentFarmActive && !stopAfterCurrentDuty && !thresholdTriggerSuppressed &&
-            configuration.PoeticsPurchaseThreshold > 0 &&
+            EffectivePoeticsPurchaseThreshold > 0 &&
             poeticsBalance.Current.HasValue &&
-            poeticsBalance.Current.Value >= configuration.PoeticsPurchaseThreshold)
+            poeticsBalance.Current.Value >= EffectivePoeticsPurchaseThreshold)
         {
             stopAfterCurrentDuty = true;
             thresholdTriggerSuppressed = true;
