@@ -6,14 +6,16 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Public Beta:** `v0.0.87` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
-[Download Poetics Factory v0.0.87 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.87/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.87)
+**Public Beta:** `v0.0.88` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
+[Download Poetics Factory v0.0.88 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.88/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.88)
 
-**v0.0.87 dedicated weapon routing:** prefer the exact NPC dialogue entry for the requested item level (for example, Hismena's IL 270 Weapons option). A generic Weapons tab is rejected unless the exact requested Item ID appears in the live offers; empty pages are closed and the NPC dialogue is retried.
+**v0.0.88 runtime stability:** duty, vendor and purchase state machines now run at 10 Hz instead of every framework frame. BossMod verified settings are cached between state changes, Skippy and Stylist IPC calls are rate-limited, slow ticks are diagnosed, and unexpected managed update exceptions trigger a best-effort safe stop and temporary backoff.
 
-**v0.0.87 repeatable Poetics cycle:** the threshold is re-armed after successful exchanges and when farming restarts. Automatic exchange interrupts farming only while enabled Poetics gear is still missing. The Overview tab displays the effective next trigger when shortfall recovery temporarily raises it.
+**v0.0.88 dedicated weapon routing:** prefer the exact NPC dialogue entry for the requested item level (for example, Hismena's IL 270 Weapons option). A generic Weapons tab is rejected unless the exact requested Item ID appears in the live offers; empty pages are closed and the NPC dialogue is retried.
 
-**v0.0.87 Party Finder Commence recovery:** the plugin detects the visible native Commence prompt even if queue-state flags lag behind. It retries the native click for 15 seconds / 30 successful dispatches, then continues slower retries while the prompt remains open. The retry timer starts only after an actual click dispatch, so addon loading, disabled-button states and unavailable click events cannot consume it.
+**v0.0.88 repeatable Poetics cycle:** the threshold is re-armed after successful exchanges and when farming restarts. Automatic exchange interrupts farming only while enabled Poetics gear is still missing. The Overview tab displays the effective next trigger when shortfall recovery temporarily raises it.
+
+**v0.0.88 Party Finder Commence recovery:** the plugin detects the visible native Commence prompt even if queue-state flags lag behind. It retries the native click for 15 seconds / 30 successful dispatches, then continues slower retries while the prompt remains open. The retry timer starts only after an actual click dispatch, so addon loading, disabled-button states and unavailable click events cannot consume it.
 
 **v0.0.84 Poetics shortfall recovery:** after a partial gear exchange runs out of spendable Poetics, automatically resume the previous NPC Duty Support or Party Duty Finder farming mode and retry the remaining selected gear at a safe currency threshold.
 
