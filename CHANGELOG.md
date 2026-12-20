@@ -1,3 +1,11 @@
+## [0.0.88] - 2026-12-20 (Public Beta)
+
+- Throttle game-state and duty automation processing to 10 Hz rather than every framework frame; preserve the existing internal retry timers for Commence, purchase confirmations and NPC dialogue.
+- Limit Skippy public-duty safety IPC polling to 250 ms and Stylist busy-state IPC polling to 500 ms.
+- Cache verified BossMod AI configuration states between repeated phase-gate updates. Force a fresh check during the existing 3-second combat preflight to detect external changes.
+- Log rate-limited diagnostics when the 10 Hz automation tick exceeds 80 ms, including duty, automation and exchange state.
+- Catch unexpected managed exceptions at the framework-update boundary, stop active automation/exchange/navigation, and best-effort restore BossMod, VNAV and TextAdvance ownership with a 5-second retry backoff.
+
 ## [0.0.87] - 2026-12-20 (Public Beta)
 
 - Prefer the exact item-level NPC Weapons dialogue option over a generic "Weapons" menu entry for all supported Poetics vendor tiers. A generic category is treated only as an intermediate menu and never marks the dedicated route as selected.
