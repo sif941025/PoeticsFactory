@@ -1,20 +1,24 @@
-# Poetics Factory v0.0.87 Beta
+# Poetics Factory v0.0.88 Beta
 
-## Fix dedicated NPC weapon exchange routing across all Poetics tiers
+## Reduce per-frame cross-plugin IPC and add recovery safeguards
 
-- When a weapon is selected, prefer the vendor's exact item-level NPC dialogue option (for example, Hismena's "Allagan Tomestones of Poetics (IL 270 Weapons)") over a generic short "Weapons" category entry whenever the dedicated route is visible.
-- A generic Weapons dialogue category is treated only as an intermediate menu step. It no longer sets the dedicated weapon-route latch by itself.
-- The default Weapons tab in the native Currency Exchange window is never accepted as proof that the vendor's dedicated weapon exchange was opened.
-- If the Currency Exchange page is parsed but does not contain the exact requested weapon Item ID, close it and return to the NPC dialogue. The plugin re-resolves the dedicated weapon route rather than waiting on an empty Weapons page or attempting to buy from it.
-- The dedicated route is considered valid only after a dedicated NPC option is dispatched and, ultimately, the exact requested Item ID is present in the live offers. Purchase verification remains unchanged.
+- Run the game-state, vendor, purchase and duty automation state machines at 10 Hz instead of once per framework frame. Existing internal retry timers remain authoritative: Party Finder Commence retries, purchase-confirmation retries and NPC dialogue retry intervals retain their own cadence.
+- Poll optional integrations at bounded rates: Skippy safety at up to 4 Hz and Stylist busy state at up to 2 Hz.
+- Cache successfully verified BossMod AI configuration values during repeated phase-gate updates. The controller reuses the verified state instead of reading the same BossMod IPC fields every frame; the normal 3-second combat preflight still forces a fresh check so changes made outside Poetics Factory are detected.
+- Add a slow-update diagnostic when the 10 Hz state-machine tick exceeds 80 ms (rate-limited to one warning per 10 seconds), including duty, automation and gear-exchange status.
+- Add a managed-exception safety boundary around the framework update. An unexpected exception triggers best-effort stop of farming, gear exchange, vendor navigation and VNAV, restores BossMod controls, releases TextAdvance control, and backs off before retrying the update loop.
 
 ## Preserved behavior
 
-- v0.0.86 repeatable Poetics farming / exchange threshold cycle.
+- v0.0.87 dedicated item-level NPC Weapons routing and strict live Item ID validation.
+- v0.0.86 repeatable Poetics threshold cycling and effective-threshold diagnostics.
 - v0.0.85 direct native Party Finder Commence detection and persistent retries.
 - v0.0.84 recovery after a partial exchange runs short of spendable Poetics.
-- Existing Armor and Accessories page handling, vendor navigation, Skippy safety and BossMod safeguards.
+
+## Important diagnostic scope
+
+This release reduces known high-frequency IPC work and adds exception recovery. It does not establish that a game client crash, T-pose, GPU reset, or Chrome crash was caused by Poetics Factory. Those symptoms still require the corresponding FFXIV/Dalamud logs and Windows reliability / event records to identify their source.
 
 ## Validation
 
-Windows .NET 10 / Dalamud API 15 Beta and Testing builds must pass. In-game test the level 60 Shire route at Hismena first: confirm it selects the NPC's "IL 270 Weapons" dialogue entry, closes any generic empty Weapons tab, then detects the exact target weapon Item ID in live offers. Repeat the same route check for Ironworks, Scaevan, Cryptlurker and Credendum weapon targets.
+Windows .NET 10 / Dalamud API 15 Beta and Testing builds must pass. In-game validation should confirm stable Party Finder commence handling, combat-phase BossMod ownership, vendor exchange, and Stylist completion with no repeated high-frequency IPC or slow-update warnings.
