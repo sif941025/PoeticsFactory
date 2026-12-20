@@ -219,7 +219,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.69 loaded. Both Intelligent Leveling and the manual AutoDuty gear bridge use AutoDuty.Stop, verify route/queue-helper shutdown and Duty Finder withdrawal before gear exchange, protect adaptive leveling gear Item 52439, then restart the existing Leveling mode through AutoDuty.Run.");
+        log.Information("Poetics Factory v0.0.88 loaded. Game-state automation is throttled to 10 Hz; BossMod AI IPC is cached between phase changes, Skippy/Stylist polling is rate-limited, and unexpected managed update errors trigger a safety stop.");
     }
 
     /// <summary>
