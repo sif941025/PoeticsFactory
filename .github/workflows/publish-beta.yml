@@ -3,14 +3,14 @@ name: Publish Poetics Factory Beta
 on:
   push:
     branches:
-      - beta/poetics-factory-v0.0.85
+      - beta/poetics-factory-v0.0.86
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: poetics-factory-beta-v0.0.85
+  group: poetics-factory-beta-v0.0.86
   cancel-in-progress: false
 
 jobs:
@@ -62,18 +62,18 @@ jobs:
       - name: Upload beta package artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.85-Beta
+          name: PoeticsFactory-v0.0.86-Beta
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
       - name: Publish public Beta release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: beta-v0.0.85
-          name: Poetics Factory v0.0.85 Beta
+          tag_name: beta-v0.0.86
+          name: Poetics Factory v0.0.86 Beta
           target_commitish: ${{ github.sha }}
           body: |
-            # Poetics Factory v0.0.85 Beta
+            # Poetics Factory v0.0.86 Beta
 
             Public beta release for players installing through the SIF Shifts Dalamud custom repository.
 
@@ -82,6 +82,7 @@ jobs:
             - If a threshold-triggered exchange runs out of spendable Poetics after partial purchases, resume the previous NPC Support or Party Duty Finder farm and retry the remaining gear at a computed safe threshold; fail closed if the target exceeds the 2,000 currency cap.
             - Party Finder Commence retries now start their timer only after a native click is dispatched; continue fast retries for 15 seconds / 30 dispatches, then retry once per second while the live prompt remains open. Addon loading and disabled-button states no longer consume the retry window.
             - Detect a visible native ContentsFinderConfirm prompt directly, including brief periods when Duty Finder queue-state flags have not synchronized with the UI. Queue acceptance or actual duty entry remains the only success signal.
+            - Re-arm the Poetics trigger after successful exchanges and each resumed farming run; interrupt farming only while checked Poetics gear is still missing. Show the effective retry threshold when shortfall recovery raises it above the configured value.
             - Protect the NPC-selected Weapons page from stale InclusionShop state: detect ShopExchangeCurrency visibility changes before the reader cache returns, prioritize the native window while it initializes, and suppress NPC/menu/category actions until its live offers are ready.
             - AutoDuty Leveling natural-stop handoff to Poetics Factory gear preparation.
             - Automatic restoration of AutoDuty Leveling after gear verification.
