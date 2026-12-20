@@ -2204,7 +2204,8 @@ internal sealed unsafe class DutyAutomationController
         // or WaitingForDutyFinder: those states can briefly lag behind the visible UI.
         if (activeMode == FarmingMode.PartyFinder &&
             AutoAcceptDutyPop &&
-            !inDuty)
+            !inDuty &&
+            queueState != ContentsFinderQueueState.Accepted)
         {
             var liveCommenceAddon = gameGui.GetAddonByName<AddonContentsFinderConfirm>("ContentsFinderConfirm", 1);
             if (liveCommenceAddon != null && liveCommenceAddon->IsVisible)
