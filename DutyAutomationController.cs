@@ -44,8 +44,10 @@ internal sealed unsafe class DutyAutomationController
     private static readonly TimeSpan MeleeLimitBreakConfirmationTimeout = TimeSpan.FromSeconds(8);
     private const float MeleeLimitBreakMovementThresholdSquared = 0.04f;
     private static readonly TimeSpan PartyFinderCommenceRetryInterval = TimeSpan.FromMilliseconds(500);
-    private static readonly TimeSpan PartyFinderCommenceRetryWindow = TimeSpan.FromSeconds(5);
-    private const int MaximumPartyFinderCommenceAttempts = 10;
+    private static readonly TimeSpan PartyFinderCommenceSlowRetryInterval = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan PartyFinderCommenceRetryWindow = TimeSpan.FromSeconds(15);
+    private const int MaximumPartyFinderFastCommenceAttempts = 30;
+    private static readonly TimeSpan CommenceClickDiagnosticInterval = TimeSpan.FromSeconds(5);
     private readonly IDalamudPluginInterface pluginInterface;
     private readonly ICommandManager commandManager;
     private readonly DependencyMonitor dependencies;
@@ -121,6 +123,7 @@ internal sealed unsafe class DutyAutomationController
     private DateTime commenceRetryStartedUtc = DateTime.MinValue;
     private int commenceRetryAttempts;
     private bool commenceRetryExhausted;
+    private DateTime lastCommenceClickDiagnosticUtc = DateTime.MinValue;
     private DateTime leaveAtUtc = DateTime.MinValue;
     private DateTime lastLeaveAttemptUtc = DateTime.MinValue;
     private DateTime nextCombatCheckUtc = DateTime.MinValue;
@@ -3705,7 +3708,7 @@ internal sealed unsafe class DutyAutomationController
     {
         var isPartyFinder = activeMode == FarmingMode.PartyFinder;
         var minimumAttemptInterval = isPartyFinder
-            ? PartyFinderCommenceRetryInterval
+            ? (commenceRetryExhausted ? PartyFinderCommenceSlowRetryInterval : PartyFinderCommenceRetryInterval)
             : TimeSpan.FromMilliseconds(750);
 
         if (commenceClicked || now - lastConfirmAttemptUtc < minimumAttemptInterval)
@@ -3720,37 +3723,11 @@ internal sealed unsafe class DutyAutomationController
             return;
         }
 
-        if (isPartyFinder)
-        {
-            // The ready popup may be visible before its button is fully interactive.
-            // Keep retrying briefly, re-fetching the live addon/button every time.
-            if (commenceRetryExhausted)
-            {
-                Status = "The Commence prompt is still open, but automatic confirmation timed out. Please confirm it manually.";
-                return;
-            }
-
-            if (commenceRetryStartedUtc == DateTime.MinValue)
-                commenceRetryStartedUtc = now;
-
-            if (now - commenceRetryStartedUtc >= PartyFinderCommenceRetryWindow ||
-                commenceRetryAttempts >= MaximumPartyFinderCommenceAttempts)
-            {
-                commenceRetryExhausted = true;
-                Status = "Duty Finder did not acknowledge Commence after the bounded retry window. Please confirm the prompt manually.";
-                log.Warning(
-                    "Duty Finder Commence was not acknowledged after {Attempts} native click attempt(s) over {Elapsed:F1}s. The prompt remains available for manual confirmation.",
-                    commenceRetryAttempts,
-                    (now - commenceRetryStartedUtc).TotalSeconds);
-                return;
-            }
-        }
-
         var button = addon->CommenceButton;
         if (!button->IsEnabled || button->AtkComponentBase.OwnerNode == null)
         {
             if (isPartyFinder)
-                Status = "Duty Finder Commence prompt is loading; waiting for the button to become enabled.";
+                Status = "Duty Finder Commence prompt is visible, but the button is not enabled yet; waiting without consuming the retry window.";
             return;
         }
 
@@ -3768,23 +3745,49 @@ internal sealed unsafe class DutyAutomationController
                 Status = $"Waiting for Skippy cutscene safety before accepting the duty. {skippyMessage}";
                 return;
             }
+
+            // Start the retry clock only after at least one native click was actually
+            // dispatched. Addon loading, a disabled button, Skippy preparation, or an
+            // unavailable native event must not consume the player's ready-check time.
+            // After the fast retry budget, keep trying at a slower cadence as long as
+            // Duty Finder continues to present the live Commence prompt.
+            if (!commenceRetryExhausted &&
+                commenceRetryAttempts > 0 &&
+                (now - commenceRetryStartedUtc >= PartyFinderCommenceRetryWindow ||
+                 commenceRetryAttempts >= MaximumPartyFinderFastCommenceAttempts))
+            {
+                commenceRetryExhausted = true;
+                Status = "Duty Finder has not acknowledged Commence yet; continuing automatic retries every second while the prompt remains open.";
+                log.Warning(
+                    "Duty Finder Commence was not acknowledged after {Attempts} successful native click dispatch(es) over {Elapsed:F1}s. Continuing slower retries while the live prompt remains available.",
+                    commenceRetryAttempts,
+                    (now - commenceRetryStartedUtc).TotalSeconds);
+            }
         }
 
         if (!ClickCommenceButton(addon, button))
         {
             if (isPartyFinder)
-                Status = $"Duty Finder Commence button is ready but its native click event is unavailable; retrying ({commenceRetryAttempts}/{MaximumPartyFinderCommenceAttempts}).";
+            {
+                Status = commenceRetryExhausted
+                    ? $"Duty Finder Commence click is not dispatching yet; continuing to retry while the prompt remains open ({commenceRetryAttempts} successful dispatches so far)."
+                    : $"Duty Finder Commence button is ready but its native click event is unavailable; retrying ({commenceRetryAttempts}/{MaximumPartyFinderFastCommenceAttempts}).";
+            }
             return;
         }
 
         if (isPartyFinder)
         {
+            if (commenceRetryStartedUtc == DateTime.MinValue)
+                commenceRetryStartedUtc = now;
+
             commenceRetryAttempts++;
-            Status = $"Commence click sent ({commenceRetryAttempts}/{MaximumPartyFinderCommenceAttempts}); waiting for Duty Finder acceptance.";
+            Status = commenceRetryExhausted
+                ? $"Commence click sent ({commenceRetryAttempts}); continuing slower retries until Duty Finder accepts or closes the prompt."
+                : $"Commence click sent ({commenceRetryAttempts}/{MaximumPartyFinderFastCommenceAttempts}); waiting for Duty Finder acceptance.";
             log.Information(
-                "Dispatched Duty Finder Commence click attempt {Attempt}/{MaximumAttempts}; waiting for queue state Accepted or duty entry.",
-                commenceRetryAttempts,
-                MaximumPartyFinderCommenceAttempts);
+                "Dispatched Duty Finder Commence click attempt {Attempt}; waiting for queue state Accepted or duty entry.",
+                commenceRetryAttempts);
             return;
         }
 
@@ -3803,6 +3806,7 @@ internal sealed unsafe class DutyAutomationController
         commenceRetryStartedUtc = DateTime.MinValue;
         commenceRetryAttempts = 0;
         commenceRetryExhausted = false;
+        lastCommenceClickDiagnosticUtc = DateTime.MinValue;
     }
 
     private bool ClickCommenceButton(AddonContentsFinderConfirm* addon, AtkComponentButton* button)
@@ -3846,11 +3850,15 @@ internal sealed unsafe class DutyAutomationController
             {
                 if (selectedEvent != null)
                 {
-                    log.Warning(
-                        "Commence button has multiple matching native ButtonClick events. Addon {AddonId}, node {NodeId}; events: {Events}",
-                        unit->Id,
-                        node->NodeId,
-                        string.Join(" | ", eventDiagnostics));
+                    if (DateTime.UtcNow - lastCommenceClickDiagnosticUtc >= CommenceClickDiagnosticInterval)
+                    {
+                        lastCommenceClickDiagnosticUtc = DateTime.UtcNow;
+                        log.Warning(
+                            "Commence button has multiple matching native ButtonClick events. Addon {AddonId}, node {NodeId}; events: {Events}",
+                            unit->Id,
+                            node->NodeId,
+                            string.Join(" | ", eventDiagnostics));
+                    }
                     return false;
                 }
 
@@ -3862,11 +3870,15 @@ internal sealed unsafe class DutyAutomationController
 
         if (selectedEvent == null)
         {
-            log.Warning(
-                "No usable native ButtonClick was registered for Commence. Addon {AddonId}, node {NodeId}; events: {Events}",
-                unit->Id,
-                node->NodeId,
-                string.Join(" | ", eventDiagnostics));
+            if (DateTime.UtcNow - lastCommenceClickDiagnosticUtc >= CommenceClickDiagnosticInterval)
+            {
+                lastCommenceClickDiagnosticUtc = DateTime.UtcNow;
+                log.Warning(
+                    "No usable native ButtonClick was registered for Commence. Addon {AddonId}, node {NodeId}; events: {Events}",
+                    unit->Id,
+                    node->NodeId,
+                    string.Join(" | ", eventDiagnostics));
+            }
             return false;
         }
 
