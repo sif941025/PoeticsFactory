@@ -24,6 +24,11 @@ internal sealed class CombatPluginIntegration
     private ICallGateSubscriber<IReadOnlyList<string>, bool, List<string>>? bossModConfiguration;
 
     private readonly Dictionary<string, (string Previous, string Forced)> aiConfigOverrides = new(StringComparer.OrdinalIgnoreCase);
+    // Cache successfully verified IPC settings so repeated movement/cutscene ticks
+    // do not read and rewrite BossMod configuration on every framework frame.
+    // EnsureLoopModes periodically forces a fresh verification to detect external changes.
+    private readonly Dictionary<string, string> verifiedAiConfigValues = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> unavailableAiConfigFields = new(StringComparer.OrdinalIgnoreCase);
     private bool vnavMovementSuppressed;
     private bool vnavActionsSuppressed;
     private bool aiPausedForTankDeparture;
@@ -206,7 +211,7 @@ internal sealed class CombatPluginIntegration
 
         // Original VBM exposes Enable AI, Disable movement, and Disable auto-target.
         // Some compatible builds expose the inverse AllowActions and ManualTarget2 controls.
-        var foundEnabled = TryForceAiConfig("Enabled", !aiPausedForTankDeparture, out var enabledFound, out message);
+        var foundEnabled = TryForceAiConfig("Enabled", !aiPausedForTankDeparture, out var enabledFound, out message, forceRead: true);
         if (!foundEnabled || !enabledFound)
         {
             message = string.IsNullOrEmpty(message)
@@ -217,15 +222,15 @@ internal sealed class CombatPluginIntegration
             return false;
         }
 
-        if (!TryForceAiConfig("ForbidMovement", vnavMovementSuppressed, out var movementFound, out message))
+        if (!TryForceAiConfig("ForbidMovement", vnavMovementSuppressed, out var movementFound, out message, forceRead: true))
             return false;
 
         var actionsSuppressed = aiPausedForTankDeparture || vnavActionsSuppressed;
-        var forbidActionsOk = TryForceAiConfig("ForbidActions", actionsSuppressed, out var forbidActionsFound, out message);
+        var forbidActionsOk = TryForceAiConfig("ForbidActions", actionsSuppressed, out var forbidActionsFound, out message, forceRead: true);
         if (!forbidActionsOk)
             return false;
 
-        var allowActionsOk = TryForceAiConfig("AllowActions", !actionsSuppressed, out var allowActionsFound, out message);
+        var allowActionsOk = TryForceAiConfig("AllowActions", !actionsSuppressed, out var allowActionsFound, out message, forceRead: true);
         if (!allowActionsOk)
             return false;
 
@@ -237,7 +242,7 @@ internal sealed class CombatPluginIntegration
             return false;
         }
 
-        if (!TryForceAiConfig("ManualTarget2", false, out _, out message))
+        if (!TryForceAiConfig("ManualTarget2", false, out _, out message, forceRead: true))
             return false;
 
         var controls = new List<string>
@@ -378,29 +383,60 @@ internal sealed class CombatPluginIntegration
         return true;
     }
 
-    private bool TryForceAiConfig(string field, bool desired, out bool fieldFound, out string message)
+    private bool TryForceAiConfig(
+        string field,
+        bool desired,
+        out bool fieldFound,
+        out string message,
+        bool forceRead = false)
     {
         fieldFound = false;
         message = string.Empty;
+        var forced = desired.ToString();
+
+        // Repeated phase-gate updates often request the same setting for many
+        // consecutive frames. Reuse only a previously verified value. The normal
+        // 3-second EnsureLoopModes preflight bypasses this cache to notice external
+        // changes to BossMod settings.
+        if (!forceRead)
+        {
+            if (verifiedAiConfigValues.TryGetValue(field, out var cached) &&
+                cached.Equals(forced, StringComparison.OrdinalIgnoreCase))
+            {
+                fieldFound = true;
+                return true;
+            }
+
+            if (unavailableAiConfigFields.Contains(field))
+                return true;
+        }
 
         if (!TryReadAiConfig(field, out var current))
-            return true; // Not every BossMod build exposes the same optional AI fields.
+        {
+            unavailableAiConfigFields.Add(field);
+            verifiedAiConfigValues.Remove(field);
+            return true; // Not every compatible BossMod build exposes the same optional fields.
+        }
 
+        unavailableAiConfigFields.Remove(field);
         fieldFound = true;
-        var forced = desired.ToString();
         if (aiConfigOverrides.TryGetValue(field, out var existing))
             aiConfigOverrides[field] = (existing.Previous, forced);
         else
             aiConfigOverrides[field] = (current, forced);
 
         if (current.Equals(forced, StringComparison.OrdinalIgnoreCase))
+        {
+            verifiedAiConfigValues[field] = forced;
             return true;
+        }
 
         var response = bossModConfiguration!.InvokeFunc(
             new List<string> { "AIConfig", field, forced }, false) ?? [];
 
         if (response.Count > 0)
         {
+            verifiedAiConfigValues.Remove(field);
             message = $"BossMod rejected AIConfig.{field}={forced}: {string.Join("; ", response)}";
             BossModStatus = $"Failed to enable AI setting: {field}";
             DependencyWarning = message;
@@ -410,12 +446,14 @@ internal sealed class CombatPluginIntegration
         if (!TryReadAiConfig(field, out var verified) ||
             !verified.Equals(forced, StringComparison.OrdinalIgnoreCase))
         {
+            verifiedAiConfigValues.Remove(field);
             message = $"BossMod did not retain AIConfig.{field}={forced}.";
             BossModStatus = $"Could not verify AI setting: {field}";
             DependencyWarning = message;
             return false;
         }
 
+        verifiedAiConfigValues[field] = forced;
         log.Information("Forced BossMod AIConfig.{Field}={Value} for Poetics Factory.", field, forced);
         return true;
     }
@@ -540,6 +578,8 @@ internal sealed class CombatPluginIntegration
     {
         if (aiConfigOverrides.Count == 0)
         {
+            verifiedAiConfigValues.Clear();
+            unavailableAiConfigFields.Clear();
             aiPausedForTankDeparture = false;
             vnavMovementSuppressed = false;
             vnavActionsSuppressed = false;
@@ -572,6 +612,8 @@ internal sealed class CombatPluginIntegration
         }
 
         aiConfigOverrides.Clear();
+        verifiedAiConfigValues.Clear();
+        unavailableAiConfigFields.Clear();
         aiPausedForTankDeparture = false;
         vnavMovementSuppressed = false;
         vnavActionsSuppressed = false;
