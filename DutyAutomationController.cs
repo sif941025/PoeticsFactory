@@ -2199,6 +2199,21 @@ internal sealed unsafe class DutyAutomationController
 
         var inDuty = condition[ConditionFlag.BoundByDuty] || queueState == ContentsFinderQueueState.InContent;
 
+        // The native ready-check addon is the strongest signal that the player has
+        // an actionable Commence prompt. Do not rely exclusively on QueueState.Ready
+        // or WaitingForDutyFinder: those states can briefly lag behind the visible UI.
+        if (activeMode == FarmingMode.PartyFinder &&
+            AutoAcceptDutyPop &&
+            !inDuty)
+        {
+            var liveCommenceAddon = gameGui.GetAddonByName<AddonContentsFinderConfirm>("ContentsFinderConfirm", 1);
+            if (liveCommenceAddon != null && liveCommenceAddon->IsVisible)
+            {
+                TryAcceptDutyPop(now);
+                return;
+            }
+        }
+
         var intelligentFarmActive = intelligentLevelingPhase == IntelligentLevelingPhase.FarmingPoetics;
         if (intelligentFarmActive &&
             intelligentFarmTargetPoetics > 0 &&
