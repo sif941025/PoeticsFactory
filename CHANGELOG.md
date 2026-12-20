@@ -1,3 +1,10 @@
+## [0.0.85] - 2026-12-20 (Public Beta)
+
+- Start the Party Finder Commence retry timer only after the native ButtonClick event has actually been dispatched. Addon loading, a disabled button, Skippy readiness and missing native event data no longer consume the confirmation time budget.
+- Extend the fast retry phase to 15 seconds / 30 successful native click dispatches, then continue slower one-second automatic retries while the live Commence prompt remains open instead of abandoning it after five seconds.
+- Keep queue state Accepted or actual duty entry as the only success confirmation; a dispatched click is never treated as a successful join.
+- Throttle repeated diagnostics for missing or ambiguous native ButtonClick events to keep logs readable during retries.
+
 ## [0.0.84] - 2026-12-20 (Public Beta)
 
 - When a threshold-triggered multi-vendor gear exchange partially succeeds and then stops due to insufficient spendable Poetics, automatically resume the previous farming mode instead of leaving automation paused.
