@@ -84,10 +84,7 @@ internal sealed unsafe class DutyAutomationController
     private bool resumeAfterGearExchange;
     private int poeticsRetryPurchaseThreshold;
 
-    private int EffectivePoeticsPurchaseThreshold =>
-        poeticsRetryPurchaseThreshold > 0
-            ? Math.Max(configuration.PoeticsPurchaseThreshold, poeticsRetryPurchaseThreshold)
-            : configuration.PoeticsPurchaseThreshold;
+    private int EffectivePoeticsPurchaseThreshold => EffectivePoeticsPurchaseThresholdValue;
     private bool autoDutyPausedForGearExchange;
     private bool autoDutyStoppedForIntelligentLeveling;
     private uint intelligentResumeTerritoryTypeId;
@@ -167,6 +164,11 @@ internal sealed unsafe class DutyAutomationController
 
     public bool IsRunning => enabled;
     public string Status { get; private set; } = "Stopped";
+    public int EffectivePoeticsPurchaseThreshold => EffectivePoeticsPurchaseThresholdValue;
+    private int EffectivePoeticsPurchaseThresholdValue =>
+        poeticsRetryPurchaseThreshold > 0
+            ? Math.Max(configuration.PoeticsPurchaseThreshold, poeticsRetryPurchaseThreshold)
+            : configuration.PoeticsPurchaseThreshold;
     public string AutoDutyGearStatus { get; private set; } = "Enable the AutoDuty Leveling confirmation to use this integration.";
     public bool AutoDutyGearExchangeActive => autoDutyPausedForGearExchange;
     public bool CanResumeAutoDuty =>
@@ -1902,6 +1904,9 @@ internal sealed unsafe class DutyAutomationController
 
         activeMode = mode;
         enabled = true;
+        // Every fresh farming run starts a new threshold cycle. A previous cycle's
+        // suppression must not hide a balance that is already above the trigger.
+        thresholdTriggerSuppressed = false;
         wasInDuty = continuingPortaDecumana;
         dutyCompleted = false;
         stopAfterCurrentDuty = false;
@@ -2052,10 +2057,10 @@ internal sealed unsafe class DutyAutomationController
             if (exchangeFinished)
             {
                 poeticsBalance.Update(clientState.IsLoggedIn, force: true);
-                if (EffectivePoeticsPurchaseThreshold > 0 && poeticsBalance.Current.HasValue &&
-                    poeticsBalance.Current.Value < EffectivePoeticsPurchaseThreshold)
-                    thresholdTriggerSuppressed = false;
-
+                // A completed exchange ends the old threshold cycle. Re-arm now,
+                // even when the remaining balance is still above the configured
+                // threshold. The missing-gear guard prevents an empty repeat purchase.
+                thresholdTriggerSuppressed = false;
                 poeticsRetryPurchaseThreshold = 0;
                 var mode = resumeFarmingMode;
                 resumeAfterGearExchange = false;
@@ -2243,6 +2248,7 @@ internal sealed unsafe class DutyAutomationController
 
         // Finish only the duty already queued/in progress after reaching the configured Poetics trigger.
         if (!intelligentFarmActive && !stopAfterCurrentDuty && !thresholdTriggerSuppressed &&
+            exchangeProfiles.HasMissingSelectedGear &&
             EffectivePoeticsPurchaseThreshold > 0 &&
             poeticsBalance.Current.HasValue &&
             poeticsBalance.Current.Value >= EffectivePoeticsPurchaseThreshold)
