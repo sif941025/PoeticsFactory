@@ -906,3 +906,14 @@
 - `TrySelectNpcMenuOption` now returns the native callback acknowledgement so the dedicated route latch is only set after the dedicated weapon menu option dispatch was accepted. The live offer match remains the final readiness check.
 - Applies generically to all five supported Poetics tiers: Ironworks iLvl 130, Shire iLvl 270, Scaevan iLvl 400, Cryptlurker iLvl 530 and Credendum iLvl 660.
 - Branch: `beta/poetics-factory-v0.0.87`; in-game validation pending. Do not claim game-side fix until the exact requested Item ID appears in Hismena's live weapons offer list and purchase verification succeeds.
+
+
+### 2026-12-20 — v0.0.87 CI and release verification
+
+- Beta workflow run `50620196578` completed successfully on commit `def831bc5f6cbe10fbde131f3a32beaf4ae04a05`. Restore/build, DLL and manifest version verification, artifact packaging and public Beta Release upload passed.
+- Testing workflow run `50620196580` completed successfully on the same commit. Restore, .NET 10 build, DLL/manifest comparison, ZIP packaging and Testing Release upload passed.
+- Public Beta release: <https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.87> — ZIP <https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.87/poetics-factory-latest.zip>.
+- Testing release: <https://github.com/sif941025/PoeticsFactory/releases/tag/testing-v0.0.87> — ZIP <https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.87/poetics-factory-latest.zip>.
+- `GuildhestLooper/main/pluginmaster.json` now advertises `AssemblyVersion` / `TestingAssemblyVersion` `0.0.87.0`; manifest update commit `8fa185be653e898d0c22b902475195854c14398a`.
+- Poetics Factory detail-page update commit `c46d4f5d7bfa892afeb4f1e33c0a37cb2aecbdb5`; homepage update commit `9041068a07fb4d4c7bc7ec48b880941a13a41ede`. GitHub Pages deploy run `50620482830` completed successfully. Legacy mirror verification run `50620405063` completed successfully.
+- Build/Release and deployment are verified. The user still needs to verify in the live client that Hismena's Shire IL270 weapon menu selects the exact NPC Weapons dialogue, that the correct live offer appears, and that the transaction is verified by Poetics deduction plus inventory delivery. Also test Ironworks, Scaevan, Cryptlurker and Credendum weapon routes after the Shire case succeeds.
