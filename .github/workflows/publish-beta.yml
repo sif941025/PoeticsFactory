@@ -83,6 +83,7 @@ jobs:
             - Party Finder Commence retries now start their timer only after a native click is dispatched; continue fast retries for 15 seconds / 30 dispatches, then retry once per second while the live prompt remains open. Addon loading and disabled-button states no longer consume the retry window.
             - Detect a visible native ContentsFinderConfirm prompt directly, including brief periods when Duty Finder queue-state flags have not synchronized with the UI. Queue acceptance or actual duty entry remains the only success signal.
             - Re-arm the Poetics trigger after successful exchanges and each resumed farming run; interrupt farming only while checked Poetics gear is still missing. Show the effective retry threshold when shortfall recovery raises it above the configured value.
+            - Re-arm the Poetics trigger after successful exchanges and each resumed farming run; interrupt farming only while checked Poetics gear is still missing. Show the effective retry threshold when shortfall recovery raises it above the configured value.
             - Protect the NPC-selected Weapons page from stale InclusionShop state: detect ShopExchangeCurrency visibility changes before the reader cache returns, prioritize the native window while it initializes, and suppress NPC/menu/category actions until its live offers are ready.
             - AutoDuty Leveling natural-stop handoff to Poetics Factory gear preparation.
             - Automatic restoration of AutoDuty Leveling after gear verification.
