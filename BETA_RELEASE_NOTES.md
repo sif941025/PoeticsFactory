@@ -1,13 +1,13 @@
-# Poetics Factory v0.0.83 Beta
+# Poetics Factory v0.0.84 Beta
 
-## Route NPC dialogue from missing gear and safely reopen between purchases
+## Resume farming when a partial gear exchange runs out of Poetics
 
-- The first NPC dialogue option is now chosen from the first selected gear item that is actually missing from inventory, not simply the first enabled item. If the selected weapon is already owned but armor is missing, the vendor route now requests the armor/DoW option instead of opening the dedicated Weapons route.
-- Pass the exact target Item ID through vendor navigation and use it after the character arrives at the NPC. This keeps route selection consistent with the automatic purchase queue.
-- When the native shop closes after a verified purchase, the queue now sends the next target through the existing Lifestream/VNAV vendor-navigation controller. It no longer tries a direct NPC interaction from wherever the character happens to be standing.
-- The purchase state machine waits while travel, VNAV approach or native shop-opening is active, then resumes against the reopened shop.
-- Retain v0.0.82's Currency Exchange visibility priority, stale InclusionShop protection, exact Item ID purchase guard and transaction verification.
+- If the threshold-triggered gear exchange successfully buys some selected gear but then stops because the next item costs more Poetics than the remaining spendable balance, the previous farming mode now resumes automatically.
+- The plugin refreshes the live Poetics balance and calculates a safe retry threshold from the configured purchase threshold and the exact remaining currency shortfall (including the configured reserve).
+- Farming resumes in the same mode that was active before the exchange: NPC Duty Support or Party Duty Finder. Once the retry threshold is reached, the plugin stops queueing, returns to the vendor workflow and continues purchasing the remaining checked gear.
+- When the reserve or current balance would otherwise cause an immediate retry loop, the higher retry threshold prevents repeated vendor trips without earning more currency.
+- If the required retry balance exceeds the 2,000 Poetics cap, or the balance cannot be read safely, farming remains paused with an explicit diagnostic rather than looping.
 
 ## Validation
 
-Windows .NET 10 / Dalamud API 15 build and package verification runs for both Beta and Testing. In-game tests should cover: (1) an armor-only missing plan with an already-owned weapon, confirming the NPC selects DoW/Armor rather than Weapons; (2) a mixed weapon+armor plan, confirming weapon-first ordering remains; and (3) a purchase that closes the shop while the player is more than 4 yalms from the NPC, confirming VNAV re-approaches before the next interaction.
+Windows .NET 10 / Dalamud API 15 Beta and Testing builds must pass. In-game test: begin with enough Poetics to purchase some selected pieces but not the final piece; confirm the plugin returns to the original farming mode, queues the next duty, reaches the retry threshold, then reopens the vendor and continues the remaining exchange.
