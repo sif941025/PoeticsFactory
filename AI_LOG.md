@@ -930,3 +930,17 @@
 - A managed-exception boundary now protects the framework update. Unexpected exceptions stop automation and exchange, stop vendor navigation/shop opening, request VNAV stop, best-effort restore BossMod and release TextAdvance control, then apply a 5-second retry backoff. Slow core ticks over 80 ms generate a warning no more than once per 10 seconds with duty/automation/exchange context.
 - Residual limitation: native access violations, GPU driver resets, system-level memory exhaustion and hard process freezes cannot be recovered by a managed try/catch. A complete diagnosis still needs the matching Dalamud log, FFXIV crash report and Windows Reliability Monitor / Event Viewer entry around the failure time. Stylist's Armory free-slot skips are recorded as a separate inventory/gearset issue and are not proof of the crash cause.
 - Branch: `beta/poetics-factory-v0.0.88`; Windows .NET 10 / Dalamud API 15 build and live-client verification pending.
+
+
+### 2026-12-20 — v0.0.88 build, release and repository verification
+
+- Latest source branch: `beta/poetics-factory-v0.0.88`; source / documentation commit for this verification: `16582d2fe8e7cdf2671491b4a6d15a3300fee1a2`.
+- Beta Actions run `50627304158`: completed **success**.
+- Testing Actions run `50627304198`: completed **success**.
+- Public Beta release `beta-v0.0.88` is published with `poetics-factory-latest.zip` (183,615 bytes): <https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.88/poetics-factory-latest.zip>.
+- Testing release `testing-v0.0.88` is published with `poetics-factory-latest.zip` (183,230 bytes): <https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.88/poetics-factory-latest.zip>.
+- `GuildhestLooper/main/pluginmaster.json` updated to `AssemblyVersion` / `TestingAssemblyVersion` `0.0.88.0`; install/update/testing links point to the matching 0.0.88 ZIPs. Manifest commit: `b3c1868a201b6b465afd578f23aa703ca9430b0c`; legacy mirror verification run `50627636310`: success.
+- Poetics Factory detail page update commits: `240fa42f1b76f929adb404c71451fdf11e0dd7bd`, `fb82c21fb9ad2d2253abbae32dc73cc5d3e32af6`, and final Chinese-version correction `5b2cdcfbd8d5416fbca9bfda7a0310ee2b7900b1`. Homepage update commit: `113ef70dd7aaed6522b07883c5e5000f599ad53f`.
+- GitHub Pages final deploy run `50627710818`: completed **success** on the final website commit. A previous attempt `50627689640` failed after artifact upload because the Pages deploy step could not retrieve artifact metadata; rerunning deployment produced a successful final run. This was a Pages deployment infrastructure/API issue, not an HTML build failure.
+- Final manifest and both website pages were fetched and checked: all display / link to 0.0.88, and the detail page includes the 10 Hz runtime / bounded IPC feature.
+- In-game stability validation remains pending. Do not state that the T-pose or FFXIV/Chrome crash is fixed or proven to have been caused by this plugin. Need correlate matching Dalamud log, FFXIV crash report and Windows Reliability Monitor / Event Viewer if the issue recurs.
