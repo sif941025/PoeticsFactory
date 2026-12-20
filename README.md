@@ -6,8 +6,10 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Public Beta:** `v0.0.80` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
-[Download Poetics Factory v0.0.80 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.80/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.80)
+**Public Beta:** `v0.0.84` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
+[Download Poetics Factory v0.0.84 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.84/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.84)
+
+**v0.0.84 Poetics shortfall recovery:** after a partial gear exchange runs out of spendable Poetics, automatically resume the previous NPC Duty Support or Party Duty Finder farming mode and retry the remaining selected gear at a safe currency threshold.
 
 **v0.0.68 Gear weapon visibility fix:** restored the missing Level 90 Credendum weapons and Paladin shield to the supported Poetics Item ID catalogue. The Gear tab now has a combined **Weapons (Main Hand + Off Hand / Shield)** filter, while retaining each individual slot filter.
 
