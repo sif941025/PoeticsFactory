@@ -146,7 +146,13 @@ internal sealed class MainWindow : Window
         DrawSection("At a glance", "Current character currency and automation settings.");
         DrawInfoRow("Current Poetics", poeticsBalance.Display);
         DrawInfoRow("Farming mode", configuration.SelectedFarmingMode == FarmingMode.NpcSupport ? "NPC Duty Support" : "Party Duty Finder");
-        DrawInfoRow("Purchase trigger", configuration.PoeticsPurchaseThreshold.ToString("N0", CultureInfo.InvariantCulture) + " / 2,000");
+        var configuredThreshold = configuration.PoeticsPurchaseThreshold;
+        var effectiveThreshold = automation.EffectivePoeticsPurchaseThreshold;
+        var triggerDisplay = effectiveThreshold == configuredThreshold
+            ? $"{configuredThreshold.ToString("N0", CultureInfo.InvariantCulture)} / 2,000"
+            : $"{effectiveThreshold.ToString("N0", CultureInfo.InvariantCulture)} / 2,000 (configured {configuredThreshold.ToString("N0", CultureInfo.InvariantCulture)}; shortfall recovery)";
+        DrawInfoRow("Next exchange trigger", triggerDisplay);
+        DrawInfoRow("Missing selected gear", exchangeProfiles.HasMissingSelectedGear ? "Yes" : "No");
         DrawInfoRow("Poetics reserve", configuration.PoeticsReserve.ToString("N0", CultureInfo.InvariantCulture));
 
         ImGui.Spacing();
