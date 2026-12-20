@@ -84,7 +84,6 @@ internal sealed unsafe class DutyAutomationController
     private bool resumeAfterGearExchange;
     private int poeticsRetryPurchaseThreshold;
 
-    private int EffectivePoeticsPurchaseThreshold => EffectivePoeticsPurchaseThresholdValue;
     private bool autoDutyPausedForGearExchange;
     private bool autoDutyStoppedForIntelligentLeveling;
     private uint intelligentResumeTerritoryTypeId;
