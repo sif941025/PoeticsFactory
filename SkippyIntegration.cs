@@ -37,6 +37,7 @@ internal sealed class SkippyIntegration : IDisposable
     private DateTime dutyExitUtc = DateTime.MinValue;
     private DateTime commenceReservationUtc = DateTime.MinValue;
     private DateTime nextIpcPollUtc = DateTime.MinValue;
+    private DateTime nextEnsureSafetyPollUtc = DateTime.MinValue;
 
     public string Status { get; private set; } = "Skippy integration idle.";
     public bool IsSafeForPublicDuty => safeForPublicDuty;
@@ -112,9 +113,21 @@ internal sealed class SkippyIntegration : IDisposable
 
         if (!publicDutySafetyRequired)
         {
+            nextEnsureSafetyPollUtc = DateTime.MinValue;
             message = Status;
             return;
         }
+
+        // This method is called from the duty loop. Poll Skippy IPC at a bounded
+        // rate instead of once per game frame while a ready-check is open or while
+        // waiting for public-party safety to become verified.
+        var now = DateTime.UtcNow;
+        if (now < nextEnsureSafetyPollUtc)
+        {
+            message = Status;
+            return;
+        }
+        nextEnsureSafetyPollUtc = now.AddMilliseconds(250);
 
         if (!isLoggedIn)
         {
