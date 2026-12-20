@@ -353,17 +353,35 @@ internal sealed unsafe class VendorShopOpener
         // Close it only when no Weapons route has been selected in this session.
         // Once that NPC route has been selected, this same addon is the expected
         // weapon shop context and must be inspected instead of immediately closed.
-        if (isWeaponRequest && shopReader.IsCurrencyExchangeShop &&
-            !hasNpcMenu && !weaponExchangeRouteSelected)
+        if (isWeaponRequest &&
+            shopReader.IsCurrencyExchangeShop &&
+            !shopReader.Listings.Any(x => x.ItemId == requestedItemId))
         {
+            // Never accept the default Weapons tab as the dedicated NPC route.
+            // The exact requested Item ID must be present in the live offers.
+            // Close an empty/wrong page even if a stale NPC menu is still visible
+            // or a previous generic category callback was dispatched.
             if (!TryCloseCurrencyExchangeForWeapon(out var closeMessage))
             {
                 Stop(closeMessage);
                 return;
             }
 
-            shopReader.Refresh(force: true);
-            Status = $"Closed the generic Currency Exchange Weapons tab. Waiting for {vendorName}'s dedicated weapon exchange dialogue...";
+            weaponExchangeRouteSelected = false;
+            lastSelectedMenu = string.Empty;
+            menuSelectionAttempts = 0;
+            nextMenuSelectionRetryUtc = DateTime.MinValue;
+            nextMenuActionUtc = DateTime.MinValue;
+            if (!hasNpcMenu)
+                nextInteractionRetryUtc = DateTime.UtcNow.AddMilliseconds(500);
+
+            Status = $"Rejected the empty/default Weapons page at {vendorName}; reopening the NPC dialogue for the dedicated {requestedItemName} exchange. The exact Item ID must appear before purchase.";
+            log.Warning(
+                "Rejected an empty or incorrect Currency Exchange Weapons page for {VendorName}: requested Item ID {ItemId} ({ItemName}) is not in live offers. Returning to the NPC dialogue. Offers: {Offers}",
+                vendorName, requestedItemId, requestedItemName,
+                shopReader.Listings.Count == 0
+                    ? "none"
+                    : string.Join(" | ", shopReader.Listings.Select(x => $"{x.ItemId}:{x.Name}")));
         }
 
         if (shopReader.IsShopOpen)
@@ -461,15 +479,41 @@ internal sealed unsafe class VendorShopOpener
                 return;
             }
 
-            // Some Poetics vendors expose an intermediate NPC dialogue category menu.
-            // Select Weapons/Armor/Accessories first, then choose the exact Poetics tier.
+            // Prefer the dedicated item-level Weapons dialogue option over a
+            // generic "Weapons" category entry. The default Weapons tab inside
+            // Currency Exchange is not the same thing as Hismena/Enna/etc.'s
+            // "Poetics (IL xxx Weapons)" NPC route.
             var requestedCategory = GetExchangeCategory(item);
+            var isWeapon = IsWeaponItem(item);
+            var normalizedRequestedName = isWeapon ? NormalizeMenuItemName(item.Name) : string.Empty;
+            var directWeaponOptions = isWeapon
+                ? entries
+                    .Select((entry, index) => (entry, index))
+                    .Where(x =>
+                    {
+                        var normalizedEntry = NormalizeMenuItemName(x.entry);
+                        return normalizedRequestedName.Length > 0 &&
+                               normalizedEntry.Contains(normalizedRequestedName, StringComparison.Ordinal);
+                    })
+                    .ToArray()
+                : [];
+            var exactWeaponPoeticsOptions = isWeapon
+                ? entries
+                    .Select((entry, index) => (entry, index))
+                    .Where(x => IsPoeticsMenuOption(x.entry) &&
+                                IsWeaponExchangeMenuOption(x.entry) &&
+                                ContainsExactNumber(x.entry, item.ItemLevel))
+                    .ToArray()
+                : [];
+            var dedicatedWeaponOptionVisible =
+                directWeaponOptions.Length > 0 || exactWeaponPoeticsOptions.Length > 0;
+
             var categoryOptions = entries
                 .Select((entry, index) => (entry, index))
                 .Where(x => IsSimpleExchangeCategoryOption(x.entry, requestedCategory))
                 .ToArray();
 
-            if (categoryOptions.Length > 1)
+            if (categoryOptions.Length > 1 && !dedicatedWeaponOptionVisible)
             {
                 Status = $"Multiple {requestedCategory} category options appeared in {vendorName}'s dialogue. Refusing to guess. Options: {string.Join(" | ", categoryOptions.Select(x => x.entry))}";
                 log.Warning("Ambiguous {Category} category menu for {VendorName}, item {ItemId}.",
@@ -477,153 +521,139 @@ internal sealed unsafe class VendorShopOpener
                 return;
             }
 
-            if (categoryOptions.Length == 1)
+            // A plain Weapons entry can be an intermediate NPC category, but it is
+            // never latched as the final weapon route. The exact item-level option
+            // must be selected on a later dialogue page and verified against live offers.
+            if (categoryOptions.Length == 1 && !dedicatedWeaponOptionVisible)
             {
                 var selectedCategory = categoryOptions[0];
-                if (string.Equals(requestedCategory, "Weapons", StringComparison.Ordinal))
-                {
-                    weaponExchangeRouteSelected = true;
-                    log.Information(
-                        "NPC Weapons category route is being selected for requested weapon {ItemId} ({ItemName}) at {VendorName}.",
-                        requestedItemId, requestedItemName, vendorName);
-                }
-
                 TrySelectNpcMenuOption(
                     addon,
                     selectedCategory.entry,
                     selectedCategory.index,
-                    $"NPC {requestedCategory} exchange category");
+                    $"NPC {requestedCategory} intermediate category");
                 return;
             }
-            else
+
+            // Some NPCs reveal a dedicated weapon list after a parent dialogue menu.
+            if (isWeapon)
             {
-                // Some NPCs reveal a dedicated weapon list after the initial Weapons
-                // dialogue option. These menus list weapon names directly instead of
-                // another "Poetics" category, so match the requested localized item
-                // name before trying the older tier-menu route.
-                if (IsWeaponItem(item))
+                if (directWeaponOptions.Length > 1)
                 {
-                    var normalizedRequestedName = NormalizeMenuItemName(item.Name);
-                    var directWeaponOptions = entries
-                        .Select((entry, index) => (entry, index))
-                        .Where(x =>
-                        {
-                            var normalizedEntry = NormalizeMenuItemName(x.entry);
-                            return normalizedRequestedName.Length > 0 &&
-                                   normalizedEntry.Contains(normalizedRequestedName, StringComparison.Ordinal);
-                        })
-                        .ToArray();
+                    Status = $"Multiple weapon dialogue entries match {requestedItemName}. Refusing to guess. Options: {string.Join(" | ", directWeaponOptions.Select(x => x.entry))}";
+                    log.Warning("Ambiguous direct weapon menu entries for item {ItemId} ({ItemName}) at {VendorName}.",
+                        requestedItemId, requestedItemName, vendorName);
+                    return;
+                }
 
-                    if (directWeaponOptions.Length > 1)
-                    {
-                        Status = $"Multiple weapon dialogue entries match {requestedItemName}. Refusing to guess. Options: {string.Join(" | ", directWeaponOptions.Select(x => x.entry))}";
-                        log.Warning("Ambiguous direct weapon menu entries for item {ItemId} ({ItemName}) at {VendorName}.",
-                            requestedItemId, requestedItemName, vendorName);
-                        return;
-                    }
-
-                    if (directWeaponOptions.Length == 1)
-                    {
-                        var chosenWeapon = directWeaponOptions[0];
-                        weaponExchangeRouteSelected = true;
-                        TrySelectNpcMenuOption(
+                if (directWeaponOptions.Length == 1)
+                {
+                    var chosenWeapon = directWeaponOptions[0];
+                    if (TrySelectNpcMenuOption(
                             addon,
                             chosenWeapon.entry,
                             chosenWeapon.index,
-                            $"Exact weapon {requestedItemName} from the NPC's dedicated Weapons list");
-                        return;
+                            $"Exact weapon {requestedItemName} from the NPC's dedicated Weapons list"))
+                    {
+                        weaponExchangeRouteSelected = true;
+                        log.Information(
+                            "Dispatched dedicated NPC weapon list option for item {ItemId} ({ItemName}) at {VendorName}: {MenuOption}.",
+                            requestedItemId, requestedItemName, vendorName, chosenWeapon.entry);
                     }
+                    return;
                 }
+            }
 
-                var poeticsOptions = entries
-                    .Select((entry, index) => (entry, index))
-                    .Where(x => IsPoeticsMenuOption(x.entry))
+            var poeticsOptions = entries
+                .Select((entry, index) => (entry, index))
+                .Where(x => IsPoeticsMenuOption(x.entry))
+                .ToArray();
+
+            if (poeticsOptions.Length == 0)
+            {
+                Status = $"Vendor dialogue detected; waiting for a supported Poetics exchange or category option. Visible options: {string.Join(" | ", entries.Take(8))}";
+            }
+            else
+            {
+                var expectedRole = isWeapon
+                    ? "Weapons"
+                    : IsMagicJobItem(item) ? "DoM" : "DoW";
+
+                var matchingOptions = poeticsOptions
+                    .Where(x => x.entry.Contains(expectedRole, StringComparison.OrdinalIgnoreCase))
+                    .ToArray();
+                var levelSpecificOptions = matchingOptions
+                    .Where(x => ContainsExactNumber(x.entry, item.ItemLevel))
                     .ToArray();
 
-                if (poeticsOptions.Length == 0)
+                (string entry, int index)? selected = null;
+                var selectedDescription = string.Empty;
+                if (levelSpecificOptions.Length == 1)
                 {
-                    Status = $"Vendor dialogue detected; waiting for a supported Poetics exchange or category option. Visible options: {string.Join(" | ", entries.Take(8))}";
+                    selected = levelSpecificOptions[0];
+                    selectedDescription = $"exact {expectedRole} Poetics exchange (iLvl {item.ItemLevel})";
+                }
+                else if (levelSpecificOptions.Length > 1)
+                {
+                    Status = $"Multiple {expectedRole} Poetics routes match iLvl {item.ItemLevel} for {requestedItemName}. Refusing to guess. Options: {string.Join(" | ", levelSpecificOptions.Select(x => x.entry))}";
+                    log.Warning("Ambiguous Poetics vendor menu for {ItemName} (iLvl {ItemLevel}, role {Role}).",
+                        requestedItemName, item.ItemLevel, expectedRole);
+                    return;
+                }
+                else if (item.EquipLevel == 50 &&
+                         matchingOptions.Length == 1 &&
+                         !ContainsExplicitItemLevel(matchingOptions[0].entry))
+                {
+                    selected = matchingOptions[0];
+                    selectedDescription = $"{expectedRole} Poetics exchange";
                 }
                 else
                 {
-                    var isWeapon = IsWeaponItem(item);
-                    var expectedRole = isWeapon
-                        ? "Weapons"
-                        : IsMagicJobItem(item) ? "DoM" : "DoW";
-
-                    var matchingOptions = poeticsOptions
-                        .Where(x => x.entry.Contains(expectedRole, StringComparison.OrdinalIgnoreCase))
+                    var genericExchangeOptions = poeticsOptions
+                        .Where(x => IsGenericPoeticsMenuOption(x.entry))
                         .ToArray();
-                    var levelSpecificOptions = matchingOptions
-                        .Where(x => ContainsExactNumber(x.entry, item.ItemLevel))
-                        .ToArray();
-
-                    (string entry, int index)? selected = null;
-                    var selectedDescription = string.Empty;
-                    if (levelSpecificOptions.Length == 1)
+                    if (genericExchangeOptions.Length == 1)
                     {
-                        selected = levelSpecificOptions[0];
-                        selectedDescription = $"exact {expectedRole} Poetics exchange (iLvl {item.ItemLevel})";
-                    }
-                    else if (levelSpecificOptions.Length > 1)
-                    {
-                        Status = $"Multiple {expectedRole} Poetics routes match iLvl {item.ItemLevel} for {requestedItemName}. Refusing to guess. Options: {string.Join(" | ", levelSpecificOptions.Select(x => x.entry))}";
-                        log.Warning("Ambiguous Poetics vendor menu for {ItemName} (iLvl {ItemLevel}, role {Role}).",
-                            requestedItemName, item.ItemLevel, expectedRole);
-                        return;
-                    }
-                    else if (item.EquipLevel == 50 &&
-                             matchingOptions.Length == 1 &&
-                             !ContainsExplicitItemLevel(matchingOptions[0].entry))
-                    {
-                        selected = matchingOptions[0];
-                        selectedDescription = $"{expectedRole} Poetics exchange";
+                        selected = genericExchangeOptions[0];
+                        selectedDescription = "intermediate Poetics exchange menu";
                     }
                     else
                     {
-                        // A generic parent option may reveal the category menu on the
-                        // next Tick. It is selected only when it is the unique candidate.
-                        var genericExchangeOptions = poeticsOptions
-                            .Where(x => IsGenericPoeticsMenuOption(x.entry))
-                            .ToArray();
-                        if (genericExchangeOptions.Length == 1)
-                        {
-                            selected = genericExchangeOptions[0];
-                            selectedDescription = "intermediate Poetics exchange menu";
-                        }
-                        else
-                        {
-                            var visible = matchingOptions.Length == 0
-                                ? poeticsOptions.Select(x => x.entry)
-                                : matchingOptions.Select(x => x.entry);
-                            Status = genericExchangeOptions.Length > 1
-                                ? $"Multiple generic Poetics exchange entries appeared for {requestedItemName}. Refusing to guess. Options: {string.Join(" | ", genericExchangeOptions.Select(x => x.entry))}"
-                                : $"No exact {expectedRole} Poetics route for {requestedItemName} (iLvl {item.ItemLevel}). Refusing to select a legacy or ambiguous offer. Matching options: {string.Join(" | ", visible)}";
-                            log.Warning(
-                                "No unique Poetics vendor route for {ItemName} (iLvl {ItemLevel}, role {Role}); generic route count {GenericCount}.",
-                                requestedItemName, item.ItemLevel, expectedRole, genericExchangeOptions.Length);
-                            return;
-                        }
-                    }
-
-                    if (selected.HasValue)
-                    {
-                        var chosen = selected.Value;
-                        if (isWeapon && IsWeaponExchangeMenuOption(chosen.entry))
-                        {
-                            weaponExchangeRouteSelected = true;
-                            log.Information(
-                                "NPC Poetics Weapons route is being selected: {MenuOption}. Item {ItemId} ({ItemName}) will be checked against the resulting live shop listing.",
-                                chosen.entry, requestedItemId, requestedItemName);
-                        }
-
-                        TrySelectNpcMenuOption(
-                            addon,
-                            chosen.entry,
-                            chosen.index,
-                            $"{selectedDescription}: {chosen.entry}");
+                        var visible = matchingOptions.Length == 0
+                            ? poeticsOptions.Select(x => x.entry)
+                            : matchingOptions.Select(x => x.entry);
+                        Status = genericExchangeOptions.Length > 1
+                            ? $"Multiple generic Poetics exchange entries appeared for {requestedItemName}. Refusing to guess. Options: {string.Join(" | ", genericExchangeOptions.Select(x => x.entry))}"
+                            : $"No exact {expectedRole} Poetics route for {requestedItemName} (iLvl {item.ItemLevel}). Refusing to select a legacy or ambiguous offer. Matching options: {string.Join(" | ", visible)}";
+                        log.Warning(
+                            "No unique Poetics vendor route for {ItemName} (iLvl {ItemLevel}, role {Role}); generic route count {GenericCount}.",
+                            requestedItemName, item.ItemLevel, expectedRole, genericExchangeOptions.Length);
                         return;
                     }
+                }
+
+                if (selected.HasValue)
+                {
+                    var chosen = selected.Value;
+                    var dedicatedWeaponRoute =
+                        isWeapon &&
+                        IsWeaponExchangeMenuOption(chosen.entry) &&
+                        (ContainsExactNumber(chosen.entry, item.ItemLevel) ||
+                         (item.EquipLevel == 50 && !ContainsExplicitItemLevel(chosen.entry)));
+
+                    var callbackAccepted = TrySelectNpcMenuOption(
+                        addon,
+                        chosen.entry,
+                        chosen.index,
+                        $"{selectedDescription}: {chosen.entry}");
+                    if (dedicatedWeaponRoute && callbackAccepted)
+                    {
+                        weaponExchangeRouteSelected = true;
+                        log.Information(
+                            "Dispatched dedicated NPC Poetics Weapons route for item {ItemId} ({ItemName}) at {VendorName}: {MenuOption}. The resulting shop must contain the exact Item ID.",
+                            requestedItemId, requestedItemName, vendorName, chosen.entry);
+                    }
+                    return;
                 }
             }
         }
@@ -687,13 +717,13 @@ internal sealed unsafe class VendorShopOpener
         log.Information("Vendor shop opener stopped: {Reason}", reason);
     }
 
-    private void TrySelectNpcMenuOption(nint addonAddress, string entry, int index, string description)
+    private bool TrySelectNpcMenuOption(nint addonAddress, string entry, int index, string description)
     {
         var now = DateTime.UtcNow;
         if (shopReader.HasVisibleExchangeWindow && !shopReader.IsShopOpen)
         {
             Status = $"The native exchange window is visible while the NPC menu remains on screen. Waiting for its offer data instead of sending another dialogue callback. Reader: {shopReader.Status}";
-            return;
+            return false;
         }
 
         if (!string.Equals(entry, lastSelectedMenu, StringComparison.Ordinal))
@@ -707,14 +737,14 @@ internal sealed unsafe class VendorShopOpener
         {
             Status =
                 $"NPC menu option '{entry}' is still visible after {menuSelectionAttempts} selection attempts. The game has not advanced to the exchange shop; automatic re-interaction is paused to avoid reopening the same dialogue endlessly.";
-            return;
+            return false;
         }
 
         if (now < nextMenuSelectionRetryUtc)
         {
             Status =
                 $"Waiting for the NPC to advance after selecting '{entry}' ({menuSelectionAttempts}/{MaximumNpcMenuSelectionAttempts} attempts sent)...";
-            return;
+            return false;
         }
 
         var callbackAccepted = FireMenu(addonAddress, index);
@@ -726,9 +756,9 @@ internal sealed unsafe class VendorShopOpener
             : $"NPC menu callback was not acknowledged for {description} (attempt {menuSelectionAttempts}/{MaximumNpcMenuSelectionAttempts}). Will retry only if the same menu remains visible.";
 
         log.Information(
-            "NPC menu selection dispatched for {VendorName}: {MenuOption} (option index {OptionIndex}), attempt {Attempt}/{MaximumAttempts}, callback accepted={CallbackAccepted}, route={Route}.",
-            vendorName, entry, index, menuSelectionAttempts, MaximumNpcMenuSelectionAttempts, callbackAccepted,
-            weaponExchangeRouteSelected ? "Weapons" : "standard exchange");
+            "NPC menu selection dispatched for {VendorName}: {MenuOption} (option index {OptionIndex}), attempt {Attempt}/{MaximumAttempts}, callback accepted={CallbackAccepted}.",
+            vendorName, entry, index, menuSelectionAttempts, MaximumNpcMenuSelectionAttempts, callbackAccepted);
+        return callbackAccepted;
     }
 
     private static bool ContainsExactNumber(string text, int number)
