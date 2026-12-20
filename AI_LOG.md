@@ -894,3 +894,15 @@
 - Testing: <https://github.com/sif941025/PoeticsFactory/releases/tag/testing-v0.0.86> — ZIP <https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.86/poetics-factory-latest.zip>.
 - Custom repository and SIF Shifts website were updated to `0.0.86.0`; mirror verification / Pages deployment pending at the time of this entry.
 - Still pending: in-game verification of the full cycle with a configured 1,000-Poetics threshold, checked missing gear, partial purchases, successful resume and next threshold handoff. Do not equate CI success with live-client behavior.
+
+
+### 2026-12-20 — v0.0.87 dedicated weapon NPC route correction
+
+- User supplied an in-game screenshot from Hismena in Idyllshire while the Shire (level 60 / iLvl 270) weapon route was requested. The native Currency Exchange window displayed the default Weapons tab but "No items are available for exchange." The user reports the plugin appears to use the current page rather than closing it and reopening the NPC dialogue to select the dedicated Weapons exchange option.
+- External game vendor reference confirms Hismena's actual dialogue includes separate "Allagan Tomestones of Poetics (IL 270 Weapons)" and corresponding DoW/DoM item-level routes, and the IL270 Weapons live offer list includes Shire weapons. The dedicated NPC dialogue entry is distinct from simply viewing the generic Currency Exchange Weapons tab.
+- Source review of `VendorShopOpener.Tick` found a risky route latch: the short generic NPC category option "Weapons" set `weaponExchangeRouteSelected = true` before the game had confirmed that the level-specific weapon route was selected. The state machine could then retain an empty default Currency Exchange page. The parser also prioritized simple category options before a dedicated item-level Weapons entry when both appeared in the menu.
+- v0.0.87 changes the selection priority: direct exact weapon-name entries and exact `Poetics (iLvl N Weapons)` options are preferred over a generic Weapons category. A generic Weapons category is now treated only as an intermediate dialogue step and does not set the route latch.
+- If a parsed Currency Exchange Weapons page does not contain the exact requested weapon Item ID, the plugin closes the page and returns to the NPC dialogue even if a stale NPC menu is visible or an earlier generic callback was dispatched. Exact target Item ID presence remains mandatory before purchase.
+- `TrySelectNpcMenuOption` now returns the native callback acknowledgement so the dedicated route latch is only set after the dedicated weapon menu option dispatch was accepted. The live offer match remains the final readiness check.
+- Applies generically to all five supported Poetics tiers: Ironworks iLvl 130, Shire iLvl 270, Scaevan iLvl 400, Cryptlurker iLvl 530 and Credendum iLvl 660.
+- Branch: `beta/poetics-factory-v0.0.87`; in-game validation pending. Do not claim game-side fix until the exact requested Item ID appears in Hismena's live weapons offer list and purchase verification succeeds.
