@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.ClientState.Party;
 using Dalamud.Game.Command;
@@ -32,6 +33,20 @@ public sealed class Plugin : IDalamudPlugin
     private readonly SkippyIntegration skippyIntegration;
     private readonly MainWindow mainWindow;
     private DateTime nextDependencyRefreshUtc = DateTime.MinValue;
+    private DateTime nextCoreUpdateUtc = DateTime.MinValue;
+    private DateTime nextStylistUpdateUtc = DateTime.MinValue;
+    private DateTime nextSkippyUpdateUtc = DateTime.MinValue;
+    private DateTime nextFrameworkRetryUtc = DateTime.MinValue;
+    private DateTime nextSlowUpdateDiagnosticUtc = DateTime.MinValue;
+
+    // Non-rendering integrations are state-machine driven; 10 Hz is sufficient for
+    // duty transitions and native UI work, while ready-check and purchase controllers
+    // keep their own finer retry timers. Optional IPC integrations are polled slower.
+    private static readonly TimeSpan CoreUpdateInterval = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan StylistUpdateInterval = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan SkippyUpdateInterval = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan FrameworkExceptionBackoff = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan SlowUpdateDiagnosticCooldown = TimeSpan.FromSeconds(10);
 
     public string Name => "Poetics Factory";
 
@@ -215,24 +230,94 @@ public sealed class Plugin : IDalamudPlugin
     private void OnFrameworkUpdate(IFramework framework)
     {
         var now = DateTime.UtcNow;
-        if (now >= nextDependencyRefreshUtc)
-        {
-            dependencies.Refresh();
-            stylist.RefreshStatus();
-            nextDependencyRefreshUtc = now.AddSeconds(3);
-        }
+        if (now < nextFrameworkRetryUtc)
+            return;
 
-        poeticsBalance.Update(clientState.IsLoggedIn);
-        exchangeProfiles.RefreshInventory(clientState.IsLoggedIn);
-        exchangeProfiles.RefreshExchangeShop();
-        exchangeProfiles.TickVendorTravel();
-        exchangeProfiles.TickVendorShopOpener();
-        exchangeProfiles.TickAutomaticPurchase();
-        exchangeProfiles.TickGearExchangeWorkflow();
-        stylist.Update();
-        skippyIntegration.Update(clientState.IsLoggedIn, condition[ConditionFlag.BoundByDuty]);
-        dependencies.TickVnav();
-        automation.Update();
+        try
+        {
+            if (now >= nextDependencyRefreshUtc)
+            {
+                dependencies.Refresh();
+                stylist.RefreshStatus();
+                nextDependencyRefreshUtc = now.AddSeconds(3);
+            }
+
+            // These readers already have internal 750 ms / 2 s caches.
+            poeticsBalance.Update(clientState.IsLoggedIn);
+            exchangeProfiles.RefreshInventory(clientState.IsLoggedIn);
+
+            if (now >= nextCoreUpdateUtc)
+            {
+                nextCoreUpdateUtc = now.Add(CoreUpdateInterval);
+                var updateStarted = Stopwatch.GetTimestamp();
+
+                exchangeProfiles.RefreshExchangeShop();
+                exchangeProfiles.TickVendorTravel();
+                exchangeProfiles.TickVendorShopOpener();
+                exchangeProfiles.TickAutomaticPurchase();
+                exchangeProfiles.TickGearExchangeWorkflow();
+                dependencies.TickVnav();
+                automation.Update();
+
+                var elapsed = Stopwatch.GetElapsedTime(updateStarted);
+                if (elapsed >= TimeSpan.FromMilliseconds(80) &&
+                    now >= nextSlowUpdateDiagnosticUtc)
+                {
+                    nextSlowUpdateDiagnosticUtc = now.Add(SlowUpdateDiagnosticCooldown);
+                    log.Warning(
+                        "Poetics Factory's 10 Hz game-state update took {ElapsedMs:F1} ms. Duty={InDuty}; automation={AutomationStatus}; exchange={ExchangeStatus}.",
+                        elapsed.TotalMilliseconds,
+                        condition[ConditionFlag.BoundByDuty],
+                        automation.Status,
+                        exchangeProfiles.GearWorkflowStatus);
+                }
+            }
+
+            if (now >= nextStylistUpdateUtc)
+            {
+                nextStylistUpdateUtc = now.Add(StylistUpdateInterval);
+                stylist.Update();
+            }
+
+            if (now >= nextSkippyUpdateUtc)
+            {
+                nextSkippyUpdateUtc = now.Add(SkippyUpdateInterval);
+                skippyIntegration.Update(clientState.IsLoggedIn, condition[ConditionFlag.BoundByDuty]);
+            }
+        }
+        catch (Exception ex)
+        {
+            // Never let an unexpected managed exception keep a movement/combat lease
+            // or an automatic purchase queue running. Back off before retrying the
+            // framework loop, and restore integrations best-effort.
+            nextFrameworkRetryUtc = DateTime.UtcNow.Add(FrameworkExceptionBackoff);
+            log.Error(ex,
+                "Unexpected exception in Poetics Factory framework update. Automation and exchange are being stopped for safety; retrying the update loop after {BackoffSeconds}s.");
+
+            try { automation.Stop("Safety stop: an unexpected Poetics Factory update error occurred. Check Dalamud.log before restarting."); }
+            catch (Exception cleanupException) { log.Error(cleanupException, "Could not stop automation after a framework update error."); }
+
+            try { exchangeProfiles.StopGearExchangeWorkflow("Safety stop after an unexpected framework update error."); }
+            catch (Exception cleanupException) { log.Error(cleanupException, "Could not stop the gear exchange workflow after a framework update error."); }
+
+            try { exchangeProfiles.StopAutomaticPurchase("Safety stop after an unexpected framework update error."); }
+            catch (Exception cleanupException) { log.Error(cleanupException, "Could not stop automatic purchasing after a framework update error."); }
+
+            try { exchangeProfiles.StopVendorTravel(); }
+            catch (Exception cleanupException) { log.Error(cleanupException, "Could not stop vendor travel after a framework update error."); }
+
+            try { exchangeProfiles.StopVendorShopOpener(); }
+            catch (Exception cleanupException) { log.Error(cleanupException, "Could not stop the vendor shop opener after a framework update error."); }
+
+            try { dependencies.RequestStopVnav(); }
+            catch (Exception cleanupException) { log.Error(cleanupException, "Could not request VNAV stop after a framework update error."); }
+
+            try { dependencies.RestoreCombat(); }
+            catch (Exception cleanupException) { log.Error(cleanupException, "Could not restore BossMod after a framework update error."); }
+
+            try { dependencies.EndTextAdvanceControl(); }
+            catch (Exception cleanupException) { log.Error(cleanupException, "Could not release TextAdvance control after a framework update error."); }
+        }
     }
 
     /// <summary>
