@@ -134,6 +134,18 @@ internal sealed unsafe class ExchangeProfileManager
     public int PlannedVendorCount => configuration.ExchangeProfiles
         .Count(x => x.Items.Any(i => i.ItemId > 0 && i.Enabled));
 
+    /// <summary>
+    /// True when at least one checked item in the built-in Poetics vendor profiles
+    /// is still missing. Threshold farming must not stop for an empty/already-owned plan.
+    /// </summary>
+    public bool HasMissingSelectedGear => Profiles
+        .Where(profile => profile.IsBuiltInPreset &&
+                          profile.CurrencyItemId == PoeticsVendorCatalog.CurrencyItemId)
+        .SelectMany(profile => profile.Items)
+        .Any(entry => entry.Enabled &&
+                      IsSupportedPoeticsEntry(entry) &&
+                      GetMissingCount(entry) > 0);
+
     private const uint ProtectedAdaptiveLevelingGearItemId = 52439;
 
     private static bool IsProtectedAdaptiveLevelingGear(uint itemId) =>
