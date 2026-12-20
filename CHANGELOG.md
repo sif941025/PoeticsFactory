@@ -1,3 +1,9 @@
+## [0.0.87] - 2026-12-20 (Public Beta)
+
+- Prefer the exact item-level NPC Weapons dialogue option over a generic "Weapons" menu entry for all supported Poetics vendor tiers. A generic category is treated only as an intermediate menu and never marks the dedicated route as selected.
+- Reject the default/empty Currency Exchange Weapons page when the exact requested weapon Item ID is not in the live offers. Close the page and return to NPC dialogue instead of waiting on or accepting the wrong shop.
+- Mark a dedicated NPC weapon route only after its NPC callback is actually dispatched; the exact requested Item ID must still appear in live offers before the shop is accepted and purchasing can proceed.
+
 ## [0.0.86] - 2026-12-20 (Public Beta)
 
 - Fix threshold suppression persisting across successful gear exchanges when the remaining Poetics balance stayed at or above the configured trigger. Every resumed farming run now begins a fresh threshold cycle, and successful exchanges re-arm the threshold unconditionally.
