@@ -1,20 +1,21 @@
-# Poetics Factory v0.0.85 Beta
+# Poetics Factory v0.0.86 Beta
 
-## Make Party Finder Commence confirmation more resilient
+## Fix the repeatable Poetics farming / gear exchange cycle
 
-- Start the Duty Finder retry timer only after a native Commence click was successfully dispatched. Addon loading, a disabled button, Skippy preparation or an unavailable native button event no longer consumes the confirmation retry window.
-- Extend the fast retry phase to 15 seconds and 30 successful native click dispatches.
-- When the fast retry phase is exhausted, continue attempting confirmation once per second while the live Commence prompt remains available. The plugin no longer gives up automatic confirmation after five seconds while the prompt is still open.
-- Detect a visible native `ContentsFinderConfirm` prompt directly as an additional trigger, even when the Duty Finder queue-state flags have not yet synchronized. The visible addon is still validated for readiness and button interactivity before dispatch.
-- Keep checking Duty Finder queue state and the actual duty area transition as the only success signals; dispatching a click is not treated as acceptance.
-- Rate-limit repeated warnings when the native Commence ButtonClick event is missing or ambiguous, so logs remain useful during retries.
+- Re-arm the configured Poetics threshold after a successful gear exchange, even when the remaining currency balance is still above the configured threshold. Starting a new farming run also starts a fresh threshold cycle.
+- The threshold handoff now checks whether at least one enabled, supported Poetics gear target is still missing from inventory. If the selected gear plan is already complete, farming continues instead of repeatedly traveling to vendors for an empty purchase.
+- The Overview tab now shows the effective next exchange threshold. When a shortfall-recovery threshold temporarily exceeds the configured value, both values are shown so a player can see why the next exchange is waiting.
+- Keep the v0.0.84 shortfall-recovery logic: resume the previous farming mode and retry the remaining checked gear at a safe threshold.
+- Keep the v0.0.85 direct native Commence prompt detection and persistent Party Finder retries.
 
-## Preserved behavior
+## Expected cycle
 
-- v0.0.84 partial-exchange Poetics shortfall recovery.
-- v0.0.83 missing-item-aware NPC routing and VNAV-assisted vendor reopening.
-- Existing Skippy public-duty safety gate and BossMod movement safeguards.
+1. Farm The Porta Decumana until the effective Poetics threshold is reached.
+2. Finish the current duty and stop queueing.
+3. Exchange enabled gear that is still missing.
+4. Resume the previous farming mode after the exchange finishes.
+5. Repeat only while enabled Poetics gear remains missing.
 
 ## Validation
 
-Windows .NET 10 / Dalamud API 15 Beta and Testing builds must pass. In-game test: allow a Party Finder Commence prompt to appear, verify that automatic confirmation continues until queue state becomes Accepted or duty entry begins, and verify that click dispatch alone is never reported as acceptance.
+Windows .NET 10 / Dalamud API 15 Beta and Testing builds must pass. In-game test: with a 1,000 threshold and missing selected gear, confirm farming stops at/above 1,000, purchases checked missing gear, resumes farming, and starts a new cycle when the next exchange threshold is reached. Also verify that no empty vendor trip occurs after all selected items are owned.
