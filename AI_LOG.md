@@ -4,7 +4,7 @@
 > 新對話接手本專案時，必須先讀完本檔，再檢查 GitHub 上的最新分支、Commit、PR、CI 與 Release；不可只依賴聊天摘要。
 >
 > Canonical path: `main/AI_LOG.md`
-> Last updated: **2026-12-17 (Asia/Taipei)**
+> Last updated: **2026-12-20 (Asia/Taipei)**
 
 ---
 
@@ -882,3 +882,15 @@
 - The confirmation routine still validates addon readiness, visibility, button enabled state, Skippy public-party safety and the native ButtonClick event. Only the Duty Finder `Accepted` state or actual duty-area transition is considered success.
 - Retry timing now starts only after the first successful native click dispatch. The fast phase lasts up to 15 seconds / 30 dispatches; after that, one-second retries continue while the prompt remains available. Missing/ambiguous native event warnings are throttled to once per five seconds.
 - Branch: `beta/poetics-factory-v0.0.85`. Build and game-client validation pending. User reported a real Duty Finder penalty after a Commence prompt was not automatically accepted; the latest version is intended to prevent the previous early retry exhaustion and state-trigger gap.
+
+
+### 2026-12-20 — v0.0.86 implementation and release verification
+
+- Final source changes on `beta/poetics-factory-v0.0.86` include the threshold-cycle fix, the missing-selected-gear predicate, and Overview diagnostics for both the effective retry threshold and whether selected gear remains missing.
+- Relevant commits: controller logic `02962f4a60545bb047646bfbf2c2b0222cbaa9b1`; manager predicate `5ba85a8d4ebf03bc9fefaa1b4112dbf6614ccaa9`; Overview UI `96410dab88b7e5df225cfabac70c1be3a6c783eb`; version / release workflow head `c84b11e334098e12531af24ac2404cfa2c525b71`.
+- GitHub Actions Beta run `50618893607`: **success**, .NET 10 / Dalamud API 15 build, package-version verification, artifact upload and Beta release upload completed.
+- GitHub Actions Testing run `50618893610`: **success**, restore, build, DLL/manifest version check, ZIP package and Testing release completed.
+- Public Beta: <https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.86> — ZIP <https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.86/poetics-factory-latest.zip>.
+- Testing: <https://github.com/sif941025/PoeticsFactory/releases/tag/testing-v0.0.86> — ZIP <https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.86/poetics-factory-latest.zip>.
+- Custom repository and SIF Shifts website were updated to `0.0.86.0`; mirror verification / Pages deployment pending at the time of this entry.
+- Still pending: in-game verification of the full cycle with a configured 1,000-Poetics threshold, checked missing gear, partial purchases, successful resume and next threshold handoff. Do not equate CI success with live-client behavior.
