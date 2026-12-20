@@ -863,3 +863,13 @@
 - The recording also shows the preceding run stopped with `Cihanti is 6.9 yalms away`. The old between-item recovery in `TickAutomaticPurchase` called `VendorShopOpener.TryStart` directly after the native shop closed, which fails beyond the 4-yalm interaction range. It now restarts `VendorNavigationController` for the next queued item, waits through navigation/approach/shop opening, and then resumes the same purchase queue.
 - v0.0.82's native Currency Exchange visibility lock, 400 ms cache-transition check, stale InclusionShop protection and exact target Item ID purchase gate are retained.
 - CI and live-client testing pending. Verify armor-only plan with an owned weapon, mixed weapon+armor order, and between-purchase reopen when farther than 4 yalms.
+
+
+### 2026-12-20 — v0.0.84 resume the previous farm after an exchange currency shortfall
+
+- The user's in-game v0.0.83 test confirmed that the NPC route and item exchange now succeed, but a later selected item can still fail when the current balance is too low. The captured status was: purchase sequence stopped at Cihanti; the next item needed 345 Poetics, with 85 spendable after reserve. The main automation status then remained paused instead of queueing another duty.
+- Source review traced the missing recovery to `DutyAutomationController.Update`: the `resumeAfterGearExchange` handoff only resumed when the workflow outcome was `Completed` or `NoWork`. A verified currency shortfall is represented as `Failed` with `RequiredCurrencyShortfall > 0`, so the code fell through to the permanent paused status.
+- v0.0.84 adds a shortfall-specific recovery branch for threshold-triggered exchanges. It refreshes the live balance, chooses a retry threshold equal to the greater of the configured threshold and current balance plus the exact shortfall, and resumes the previously active farming mode (NPC Duty Support or Party Duty Finder). Once that retry threshold is reached, the normal threshold handoff starts another gear exchange pass.
+- The retry threshold is transient and cleared on a later stop/successful handoff. If the balance cannot be read, the configured threshold is disabled, or the target would exceed the 2,000 Poetics cap, the plugin remains paused with a diagnostic rather than silently looping.
+- This recovery applies to the threshold-farming handoff. Manual gear-only exchanges remain manual; Intelligent Leveling already has its own shortfall-to-Poetics-farming path.
+- Branch: `beta/poetics-factory-v0.0.84`. Build and in-game verification pending. Test a partially affordable selected gear plan, verify the previous farm mode re-queues, then confirm the remaining exchange starts again once the retry target is reached.
