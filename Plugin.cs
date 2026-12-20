@@ -292,7 +292,8 @@ public sealed class Plugin : IDalamudPlugin
             // framework loop, and restore integrations best-effort.
             nextFrameworkRetryUtc = DateTime.UtcNow.Add(FrameworkExceptionBackoff);
             log.Error(ex,
-                "Unexpected exception in Poetics Factory framework update. Automation and exchange are being stopped for safety; retrying the update loop after {BackoffSeconds}s.");
+                "Unexpected exception in Poetics Factory framework update. Automation and exchange are being stopped for safety; retrying the update loop after {BackoffSeconds}s.",
+                FrameworkExceptionBackoff.TotalSeconds);
 
             try { automation.Stop("Safety stop: an unexpected Poetics Factory update error occurred. Check Dalamud.log before restarting."); }
             catch (Exception cleanupException) { log.Error(cleanupException, "Could not stop automation after a framework update error."); }
