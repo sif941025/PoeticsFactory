@@ -5,6 +5,7 @@
 - Start the Duty Finder retry timer only after a native Commence click was successfully dispatched. Addon loading, a disabled button, Skippy preparation or an unavailable native button event no longer consumes the confirmation retry window.
 - Extend the fast retry phase to 15 seconds and 30 successful native click dispatches.
 - When the fast retry phase is exhausted, continue attempting confirmation once per second while the live Commence prompt remains available. The plugin no longer gives up automatic confirmation after five seconds while the prompt is still open.
+- Detect a visible native `ContentsFinderConfirm` prompt directly as an additional trigger, even when the Duty Finder queue-state flags have not yet synchronized. The visible addon is still validated for readiness and button interactivity before dispatch.
 - Keep checking Duty Finder queue state and the actual duty area transition as the only success signals; dispatching a click is not treated as acceptance.
 - Rate-limit repeated warnings when the native Commence ButtonClick event is missing or ambiguous, so logs remain useful during retries.
 
