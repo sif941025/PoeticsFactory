@@ -1,3 +1,10 @@
+## [0.0.84] - 2026-12-20 (Public Beta)
+
+- When a threshold-triggered multi-vendor gear exchange partially succeeds and then stops due to insufficient spendable Poetics, automatically resume the previous farming mode instead of leaving automation paused.
+- Refresh the currency balance and calculate a retry threshold that covers both the configured Poetics purchase threshold and the exact remaining shortfall, including the configured reserve. This prevents immediate vendor retry loops when the balance is still above the normal threshold.
+- Re-enter the normal threshold handoff after enough Poetics have been farmed, allowing the remaining selected gear to be purchased in a later exchange pass.
+- Keep farming paused with a clear diagnostic if the balance cannot be verified or the required retry target exceeds the 2,000 Poetics cap.
+
 ## [0.0.83] - 2026-12-20 (Public Beta)
 
 - Choose the vendor NPC dialogue route from the first enabled item that is actually missing, using the same Weapons → Armor → Accessories priority as the purchase queue. Already-owned weapons can no longer force an armor-only plan into the NPC's Weapons route.
