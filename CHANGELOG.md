@@ -1,3 +1,9 @@
+## [0.0.86] - 2026-12-20 (Public Beta)
+
+- Fix threshold suppression persisting across successful gear exchanges when the remaining Poetics balance stayed at or above the configured trigger. Every resumed farming run now begins a fresh threshold cycle, and successful exchanges re-arm the threshold unconditionally.
+- Gate automatic threshold handoff on the existence of at least one enabled, supported Poetics gear item that is still missing from inventory. Once the selected gear plan is complete, farming can continue without repeated empty vendor trips.
+- Show the effective next exchange threshold in the Overview tab. When a currency-shortfall recovery threshold is higher than the configured purchase value, display both values rather than implying the configured threshold is the only active trigger.
+
 ## [0.0.85] - 2026-12-20 (Public Beta)
 
 - Start the Party Finder Commence retry timer only after the native ButtonClick event has actually been dispatched. Addon loading, a disabled button, Skippy readiness and missing native event data no longer consume the confirmation time budget.
