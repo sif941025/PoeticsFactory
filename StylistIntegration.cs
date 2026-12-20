@@ -14,6 +14,7 @@ internal sealed class StylistIntegration
     private readonly IPluginLog log;
     private readonly ICallGateSubscriber<bool> isBusy;
     private DateTime requestedAtUtc = DateTime.MinValue;
+    private DateTime nextBusyStatusPollUtc = DateTime.MinValue;
     private bool updateRequested;
     private bool observedBusy;
 
@@ -67,6 +68,7 @@ internal sealed class StylistIntegration
         {
             commandManager.ProcessCommand("/stylist all");
             requestedAtUtc = DateTime.UtcNow;
+            nextBusyStatusPollUtc = DateTime.MinValue;
             observedBusy = false;
             updateRequested = true;
             Status = "Stylist update requested — checking gearsets...";
@@ -89,9 +91,14 @@ internal sealed class StylistIntegration
             return;
 
         var now = DateTime.UtcNow;
+        if (now < nextBusyStatusPollUtc)
+            return;
+        nextBusyStatusPollUtc = now.AddMilliseconds(500);
+
         if (now - requestedAtUtc > TimeSpan.FromMinutes(2))
         {
             updateRequested = false;
+            nextBusyStatusPollUtc = DateTime.MinValue;
             Status = "Stylist status timed out. Check Stylist and Dalamud logs.";
             log.Warning("Stylist update status timed out after 2 minutes.");
             return;
@@ -110,6 +117,7 @@ internal sealed class StylistIntegration
             if (observedBusy || now - requestedAtUtc >= TimeSpan.FromSeconds(2))
             {
                 updateRequested = false;
+                nextBusyStatusPollUtc = DateTime.MinValue;
                 Status = observedBusy
                     ? "Stylist finished updating gearsets."
                     : "Stylist command completed — no pending work was reported.";
@@ -119,6 +127,7 @@ internal sealed class StylistIntegration
         catch (Exception ex)
         {
             updateRequested = false;
+            nextBusyStatusPollUtc = DateTime.MinValue;
             Status = "Stylist IPC failed while checking update status.";
             log.Warning(ex, "Stylist IsBusy IPC failed.");
         }
