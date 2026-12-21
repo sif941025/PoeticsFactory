@@ -3,14 +3,14 @@ name: Publish Poetics Factory Beta
 on:
   push:
     branches:
-      - beta/poetics-factory-v0.0.90
+      - beta/poetics-factory-v0.0.91
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: poetics-factory-beta-v0.0.90
+  group: poetics-factory-beta-v0.0.91
   cancel-in-progress: false
 
 jobs:
@@ -62,18 +62,18 @@ jobs:
       - name: Upload beta package artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.90-Beta
+          name: PoeticsFactory-v0.0.91-Beta
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
       - name: Publish public Beta release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: beta-v0.0.90
-          name: Poetics Factory v0.0.90 Beta
+          tag_name: beta-v0.0.91
+          name: Poetics Factory v0.0.91 Beta
           target_commitish: ${{ github.sha }}
           body: |
-            # Poetics Factory v0.0.90 Beta
+            # Poetics Factory v0.0.91 Beta
 
             Public beta release for players installing through the SIF Shifts Dalamud custom repository.
 
@@ -89,6 +89,7 @@ jobs:
             - Automatically resume the previous farming mode when no selected gear remains, all vendors have been checked for the current pass, or a vendor transfer has been deferred after bounded Lifestream retries; do not leave the farming loop paused for currency / offer exhaustion.
             - Check Lifestream.IsBusy before teleporting and retry busy / rejected Lifestream transfers every five seconds, up to eight attempts / one minute, before deferring the remaining vendor route to the next Poetics cycle.
             - If a currency-shortfall retry target exceeds the 2,000 cap, still resume farming while suppressing immediate exchange retries rather than remaining permanently paused.
+            - Add Moogle Treasure Trove priority mode: force Party Duty Finder, ignore Poetics thresholds / reserve / gear planning, block automatic and manual gear exchange/purchases, and return any paused gear-exchange farm to Party Duty Finder. Finish an active NPC duty before switching modes.
             - Cache verified BossMod AI settings between phase-gate updates; the 3-second combat preflight still forces fresh verification. Log slow 10 Hz ticks and safely stop automation/exchange/navigation with a 5-second backoff after an unexpected managed framework-update exception.
             - Re-arm the Poetics trigger after successful exchanges and each resumed farming run; interrupt farming only while checked Poetics gear is still missing. Show the effective retry threshold when shortfall recovery raises it above the configured value.
             - Protect the NPC-selected Weapons page from stale InclusionShop state: detect ShopExchangeCurrency visibility changes before the reader cache returns, prioritize the native window while it initializes, and suppress NPC/menu/category actions until its live offers are ready.
