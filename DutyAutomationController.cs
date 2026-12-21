@@ -2084,54 +2084,19 @@ internal sealed unsafe class DutyAutomationController
             if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.Failed &&
                 exchangeProfiles.RequiredCurrencyShortfall > 0)
             {
-                var shortfall = exchangeProfiles.RequiredCurrencyShortfall;
-                poeticsBalance.Update(clientState.IsLoggedIn, force: true);
-                if (!poeticsBalance.Current.HasValue)
-                {
-                    Status = $"Gear exchange needs {shortfall:N0} more Poetics, but the current balance could not be read. Farming remains paused.";
-                    return;
-                }
+                ResumeFarmingAfterDeferredExchange(
+                    $"The next selected item needs {exchangeProfiles.RequiredCurrencyShortfall:N0} more Poetics.",
+                    exchangeProfiles.RequiredCurrencyShortfall);
+                return;
+            }
 
-                var currentPoetics = (long)poeticsBalance.Current.Value;
-                var configuredThreshold = configuration.PoeticsPurchaseThreshold;
-                if (configuredThreshold <= 0)
-                {
-                    Status = $"Gear exchange needs {shortfall:N0} more Poetics, but the automatic purchase threshold is disabled. Set a threshold before resuming farming.";
-                    return;
-                }
-
-                // The retry target must cover both the normal purchase threshold and
-                // the exact currency shortfall (including any configured reserve).
-                // When the reserve keeps the current balance above the normal threshold,
-                // the higher retry target prevents an immediate exchange/retry loop.
-                var retryTarget = Math.Max((long)configuredThreshold, currentPoetics + shortfall);
-                const long poeticsCurrencyCap = 2000;
-                if (retryTarget > poeticsCurrencyCap)
-                {
-                    Status = $"The next selected item needs {shortfall:N0} more Poetics, but the required retry target would exceed the {poeticsCurrencyCap:N0} currency cap. Reduce the selected quantity or Poetics reserve before restarting.";
-                    log.Warning(
-                        "Could not resume farming after an insufficient-currency exchange: retry target {RetryTarget} exceeds the currency cap. Current {Current}, shortfall {Shortfall}.",
-                        retryTarget, currentPoetics, shortfall);
-                    return;
-                }
-
-                poeticsRetryPurchaseThreshold = (int)retryTarget;
-                thresholdTriggerSuppressed = false;
-                var mode = resumeFarmingMode;
-                resumeAfterGearExchange = false;
-                log.Warning(
-                    "Poetics exchange stopped with a verified shortfall of {Shortfall}. Resuming {Mode} farming; the next exchange attempt is gated at {RetryTarget} Poetics.",
-                    shortfall, mode, retryTarget);
-
-                if (!Start(mode))
-                {
-                    Status = $"Poetics short by {shortfall:N0}. Could not resume {mode} farming automatically: {Status}";
-                    log.Warning("Automatic farming resume after a Poetics shortfall failed: {Reason}", Status);
-                }
-                else
-                {
-                    Status = $"Gear exchange paused for {shortfall:N0} more Poetics. Resumed {mode} farming; the selected gear exchange will retry at {retryTarget:N0} Poetics.";
-                }
+            if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.Failed &&
+                (exchangeProfiles.IsDeferredVendorTravelFailure || exchangeProfiles.IsExchangePassExhausted))
+            {
+                var reason = exchangeProfiles.IsDeferredVendorTravelFailure
+                    ? "Lifestream could not complete the next vendor transfer after bounded retries; remaining vendors were deferred."
+                    : "Every configured vendor was checked for this exchange pass; unavailable items were deferred to a later cycle.";
+                ResumeFarmingAfterDeferredExchange(reason, minimumAdditionalPoetics: 100);
                 return;
             }
 
@@ -2484,6 +2449,62 @@ internal sealed unsafe class DutyAutomationController
         QueuePortaDecumana(now);
     }
 
+    private void ResumeFarmingAfterDeferredExchange(string reason, int minimumAdditionalPoetics)
+    {
+        poeticsBalance.Update(clientState.IsLoggedIn, force: true);
+        if (!poeticsBalance.Current.HasValue)
+        {
+            Status = $"{reason} Farming could not resume because the current Poetics balance could not be read safely.";
+            log.Warning("Could not resume farming after a deferred gear exchange because the Poetics balance is unavailable.");
+            return;
+        }
+
+        const long poeticsCurrencyCap = 2000;
+        var currentPoetics = (long)poeticsBalance.Current.Value;
+        var configuredThreshold = configuration.PoeticsPurchaseThreshold;
+        var requestedRetryTarget = Math.Max(
+            (long)configuredThreshold,
+            currentPoetics + Math.Max(1, minimumAdditionalPoetics));
+        var cannotReachHigherRetryTarget =
+            configuredThreshold <= 0 ||
+            currentPoetics >= poeticsCurrencyCap ||
+            requestedRetryTarget > poeticsCurrencyCap;
+
+        poeticsRetryPurchaseThreshold = cannotReachHigherRetryTarget
+            ? 0
+            : (int)requestedRetryTarget;
+        thresholdTriggerSuppressed = false;
+        var mode = resumeFarmingMode;
+        resumeAfterGearExchange = false;
+
+        log.Warning(
+            "Deferring the unfinished gear exchange and resuming {Mode} farming. Reason: {Reason}; current Poetics {Current}; configured threshold {ConfiguredThreshold}; retry target {RetryTarget}; suppress until balance falls below threshold={Suppress}.",
+            mode, reason, currentPoetics, configuredThreshold,
+            cannotReachHigherRetryTarget ? poeticsCurrencyCap : requestedRetryTarget,
+            cannotReachHigherRetryTarget);
+
+        if (!Start(mode))
+        {
+            Status = $"{reason} Could not resume {mode} farming automatically: {Status}";
+            log.Warning("Automatic farming resume after a deferred gear exchange failed: {Reason}", Status);
+            return;
+        }
+
+        // Start() initializes a fresh farming cycle. If the currency is already at
+        // the cap or the next safe retry target cannot be reached, suppress an
+        // immediate vendor retry loop while still allowing the duty farm to continue.
+        if (cannotReachHigherRetryTarget)
+        {
+            poeticsRetryPurchaseThreshold = 0;
+            thresholdTriggerSuppressed = true;
+            Status = $"{reason} Resumed {mode} farming. Automatic exchange retry is held until Poetics falls below the configured trigger because no higher safe retry target is available within the {poeticsCurrencyCap:N0} cap.";
+        }
+        else
+        {
+            Status = $"{reason} Resumed {mode} farming. The remaining selected gear will be retried when Poetics reaches {requestedRetryTarget:N0}.";
+        }
+    }
+
     private void StopFarmingAndStartGearExchange(string reason)
     {
         resumeFarmingMode = activeMode;
@@ -2494,12 +2515,10 @@ internal sealed unsafe class DutyAutomationController
         {
             if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.NoWork)
             {
-                // Avoid silently restarting at the threshold when the Gear planner
-                // has no enabled missing targets. Let the user correct the selection.
-                resumeAfterGearExchange = false;
-                thresholdTriggerSuppressed = false;
-                Status = $"{reason} No checked Poetics gear is missing. Farming is paused; check the Gear planner and start again to retry the exchange.";
-                log.Warning("Poetics threshold reached, but the gear planner contains no checked missing target. Farming remains paused until the selection is corrected.");
+                // No checked items remain missing. Keep the cycle alive: Update()
+                // consumes the NoWork outcome and resumes the previous farming mode.
+                Status = $"{reason} No checked Poetics gear remains missing. Returning to the previous farming mode.";
+                log.Information("Poetics threshold reached with no missing checked gear; resuming the previous farming mode instead of pausing.");
                 return;
             }
 
