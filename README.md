@@ -6,20 +6,23 @@
 
 A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, supporting Party Duty Finder and NPC Duty Support.
 
-**Public Beta:** `v0.0.90` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
-[Download Poetics Factory v0.0.90 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.90/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.90)
+**Public Beta:** `v0.0.91` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
 
-**v0.0.90 reliable farming handoff:** after checked gear is exhausted, no selected items remain, a vendor has no live offers, or Lifestream keeps rejecting a vendor transfer, the previous farming mode resumes automatically. Lifestream busy/rejected teleport requests retry every five seconds up to eight times; any unfinished vendor route is deferred to the next Poetics cycle instead of permanently pausing farming. Currency-shortfall recovery also resumes farming when the next target is beyond the 2,000 cap, with retries suppressed to prevent an immediate loop.
+**v0.0.91 Moogle Treasure Trove priority:** enable the Farming tab toggle to force Party Duty Finder only. Poetics thresholds, reserves and the gear planner are ignored; no automatic gear exchange or purchase can start while enabled. An in-progress exchange is cancelled and a previously paused farm resumes in Party Duty Finder. An NPC Duty Support run already in progress is allowed to finish before switching. Disabling the mode restores the normal Poetics / gear cycle.
 
-**v0.0.90 Gear status clarity:** the Gear tab separates live automation state (including Party Finder queued / waiting for a match) from the previous exchange result, and shows the effective next Poetics trigger. A past insufficient-currency message can no longer be confused with the current farming status.
+[Download Poetics Factory v0.0.91 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.91/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.91)
 
-**v0.0.90 runtime stability:** duty, vendor and purchase state machines now run at 10 Hz instead of every framework frame. BossMod verified settings are cached between state changes, Skippy and Stylist IPC calls are rate-limited, slow ticks are diagnosed, and unexpected managed update exceptions trigger a best-effort safe stop and temporary backoff.
+**v0.0.91 reliable farming handoff:** after checked gear is exhausted, no selected items remain, a vendor has no live offers, or Lifestream keeps rejecting a vendor transfer, the previous farming mode resumes automatically. Lifestream busy/rejected teleport requests retry every five seconds up to eight times; any unfinished vendor route is deferred to the next Poetics cycle instead of permanently pausing farming. Currency-shortfall recovery also resumes farming when the next target is beyond the 2,000 cap, with retries suppressed to prevent an immediate loop.
 
-**v0.0.90 dedicated weapon routing:** prefer the exact NPC dialogue entry for the requested item level (for example, Hismena's IL 270 Weapons option). A generic Weapons tab is rejected unless the exact requested Item ID appears in the live offers; empty pages are closed and the NPC dialogue is retried.
+**v0.0.91 Gear status clarity:** the Gear tab separates live automation state (including Party Finder queued / waiting for a match) from the previous exchange result, and shows the effective next Poetics trigger. A past insufficient-currency message can no longer be confused with the current farming status.
 
-**v0.0.90 repeatable Poetics cycle:** the threshold is re-armed after successful exchanges and when farming restarts. Automatic exchange interrupts farming only while enabled Poetics gear is still missing. The Overview tab displays the effective next trigger when shortfall recovery temporarily raises it.
+**v0.0.91 runtime stability:** duty, vendor and purchase state machines now run at 10 Hz instead of every framework frame. BossMod verified settings are cached between state changes, Skippy and Stylist IPC calls are rate-limited, slow ticks are diagnosed, and unexpected managed update exceptions trigger a best-effort safe stop and temporary backoff.
 
-**v0.0.90 Party Finder Commence recovery:** the plugin detects the visible native Commence prompt even if queue-state flags lag behind. It retries the native click for 15 seconds / 30 successful dispatches, then continues slower retries while the prompt remains open. The retry timer starts only after an actual click dispatch, so addon loading, disabled-button states and unavailable click events cannot consume it.
+**v0.0.91 dedicated weapon routing:** prefer the exact NPC dialogue entry for the requested item level (for example, Hismena's IL 270 Weapons option). A generic Weapons tab is rejected unless the exact requested Item ID appears in the live offers; empty pages are closed and the NPC dialogue is retried.
+
+**v0.0.91 repeatable Poetics cycle:** the threshold is re-armed after successful exchanges and when farming restarts. Automatic exchange interrupts farming only while enabled Poetics gear is still missing. The Overview tab displays the effective next trigger when shortfall recovery temporarily raises it.
+
+**v0.0.91 Party Finder Commence recovery:** the plugin detects the visible native Commence prompt even if queue-state flags lag behind. It retries the native click for 15 seconds / 30 successful dispatches, then continues slower retries while the prompt remains open. The retry timer starts only after an actual click dispatch, so addon loading, disabled-button states and unavailable click events cannot consume it.
 
 **v0.0.84 Poetics shortfall recovery:** after a partial gear exchange runs out of spendable Poetics, automatically resume the previous NPC Duty Support or Party Duty Finder farming mode and retry the remaining selected gear at a safe currency threshold.
 
