@@ -991,3 +991,18 @@
 - Poetics Factory detail page commit 9882bda5464ede3b3ab8d00df79a2e5f657e8861; SIF Shifts homepage commit e4e90fa1130bd4804fe3ecda5104e4a111567165; final GitHub Pages deploy run 50785111716: **success**.
 - Final fetched files verify pluginmaster and both website pages display / link to 0.0.90 and describe automatic farming recovery after an exhausted exchange or deferred Lifestream vendor route.
 - Live-client validation remains pending. In particular test a Lifestream-rejected transfer while multiple vendor profiles remain, no-work at threshold, unavailable shop offers after all vendors, and a currency shortfall. CI success does not prove those in-game flows yet.
+
+
+### 2026-12-21 — v0.0.91 Moogle Treasure Trove priority mode
+
+- User asked to pause the unresolved Enna / Scaevan shop-offer issue and first add a mode for farming Moogle Treasure Trove tomestones through real-player Party Duty Finder runs only.
+- Added persistent config property `MoogleTomestonePriorityMode`; configuration schema version is now 13.
+- Farming tab exposes "Prioritize Moogle Treasure Trove tomestones (Party Duty Finder only)". While active, the selected farming mode is forced to Party Finder and the NPC Duty Support radio option is hidden.
+- Starting via the normal UI button or `/pf start npc` resolves to Party Duty Finder while the mode is enabled.
+- The Poetics balance, configured exchange threshold, reserve, and selected gear plan no longer interrupt the manual Party Duty Finder loop. The threshold handoff guard is explicitly bypassed.
+- `ExchangeProfileManager.StartGearExchangeWorkflow` and `StartAutomaticPurchaseCore` reject new automatic / manual gear purchase operations while Moogle mode is enabled. AutoDuty gear exchange and passive Intelligent Leveling monitoring are also disabled while the mode is active.
+- Enabling the mode cancels any active gear exchange / purchase queue. If the previous farming loop was paused waiting for exchange, Party Duty Finder starts automatically. If Party Duty Finder was already active, it continues without a restart. If NPC Duty Support was already active, it is allowed to finish; at the first safe point outside that duty, the controller stops the NPC loop and starts Party Duty Finder. An unexpected NPC duty exit without a completion event follows the same safe switch path.
+- Enabling Moogle mode is rejected while the separate AutoDuty leveling / gear handoff is active; it will not interrupt that workflow unsafely. The mode is otherwise persistent across plugin reloads.
+- Turning the mode off restores the original selected farming mode controls and threshold-driven Poetics gear exchange behavior. Existing gear selections and Poetics settings remain saved.
+- Scope: this is a new Party Duty Finder mode only. It does not fix the separate v0.0.90 Enna / Scaevan Accessories shop-offer timeout; the user explicitly deferred that investigation.
+- Branch: `beta/poetics-factory-v0.0.91`; Windows .NET 10 / Dalamud API 15 build and in-game validation pending.
