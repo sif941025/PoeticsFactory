@@ -1006,3 +1006,16 @@
 - Turning the mode off restores the original selected farming mode controls and threshold-driven Poetics gear exchange behavior. Existing gear selections and Poetics settings remain saved.
 - Scope: this is a new Party Duty Finder mode only. It does not fix the separate v0.0.90 Enna / Scaevan Accessories shop-offer timeout; the user explicitly deferred that investigation.
 - Branch: `beta/poetics-factory-v0.0.91`; Windows .NET 10 / Dalamud API 15 build and in-game validation pending.
+
+
+### 2026-12-21 — v0.0.91 Moogle priority CI / release / plugin repository verification
+
+- Final source / handoff commit before this verification entry: `fd57554a297d23c1b0301d384a0b0d552b1282ee`.
+- Beta Actions run `50830537461`: **success** on the final mode implementation. Windows .NET 10 / Dalamud API 15 restore/build, package version verification, artifact upload and public Beta release all passed.
+- Testing Actions run `50830537327`: **success** on the same source commit. Windows restore/build, assembly/manifest verification and Testing ZIP release passed.
+- Public Beta release `beta-v0.0.91`: <https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.91>; ZIP <https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.91/poetics-factory-latest.zip> (188,035 bytes).
+- Testing release `testing-v0.0.91`: <https://github.com/sif941025/PoeticsFactory/releases/tag/testing-v0.0.91>; ZIP <https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.91/poetics-factory-latest.zip> (187,650 bytes).
+- `GuildhestLooper/main/pluginmaster.json` is at AssemblyVersion / TestingAssemblyVersion `0.0.91.0`; install/update/testing links point to the matching releases. Commit `24af0b1ca4c86d92af9aa73f5dafcae5e4b0661d`; mirror verification run `50830074552`: **success**.
+- Detail page commit `a42d2f495df12ed51a6246a93ec5e7499367d75f`; homepage commit `ab644823e571bea34874925236511e9f9924c50f`. Final GitHub Pages deploy run `50830098402`: **success**.
+- Final fetch verification confirms both release ZIPs exist, manifest version and download links match 0.0.91, and both site pages display 0.0.91 with Moogle priority feature text.
+- Live-client validation is still pending. Test that enabling the toggle forces Party Duty Finder; a high Poetics balance does not trigger gear exchange; manual Gear / Exchange purchase actions are blocked; a previously paused exchange resumes Party Duty Finder; and disabling the mode restores the standard threshold / gear workflow. The separate Enna / Scaevan Accessories shop-offer issue was deliberately not modified in this release at the user's request.
