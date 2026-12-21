@@ -158,6 +158,13 @@ public sealed class Plugin : IDalamudPlugin
             SaveConfiguration();
         }
 
+        if (configuration.Version < 13)
+        {
+            configuration.MoogleTomestonePriorityMode = false;
+            configuration.Version = 13;
+            SaveConfiguration();
+        }
+
         // Reconfirm this runtime mode on every plugin load.
         configuration.AutoDutyLevelingModeConfirmed = false;
 
