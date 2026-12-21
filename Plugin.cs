@@ -219,7 +219,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.Draw += DrawUI;
         pluginInterface.UiBuilder.OpenMainUi += OpenMainUi;
         pluginInterface.UiBuilder.OpenConfigUi += OpenMainUi;
-        log.Information("Poetics Factory v0.0.88 loaded. Game-state automation is throttled to 10 Hz; BossMod AI IPC is cached between phase changes, Skippy/Stylist polling is rate-limited, and unexpected managed update errors trigger a safety stop.");
+        log.Information("Poetics Factory v0.0.89 loaded. Game-state automation is throttled to 10 Hz; BossMod AI IPC is cached between phase changes, Skippy/Stylist polling is rate-limited, and unexpected managed update errors trigger a safety stop.");
     }
 
     /// <summary>
