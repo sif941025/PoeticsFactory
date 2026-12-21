@@ -1,3 +1,12 @@
+## [0.0.90] - 2026-12-21 (Public Beta)
+
+- Resume the previous NPC Duty Support or Party Duty Finder mode when no checked Poetics gear remains missing; do not leave threshold farming paused for a NoWork result.
+- Mark a multi-vendor exchange pass exhausted after every configured vendor has been visited. If some selected items are not available in the live vendor offers for this pass, retain the diagnostic and resume farming so the items can be checked again at a later Poetics threshold.
+- Preserve the existing insufficient-currency recovery and ensure farming still resumes when the calculated next purchase target would exceed the 2,000 Poetics cap; suppress automatic exchange retries until the balance falls below the configured trigger to avoid an immediate loop.
+- Check Lifestream's optional IsBusy IPC before teleporting. Busy or rejected Lifestream teleport requests are retried every five seconds, up to eight attempts / one minute.
+- If the next vendor transfer is still rejected after bounded retries, defer the remaining vendor route to the next Poetics cycle and automatically resume the previous farming mode with a safe retry threshold instead of leaving automation permanently paused.
+- Keep safety-critical pauses for logout, unreadable inventory, missing dependencies and other states where purchases or navigation cannot be verified safely.
+
 ## [0.0.89] - 2026-12-21 (Public Beta)
 
 - Separate the live farming state from the previous gear-exchange outcome in the Gear tab. Display whether automation is active, the active farming mode, and the current controller status independently from the last exchange result.
