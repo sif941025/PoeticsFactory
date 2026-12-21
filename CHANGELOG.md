@@ -1,3 +1,11 @@
+## [0.0.89] - 2026-12-21 (Public Beta)
+
+- Separate the live farming state from the previous gear-exchange outcome in the Gear tab. Display whether automation is active, the active farming mode, and the current controller status independently from the last exchange result.
+- Clearly label Party Duty Finder's queued state as "Queued — waiting for a match" and explain that the Commence prompt appears only after a match is found.
+- Keep an insufficient-Poetics result under "Last gear exchange result" so it is not mistaken for the current automation state. When farming has resumed, explicitly show that control has returned to farming.
+- Display the current Poetics balance, effective next exchange threshold and missing-selected-gear state in the Gear tab.
+- No Duty Finder queue, Commence, farming or exchange state-machine behavior is changed by this UI clarification.
+
 ## [0.0.88] - 2026-12-20 (Public Beta)
 
 - Throttle game-state and duty automation processing to 10 Hz rather than every framework frame; preserve the existing internal retry timers for Commence, purchase confirmations and NPC dialogue.
