@@ -6,7 +6,7 @@ internal enum FarmingMode { NpcSupport = 0, PartyFinder = 1 }
 
 internal sealed class PluginConfiguration : IPluginConfiguration
 {
-    public int Version { get; set; } = 12;
+    public int Version { get; set; } = 13;
     public FarmingMode SelectedFarmingMode { get; set; } = FarmingMode.NpcSupport;
     public bool MoogleTomestonePriorityMode { get; set; } = false;
     public bool AutoAcceptDutyPop { get; set; } = true;
