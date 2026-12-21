@@ -1,3 +1,11 @@
+## [0.0.91] - 2026-12-21 (Public Beta)
+
+- Add Moogle Treasure Trove priority mode for Party Duty Finder only. The selected mode is forced to Party Duty Finder, and Poetics balance / purchase thresholds no longer interrupt the duty farm.
+- Disable automatic gear exchange and gear purchases while Moogle priority is active, including manual Gear / Exchange actions and AutoDuty gear-exchange startup.
+- If a gear exchange / purchase workflow was active when the mode is enabled, stop it and resume the previous paused farm as Party Duty Finder. An active NPC Duty Support run is allowed to finish before switching modes.
+- Preserve gear selections, Poetics threshold and reserve settings; disabling the mode restores normal threshold-driven gear exchange behavior.
+- Reject enabling Moogle mode while the separate AutoDuty leveling / gear handoff is active rather than interrupting that workflow.
+
 ## [0.0.90] - 2026-12-21 (Public Beta)
 
 - Resume the previous NPC Duty Support or Party Duty Finder mode when no checked Poetics gear remains missing; do not leave threshold farming paused for a NoWork result.
