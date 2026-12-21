@@ -82,6 +82,7 @@ internal sealed unsafe class DutyAutomationController
     private bool stopAfterCurrentDuty;
     private bool thresholdTriggerSuppressed;
     private bool resumeAfterGearExchange;
+    private bool moogleModeSwitchPending;
     private int poeticsRetryPurchaseThreshold;
 
     private bool autoDutyPausedForGearExchange;
@@ -164,6 +165,90 @@ internal sealed unsafe class DutyAutomationController
     public bool IsRunning => enabled;
     public FarmingMode ActiveFarmingMode => activeMode;
     public string Status { get; private set; } = "Stopped";
+
+    /// <summary>
+    /// Enables an exchange-free Party Duty Finder loop for Moogle Treasure Trove farming.
+    /// Existing NPC Support runs are allowed to finish before the loop switches to Party Finder.
+    /// </summary>
+    public bool SetMoogleTomestonePriorityMode(bool enabled)
+    {
+        if (!enabled)
+        {
+            configuration.MoogleTomestonePriorityMode = false;
+            moogleModeSwitchPending = false;
+            saveConfiguration();
+            Status = "Moogle Treasure Trove priority mode disabled.";
+            log.Information("Moogle Treasure Trove priority mode disabled.");
+            return true;
+        }
+
+        if (intelligentLevelingPhase != IntelligentLevelingPhase.Idle ||
+            autoDutyPausedForGearExchange ||
+            manualAutoDutyStopPending)
+        {
+            Status = "Cannot enable Moogle priority while the AutoDuty gear / leveling handoff is active. Finish or cancel that workflow first.";
+            return false;
+        }
+
+        var hadActiveFarmingSession = enabled || resumeAfterGearExchange;
+        configuration.MoogleTomestonePriorityMode = true;
+        configuration.SelectedFarmingMode = FarmingMode.PartyFinder;
+        // AutoDuty Leveling is a separate workflow. Disable its passive watcher while
+        // this dedicated Party Duty Finder mode is selected.
+        configuration.AutomaticLevelingEnabled = false;
+        configuration.AutoDutyLevelingModeConfirmed = false;
+        saveConfiguration();
+
+        poeticsRetryPurchaseThreshold = 0;
+        thresholdTriggerSuppressed = false;
+        stopAfterCurrentDuty = false;
+
+        // Cancel any in-progress gear workflow or manual purchase before the new mode
+        // becomes active. A previously-open shop may remain visible, but no more
+        // purchase callbacks will be issued by Poetics Factory.
+        if (exchangeProfiles.IsGearWorkflowRunning)
+            exchangeProfiles.StopGearExchangeWorkflow("Stopped because Moogle Treasure Trove priority mode was enabled; automatic gear purchases are disabled.");
+        if (exchangeProfiles.IsAutomaticPurchaseRunning)
+            exchangeProfiles.StopAutomaticPurchase("Stopped because Moogle Treasure Trove priority mode was enabled; automatic gear purchases are disabled.");
+        exchangeProfiles.StopVendorTravel();
+        exchangeProfiles.StopVendorShopOpener();
+        resumeAfterGearExchange = false;
+        dependencies.RequestStopVnav();
+
+        if (IsRunning && activeMode == FarmingMode.PartyFinder)
+        {
+            moogleModeSwitchPending = false;
+            Status = "Moogle Treasure Trove priority is active. Party Duty Finder will continue without Poetics gear exchanges.";
+            log.Information("Enabled Moogle Treasure Trove priority during an active Party Duty Finder farm.");
+            return true;
+        }
+
+        if (IsRunning && activeMode == FarmingMode.NpcSupport)
+        {
+            moogleModeSwitchPending = true;
+            Status = "Moogle priority enabled. The current NPC Duty Support run will finish; the next run will switch to Party Duty Finder.";
+            log.Information("Enabled Moogle priority during NPC Duty Support; deferring the mode switch until the current duty has ended.");
+            return true;
+        }
+
+        moogleModeSwitchPending = false;
+        if (hadActiveFarmingSession)
+        {
+            if (!Start(FarmingMode.PartyFinder))
+            {
+                Status = $"Moogle priority is enabled, but Party Duty Finder could not be started automatically: {Status}";
+                log.Warning("Could not resume Party Duty Finder after enabling Moogle priority: {Reason}", Status);
+                return false;
+            }
+
+            Status = "Moogle Treasure Trove priority is active. Resumed Party Duty Finder without gear exchanges.";
+            return true;
+        }
+
+        Status = "Moogle Treasure Trove priority is enabled. Start automation to begin Party Duty Finder; Poetics and gear settings will be ignored.";
+        log.Information("Enabled Moogle Treasure Trove priority. The selected farming mode is forced to Party Duty Finder.");
+        return true;
+    }
     public int EffectivePoeticsPurchaseThreshold => EffectivePoeticsPurchaseThresholdValue;
     private int EffectivePoeticsPurchaseThresholdValue =>
         poeticsRetryPurchaseThreshold > 0
@@ -302,6 +387,12 @@ internal sealed unsafe class DutyAutomationController
 
     public bool StartAutoDutyGearExchange()
     {
+        if (configuration.MoogleTomestonePriorityMode)
+        {
+            AutoDutyGearStatus = "AutoDuty gear exchange is disabled while Moogle Treasure Trove priority mode is active.";
+            return false;
+        }
+
         if (!configuration.AutoDutyLevelingModeConfirmed)
         {
             AutoDutyGearStatus = "Confirm that AutoDuty is actively running in Leveling mode before starting this exchange.";
@@ -511,6 +602,9 @@ internal sealed unsafe class DutyAutomationController
 
     private void UpdateAutoDutyGearExchange()
     {
+        if (configuration.MoogleTomestonePriorityMode)
+            return;
+
         if (intelligentLevelingPhase != IntelligentLevelingPhase.Idle)
             return;
 
@@ -673,6 +767,9 @@ internal sealed unsafe class DutyAutomationController
 
     private void UpdateAutomaticLeveling()
     {
+        if (configuration.MoogleTomestonePriorityMode)
+            return;
+
         var phaseActive = intelligentLevelingPhase != IntelligentLevelingPhase.Idle;
         if (!phaseActive && !configuration.AutomaticLevelingEnabled)
         {
@@ -1800,6 +1897,16 @@ internal sealed unsafe class DutyAutomationController
 
     public bool Start(FarmingMode mode)
     {
+        if (configuration.MoogleTomestonePriorityMode)
+        {
+            mode = FarmingMode.PartyFinder;
+            if (configuration.SelectedFarmingMode != FarmingMode.PartyFinder)
+            {
+                configuration.SelectedFarmingMode = FarmingMode.PartyFinder;
+                saveConfiguration();
+            }
+        }
+
         if (exchangeProfiles.IsGearWorkflowRunning)
         {
             Status = "Cannot start farming while the selected-gear exchange workflow is running.";
@@ -2033,8 +2140,22 @@ internal sealed unsafe class DutyAutomationController
 
     public void Update()
     {
-        UpdateAutoDutyGearExchange();
-        UpdateAutomaticLeveling();
+        if (!configuration.MoogleTomestonePriorityMode)
+        {
+            UpdateAutoDutyGearExchange();
+            UpdateAutomaticLeveling();
+        }
+
+        // Moogle priority cancels any pending Poetics exchange handoff. This is also
+        // a startup safeguard in case the mode was enabled before a previous handoff
+        // completed and the controller was reloaded.
+        if (configuration.MoogleTomestonePriorityMode && resumeAfterGearExchange)
+        {
+            resumeAfterGearExchange = false;
+            stopAfterCurrentDuty = false;
+            thresholdTriggerSuppressed = false;
+            poeticsRetryPurchaseThreshold = 0;
+        }
 
         // Continue monitoring the exchange after farming has released its game controls.
         if (resumeAfterGearExchange)
@@ -2169,6 +2290,21 @@ internal sealed unsafe class DutyAutomationController
 
         var inDuty = condition[ConditionFlag.BoundByDuty] || queueState == ContentsFinderQueueState.InContent;
 
+        // An NPC Support run already in progress is allowed to finish. As soon as the
+        // character is safely outside it, replace the NPC loop with Party Duty Finder.
+        if (moogleModeSwitchPending && !inDuty && !wasInDuty &&
+            queueState == ContentsFinderQueueState.None &&
+            !condition[ConditionFlag.InDutyQueue])
+        {
+            moogleModeSwitchPending = false;
+            Stop("Current NPC Duty Support run ended. Switching to Party Duty Finder for Moogle Treasure Trove priority.");
+            if (!Start(FarmingMode.PartyFinder))
+                Status = $"Moogle priority remains enabled, but Party Duty Finder could not start: {Status}";
+            else
+                Status = "Moogle Treasure Trove priority active — Party Duty Finder resumed. Poetics gear exchange is disabled.";
+            return;
+        }
+
         // The native ready-check addon is the strongest signal that the player has
         // an actionable Commence prompt. Do not rely exclusively on QueueState.Ready
         // or WaitingForDutyFinder: those states can briefly lag behind the visible UI.
@@ -2212,7 +2348,8 @@ internal sealed unsafe class DutyAutomationController
         }
 
         // Finish only the duty already queued/in progress after reaching the configured Poetics trigger.
-        if (!intelligentFarmActive && !stopAfterCurrentDuty && !thresholdTriggerSuppressed &&
+        if (!configuration.MoogleTomestonePriorityMode &&
+            !intelligentFarmActive && !stopAfterCurrentDuty && !thresholdTriggerSuppressed &&
             exchangeProfiles.HasMissingSelectedGear &&
             EffectivePoeticsPurchaseThreshold > 0 &&
             poeticsBalance.Current.HasValue &&
@@ -2507,6 +2644,19 @@ internal sealed unsafe class DutyAutomationController
 
     private void StopFarmingAndStartGearExchange(string reason)
     {
+        if (configuration.MoogleTomestonePriorityMode)
+        {
+            stopAfterCurrentDuty = false;
+            thresholdTriggerSuppressed = false;
+            poeticsRetryPurchaseThreshold = 0;
+            resumeAfterGearExchange = false;
+            Status = "Moogle Treasure Trove priority is active. Skipping Poetics gear exchange and continuing Party Duty Finder.";
+            if (!enabled)
+                Start(FarmingMode.PartyFinder);
+            log.Information("Skipped a Poetics gear handoff because Moogle Treasure Trove priority is enabled.");
+            return;
+        }
+
         resumeFarmingMode = activeMode;
         Stop(reason);
         resumeAfterGearExchange = true;
