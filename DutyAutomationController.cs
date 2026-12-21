@@ -190,7 +190,7 @@ internal sealed unsafe class DutyAutomationController
             return false;
         }
 
-        var hadActiveFarmingSession = enabled || resumeAfterGearExchange;
+        var hadActiveFarmingSession = this.enabled || resumeAfterGearExchange;
         configuration.MoogleTomestonePriorityMode = true;
         configuration.SelectedFarmingMode = FarmingMode.PartyFinder;
         // AutoDuty Leveling is a separate workflow. Disable its passive watcher while
@@ -210,10 +210,7 @@ internal sealed unsafe class DutyAutomationController
             exchangeProfiles.StopGearExchangeWorkflow("Stopped because Moogle Treasure Trove priority mode was enabled; automatic gear purchases are disabled.");
         if (exchangeProfiles.IsAutomaticPurchaseRunning)
             exchangeProfiles.StopAutomaticPurchase("Stopped because Moogle Treasure Trove priority mode was enabled; automatic gear purchases are disabled.");
-        exchangeProfiles.StopVendorTravel();
-        exchangeProfiles.StopVendorShopOpener();
         resumeAfterGearExchange = false;
-        dependencies.RequestStopVnav();
 
         if (IsRunning && activeMode == FarmingMode.PartyFinder)
         {
