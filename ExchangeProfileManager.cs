@@ -94,6 +94,10 @@ internal sealed unsafe class ExchangeProfileManager
     public bool IsGearWorkflowRunning => gearWorkflowRunning;
     public GearWorkflowOutcome WorkflowOutcome { get; private set; } = GearWorkflowOutcome.NotStarted;
     public int RequiredCurrencyShortfall { get; private set; }
+    /// <summary>True after every configured vendor for this exchange pass has been visited.</summary>
+    public bool IsExchangePassExhausted { get; private set; }
+    /// <summary>True when the remaining vendor route was deferred after Lifestream rejected a teleport request.</summary>
+    public bool IsDeferredVendorTravelFailure { get; private set; }
     public int CurrentAverageItemLevel => UIState.Instance() == null ? 0 : UIState.Instance()->CurrentItemLevel;
     public string GearPlanDiagnostic { get; private set; } = "No Intelligent Leveling gear plan has been calculated.";
     public string GearWorkflowStatus { get; private set; } = "No gear exchange workflow has been started.";
@@ -1694,6 +1698,8 @@ internal sealed unsafe class ExchangeProfileManager
         message = string.Empty;
         WorkflowOutcome = GearWorkflowOutcome.NotStarted;
         RequiredCurrencyShortfall = 0;
+        IsExchangePassExhausted = false;
+        IsDeferredVendorTravelFailure = false;
         gearWorkflowTargetQuantities = targetQuantities?.ToDictionary(pair => pair.Key, pair => pair.Value);
 
         if (!clientState.IsLoggedIn)
@@ -1756,6 +1762,7 @@ internal sealed unsafe class ExchangeProfileManager
         if (gearWorkflowVendorIds.Count == 0)
         {
             WorkflowOutcome = GearWorkflowOutcome.NoWork;
+            IsExchangePassExhausted = true;
             gearWorkflowAllowedItemIds = null;
             gearWorkflowTargetQuantities = null;
             message = targetQuantities == null
@@ -1782,6 +1789,7 @@ internal sealed unsafe class ExchangeProfileManager
 
         if (!StartNextGearExchangeVendor(out message))
         {
+            IsDeferredVendorTravelFailure = vendorNavigation.LastFailureWasTeleportRequestRejected;
             StopGearExchangeWorkflow($"Could not start the first vendor route: {message}");
             return false;
         }
@@ -1852,6 +1860,7 @@ internal sealed unsafe class ExchangeProfileManager
 
                 if (!vendorShopOpener.ShopReady || !shopReader.IsShopOpen || !vendorShopReadyHandled)
                 {
+                    IsDeferredVendorTravelFailure |= vendorNavigation.LastFailureWasTeleportRequestRejected;
                     var liveOffers = shopReader.Listings.Count == 0
                         ? "none"
                         : string.Join(" | ", shopReader.Listings.Select(x =>
@@ -1916,7 +1925,10 @@ internal sealed unsafe class ExchangeProfileManager
 
                 gearWorkflowVendorCursor++;
                 if (!StartNextGearExchangeVendor(out var nextMessage))
+                {
+                    IsDeferredVendorTravelFailure |= vendorNavigation.LastFailureWasTeleportRequestRejected;
                     StopGearExchangeWorkflow($"Could not continue to the next Poetics vendor: {nextMessage}");
+                }
                 return;
         }
     }
@@ -1980,6 +1992,7 @@ internal sealed unsafe class ExchangeProfileManager
         }
 
         gearWorkflowRunning = false;
+        IsExchangePassExhausted = true;
         WorkflowOutcome = gearWorkflowHadSkippedItems
             ? GearWorkflowOutcome.Failed
             : GearWorkflowOutcome.Completed;
@@ -1993,7 +2006,7 @@ internal sealed unsafe class ExchangeProfileManager
             ? string.Empty
             : $" Results: {string.Join(" | ", gearWorkflowVendorResults)}";
         GearWorkflowStatus = gearWorkflowHadSkippedItems
-            ? $"Gear exchange reached all required vendors, but one or more selected items could not be located in the live shop. AutoDuty must remain paused until the missing gear is reviewed. Visited {gearWorkflowCompletedVendorCount} vendor location(s).{vendorSummary}"
+            ? $"Gear exchange pass exhausted: all configured vendors were checked, but one or more selected items were not available in the live shop this round. Farming can resume and the remaining items will be checked on a later Poetics cycle. Visited {gearWorkflowCompletedVendorCount} vendor location(s).{vendorSummary}"
             : $"Gear exchange workflow completed. Visited {gearWorkflowCompletedVendorCount} vendor location(s).{vendorSummary}";
         log.Information(
             "Multi-vendor gear exchange reached the end across {VendorCount} vendor(s); skipped items present={HadSkippedItems}.",
