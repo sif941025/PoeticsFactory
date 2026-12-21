@@ -15,6 +15,7 @@ internal sealed class VendorNavigationController
     private enum NavigationPhase
     {
         Idle,
+        WaitingForTeleportRequest,
         WaitingForTerritory,
         WaitingForVendorObject,
         MovingToVendor,
@@ -28,6 +29,9 @@ internal sealed class VendorNavigationController
     private const float ApproachPointOffset = 3.0f;
     private const float ApproachStopRange = 0.6f;
     private const int MaximumApproachAttempts = 5;
+    private const int MaximumTeleportRequestAttempts = 8;
+    private static readonly TimeSpan TeleportRequestRetryInterval = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan TeleportRequestRetryWindow = TimeSpan.FromSeconds(60);
 
     private readonly IClientState clientState;
     private readonly IObjectTable objectTable;
@@ -46,8 +50,16 @@ internal sealed class VendorNavigationController
     private int approachAttempts;
     private float lastApproachStartDistance;
     private uint requestedItemId;
+    private int teleportRequestAttempts;
+    private DateTime nextTeleportRequestRetryUtc = DateTime.MinValue;
 
-    public bool IsRunning => phase is NavigationPhase.WaitingForTerritory
+    // True only when the Lifestream IPC rejected a retryable teleport request and
+    // the bounded retry window expired. The farming controller can safely defer the
+    // remaining vendor route until the next Poetics threshold instead of staying paused.
+    public bool LastFailureWasTeleportRequestRejected { get; private set; }
+
+    public bool IsRunning => phase is NavigationPhase.WaitingForTeleportRequest
+        or NavigationPhase.WaitingForTerritory
         or NavigationPhase.WaitingForVendorObject
         or NavigationPhase.MovingToVendor
         or NavigationPhase.OpeningShop;
@@ -105,6 +117,9 @@ internal sealed class VendorNavigationController
         lastApproachStartDistance = float.MaxValue;
         nextApproachRetryUtc = DateTime.MinValue;
         nextVendorSearchDiagnosticUtc = DateTime.MinValue;
+        teleportRequestAttempts = 0;
+        nextTeleportRequestRetryUtc = DateTime.MinValue;
+        LastFailureWasTeleportRequestRejected = false;
 
         if (clientState.TerritoryType == profile.TerritoryId)
         {
@@ -116,30 +131,27 @@ internal sealed class VendorNavigationController
             return true;
         }
 
-        bool teleportAccepted;
-        if (profile.MapId > 0)
+        if (!TryRequestTeleport(profile, out message))
         {
-            teleportAccepted = travelService.TryTeleportToNearestAetheryteFromMapCoordinates(
-                profile.TerritoryId, profile.MapId, profile.MapX, profile.MapY, out message);
-        }
-        else if (profile.NpcPositionX != 0 || profile.NpcPositionY != 0 || profile.NpcPositionZ != 0)
-        {
-            teleportAccepted = travelService.TryTeleportToNearestAetheryte(
-                profile.TerritoryId, profile.NpcPosition, out message);
-        }
-        else
-        {
-            message = "This vendor has no saved position.";
-            Status = message;
-            return false;
+            if (!IsRetryableTeleportRejection(message))
+            {
+                Status = message;
+                return false;
+            }
+
+            teleportRequestAttempts = 1;
+            phase = NavigationPhase.WaitingForTeleportRequest;
+            deadlineUtc = DateTime.UtcNow.Add(TeleportRequestRetryWindow);
+            nextTeleportRequestRetryUtc = DateTime.UtcNow.Add(TeleportRequestRetryInterval);
+            Status = $"Lifestream did not accept the route to {profile.LocationName} yet ({teleportRequestAttempts}/{MaximumTeleportRequestAttempts}). Waiting 5 seconds before retrying. {message}";
+            message = Status;
+            log.Warning(
+                "Lifestream rejected the first vendor teleport request for {VendorName}; the exchange workflow will wait and retry up to {MaximumAttempts} times instead of failing immediately. Reason: {Reason}",
+                vendorName, MaximumTeleportRequestAttempts, message);
+            return true;
         }
 
-        if (!teleportAccepted)
-        {
-            Status = message;
-            return false;
-        }
-
+        teleportRequestAttempts = 1;
         phase = NavigationPhase.WaitingForTerritory;
         deadlineUtc = DateTime.UtcNow.AddMinutes(3);
         Status = $"Lifestream accepted the route to {profile.LocationName}. Waiting for the destination territory...";
@@ -182,6 +194,64 @@ internal sealed class VendorNavigationController
         }
 
         var now = DateTime.UtcNow;
+
+        if (phase == NavigationPhase.WaitingForTeleportRequest)
+        {
+            if (clientState.TerritoryType == selectedProfile.TerritoryId)
+            {
+                phase = NavigationPhase.WaitingForVendorObject;
+                deadlineUtc = now.AddSeconds(90);
+                Status = $"Arrived in {selectedProfile.LocationName}; locating {vendorName}...";
+                return;
+            }
+
+            if (now >= deadlineUtc)
+            {
+                LastFailureWasTeleportRequestRejected = true;
+                Stop($"Lifestream kept rejecting the teleport request to {selectedProfile.LocationName} after {teleportRequestAttempts} attempts. The remaining vendor purchases are deferred until the next Poetics exchange cycle.");
+                return;
+            }
+
+            if (now < nextTeleportRequestRetryUtc)
+            {
+                var retrySeconds = Math.Max(1, (int)Math.Ceiling((nextTeleportRequestRetryUtc - now).TotalSeconds));
+                Status = $"Waiting to retry Lifestream for {selectedProfile.LocationName} in {retrySeconds}s ({teleportRequestAttempts}/{MaximumTeleportRequestAttempts} attempts).";
+                return;
+            }
+
+            if (teleportRequestAttempts >= MaximumTeleportRequestAttempts)
+            {
+                LastFailureWasTeleportRequestRejected = true;
+                Stop($"Lifestream kept rejecting the teleport request to {selectedProfile.LocationName} after {teleportRequestAttempts} attempts. The remaining vendor purchases are deferred until the next Poetics exchange cycle.");
+                return;
+            }
+
+            if (TryRequestTeleport(selectedProfile, out var retryMessage))
+            {
+                phase = NavigationPhase.WaitingForTerritory;
+                deadlineUtc = now.AddMinutes(3);
+                Status = $"Lifestream accepted the route to {selectedProfile.LocationName} after {teleportRequestAttempts + 1} attempts. Waiting for the destination territory...";
+                log.Information(
+                    "Lifestream accepted the deferred vendor route to {VendorName} after {Attempts} attempts.",
+                    vendorName, teleportRequestAttempts + 1);
+                return;
+            }
+
+            if (!IsRetryableTeleportRejection(retryMessage))
+            {
+                Stop($"Lifestream could not continue the route to {selectedProfile.LocationName}: {retryMessage}");
+                return;
+            }
+
+            teleportRequestAttempts++;
+            nextTeleportRequestRetryUtc = now.Add(TeleportRequestRetryInterval);
+            Status = $"Lifestream is not ready to teleport to {selectedProfile.LocationName}; retry {teleportRequestAttempts}/{MaximumTeleportRequestAttempts} in 5 seconds. {retryMessage}";
+            log.Warning(
+                "Lifestream rejected vendor teleport request for {VendorName}, attempt {Attempt}/{MaximumAttempts}; will retry. Reason: {Reason}",
+                vendorName, teleportRequestAttempts, MaximumTeleportRequestAttempts, retryMessage);
+            return;
+        }
+
         if (now >= deadlineUtc)
         {
             Stop($"Vendor travel timed out while {PhaseDescription()}.");
@@ -432,8 +502,31 @@ internal sealed class VendorNavigationController
             .FirstOrDefault();
     }
 
+    private bool TryRequestTeleport(ExchangeProfile profile, out string message)
+    {
+        if (profile.MapId > 0)
+        {
+            return travelService.TryTeleportToNearestAetheryteFromMapCoordinates(
+                profile.TerritoryId, profile.MapId, profile.MapX, profile.MapY, out message);
+        }
+
+        if (profile.NpcPositionX != 0 || profile.NpcPositionY != 0 || profile.NpcPositionZ != 0)
+        {
+            return travelService.TryTeleportToNearestAetheryte(
+                profile.TerritoryId, profile.NpcPosition, out message);
+        }
+
+        message = "This vendor has no saved position.";
+        return false;
+    }
+
+    private static bool IsRetryableTeleportRejection(string message) =>
+        message.StartsWith("Lifestream rejected the teleport request", StringComparison.OrdinalIgnoreCase) ||
+        message.StartsWith("Lifestream is busy", StringComparison.OrdinalIgnoreCase);
+
     private string PhaseDescription() => phase switch
     {
+        NavigationPhase.WaitingForTeleportRequest => $"waiting to retry Lifestream teleport for {vendorName}",
         NavigationPhase.WaitingForTerritory => "waiting for Lifestream to finish the territory transfer",
         NavigationPhase.WaitingForVendorObject => $"waiting for {vendorName} to appear",
         NavigationPhase.MovingToVendor => $"moving to the player-side interaction point for {vendorName}",
