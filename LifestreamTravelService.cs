@@ -17,6 +17,7 @@ internal sealed class LifestreamTravelService
     private readonly IDataManager dataManager;
     private readonly IPluginLog log;
     private ICallGateSubscriber<uint, byte, bool>? teleport;
+    private ICallGateSubscriber<bool>? isBusy;
     private List<AetheryteLocation> aetherytes = [];
     private bool loaded;
 
@@ -126,6 +127,16 @@ internal sealed class LifestreamTravelService
             if (!teleport.HasFunction)
             {
                 message = "Lifestream is not loaded or its Teleport IPC is unavailable.";
+                return false;
+            }
+
+            // Lifestream exposes IsBusy separately from Teleport. Avoid sending a
+            // request while it is already processing another route; the caller can
+            // wait and retry instead of treating this as a permanent workflow failure.
+            isBusy ??= pluginInterface.GetIpcSubscriber<bool>("Lifestream.IsBusy");
+            if (isBusy.HasFunction && isBusy.InvokeFunc())
+            {
+                message = "Lifestream is busy with another travel task.";
                 return false;
             }
 
