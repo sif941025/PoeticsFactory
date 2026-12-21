@@ -2420,6 +2420,15 @@ internal sealed unsafe class DutyAutomationController
             commendation.ResetDuty();
             if (!dutyCompleted)
             {
+                if (moogleModeSwitchPending && configuration.MoogleTomestonePriorityMode)
+                {
+                    moogleModeSwitchPending = false;
+                    Stop("The previous NPC Duty Support run ended without a completion signal. Switching to Party Duty Finder for Moogle Treasure Trove priority.");
+                    if (!Start(FarmingMode.PartyFinder))
+                        Status = $"Moogle priority remains enabled, but Party Duty Finder could not start: {Status}";
+                    return;
+                }
+
                 if (stopAfterCurrentDuty)
                 {
                     // Some Party Finder clears do not expose a completion event before
