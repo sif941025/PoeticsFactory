@@ -3,14 +3,14 @@ name: Publish Poetics Factory Beta
 on:
   push:
     branches:
-      - beta/poetics-factory-v0.0.88
+      - beta/poetics-factory-v0.0.89
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: poetics-factory-beta-v0.0.88
+  group: poetics-factory-beta-v0.0.89
   cancel-in-progress: false
 
 jobs:
@@ -62,18 +62,18 @@ jobs:
       - name: Upload beta package artifact
         uses: actions/upload-artifact@v4
         with:
-          name: PoeticsFactory-v0.0.88-Beta
+          name: PoeticsFactory-v0.0.89-Beta
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
       - name: Publish public Beta release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: beta-v0.0.88
-          name: Poetics Factory v0.0.88 Beta
+          tag_name: beta-v0.0.89
+          name: Poetics Factory v0.0.89 Beta
           target_commitish: ${{ github.sha }}
           body: |
-            # Poetics Factory v0.0.88 Beta
+            # Poetics Factory v0.0.89 Beta
 
             Public beta release for players installing through the SIF Shifts Dalamud custom repository.
 
@@ -85,6 +85,7 @@ jobs:
             - Re-arm the Poetics trigger after successful exchanges and each resumed farming run; interrupt farming only while checked Poetics gear is still missing. Show the effective retry threshold when shortfall recovery raises it above the configured value.
             - For all Poetics weapon tiers, prefer the exact item-level NPC Weapons dialogue option over a generic Weapons category; close empty/default Currency Exchange pages unless the exact requested Item ID is in live offers, then reopen the NPC dialogue.
             - Run game-state and duty state machines at 10 Hz instead of every framework frame; throttle Skippy safety (250 ms) and Stylist busy-status (500 ms) IPC polling.
+            - In the Gear tab, distinguish live automation / Party Finder queue status from the historical last exchange result; explicitly label queued status as waiting for a match and show the effective next Poetics trigger.
             - Cache verified BossMod AI settings between phase-gate updates; the 3-second combat preflight still forces fresh verification. Log slow 10 Hz ticks and safely stop automation/exchange/navigation with a 5-second backoff after an unexpected managed framework-update exception.
             - Re-arm the Poetics trigger after successful exchanges and each resumed farming run; interrupt farming only while checked Poetics gear is still missing. Show the effective retry threshold when shortfall recovery raises it above the configured value.
             - Protect the NPC-selected Weapons page from stale InclusionShop state: detect ShopExchangeCurrency visibility changes before the reader cache returns, prioritize the native window while it initializes, and suppress NPC/menu/category actions until its live offers are ready.
