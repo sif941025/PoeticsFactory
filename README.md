@@ -8,7 +8,7 @@ A Dalamud plugin for the **The Porta Decumana** Poetics farming workflow, suppor
 
 **Public Beta:** `v0.0.91` · **Dalamud API:** 15 · **Target framework:** `net10.0-windows`  
 
-**v0.0.91 Moogle Treasure Trove priority:** enable the Farming tab toggle to force Party Duty Finder only. Poetics thresholds, reserves and the gear planner are ignored; no automatic gear exchange or purchase can start while enabled. An in-progress exchange is cancelled and a previously paused farm resumes in Party Duty Finder. An NPC Duty Support run already in progress is allowed to finish before switching. Disabling the mode restores the normal Poetics / gear cycle.
+**v0.0.91 Moogle Treasure Trove priority:** enable the Farming tab toggle to force Party Duty Finder only. Poetics thresholds, reserves and the gear planner are ignored; no automatic gear exchange or purchase can start while enabled. An in-progress exchange is cancelled and a previously paused farm resumes in Party Duty Finder. An NPC Duty Support run already in progress is allowed to finish before switching. Disabling the mode restores the normal Poetics / gear cycle. AutoDuty preferences are preserved while its watcher is suspended during Moogle mode.
 
 [Download Poetics Factory v0.0.91 Beta](https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.91/poetics-factory-latest.zip) · [Beta release notes](https://github.com/sif941025/PoeticsFactory/releases/tag/beta-v0.0.91)
 
