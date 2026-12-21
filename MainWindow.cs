@@ -70,7 +70,9 @@ internal sealed class MainWindow : Window
         var versionText = version == null ? "unknown" : $"{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
         ImGui.TextDisabled($"v{versionText}  |  TESTING");
         ImGui.SameLine();
-        ImGui.TextDisabled("Poetics · Gear · Leveling");
+        ImGui.TextDisabled(configuration.MoogleTomestonePriorityMode
+            ? "MOOGLE TREASURE TROVE · PARTY DUTY FINDER ONLY"
+            : "Poetics · Gear · Leveling");
         ImGui.Separator();
     }
 
@@ -148,11 +150,15 @@ internal sealed class MainWindow : Window
         DrawInfoRow("Farming mode", configuration.SelectedFarmingMode == FarmingMode.NpcSupport ? "NPC Duty Support" : "Party Duty Finder");
         var configuredThreshold = configuration.PoeticsPurchaseThreshold;
         var effectiveThreshold = automation.EffectivePoeticsPurchaseThreshold;
-        var triggerDisplay = effectiveThreshold == configuredThreshold
-            ? $"{configuredThreshold.ToString("N0", CultureInfo.InvariantCulture)} / 2,000"
-            : $"{effectiveThreshold.ToString("N0", CultureInfo.InvariantCulture)} / 2,000 (configured {configuredThreshold.ToString("N0", CultureInfo.InvariantCulture)}; shortfall recovery)";
+        var triggerDisplay = configuration.MoogleTomestonePriorityMode
+            ? "Disabled — Moogle Treasure Trove priority"
+            : effectiveThreshold == configuredThreshold
+                ? $"{configuredThreshold.ToString("N0", CultureInfo.InvariantCulture)} / 2,000"
+                : $"{effectiveThreshold.ToString("N0", CultureInfo.InvariantCulture)} / 2,000 (configured {configuredThreshold.ToString("N0", CultureInfo.InvariantCulture)}; shortfall recovery)";
         DrawInfoRow("Next exchange trigger", triggerDisplay);
-        DrawInfoRow("Missing selected gear", exchangeProfiles.HasMissingSelectedGear ? "Yes" : "No");
+        DrawInfoRow("Missing selected gear", configuration.MoogleTomestonePriorityMode
+            ? "Ignored while Moogle priority is active"
+            : exchangeProfiles.HasMissingSelectedGear ? "Yes" : "No");
         DrawInfoRow("Poetics reserve", configuration.PoeticsReserve.ToString("N0", CultureInfo.InvariantCulture));
 
         ImGui.Spacing();
@@ -176,17 +182,43 @@ internal sealed class MainWindow : Window
     private void DrawFarmingTab()
     {
         ImGui.Spacing();
-        DrawSection("Farming mode", "Choose how to farm The Porta Decumana.");
-        if (ImGui.RadioButton("NPC Duty Support", configuration.SelectedFarmingMode == FarmingMode.NpcSupport))
+        DrawSection("Moogle Treasure Trove priority", "Use Party Duty Finder only. Poetics balance, selected gear, and gear collection progress will not interrupt farming or trigger equipment purchases.");
+        var mooglePriority = configuration.MoogleTomestonePriorityMode;
+        if (ImGui.Checkbox("Prioritize Moogle Treasure Trove tomestones (Party Duty Finder only)", ref mooglePriority))
         {
-            configuration.SelectedFarmingMode = FarmingMode.NpcSupport;
-            saveConfiguration();
+            if (!automation.SetMoogleTomestonePriorityMode(mooglePriority))
+                ImGui.TextWrapped(automation.Status);
         }
-        ImGui.SameLine();
-        if (ImGui.RadioButton("Party Duty Finder", configuration.SelectedFarmingMode == FarmingMode.PartyFinder))
+
+        if (configuration.MoogleTomestonePriorityMode)
         {
-            configuration.SelectedFarmingMode = FarmingMode.PartyFinder;
-            saveConfiguration();
+            ImGui.TextColored(GoodColor, "ACTIVE — Party Duty Finder is forced; automatic Poetics gear exchange and purchases are disabled.");
+            ImGui.TextWrapped(automation.Status);
+            DrawInfoRow("Poetics threshold", "Ignored");
+            DrawInfoRow("Gear collection planner", "Saved, but not used in this mode");
+        }
+
+        ImGui.Spacing();
+        DrawSection("Farming mode", configuration.MoogleTomestonePriorityMode
+            ? "Moogle priority mode forces Party Duty Finder."
+            : "Choose how to farm The Porta Decumana.");
+        if (configuration.MoogleTomestonePriorityMode)
+        {
+            ImGui.TextColored(AccentColor, "Party Duty Finder (required)");
+        }
+        else
+        {
+            if (ImGui.RadioButton("NPC Duty Support", configuration.SelectedFarmingMode == FarmingMode.NpcSupport))
+            {
+                configuration.SelectedFarmingMode = FarmingMode.NpcSupport;
+                saveConfiguration();
+            }
+            ImGui.SameLine();
+            if (ImGui.RadioButton("Party Duty Finder", configuration.SelectedFarmingMode == FarmingMode.PartyFinder))
+            {
+                configuration.SelectedFarmingMode = FarmingMode.PartyFinder;
+                saveConfiguration();
+            }
         }
 
         ImGui.Spacing();
@@ -285,6 +317,8 @@ internal sealed class MainWindow : Window
         ImGui.Spacing();
         DrawSection("Poetics management", "The default purchase trigger is 1,900 to reduce the chance of reaching the 2,000 cap.");
         ImGui.TextDisabled("Current balance: " + poeticsBalance.Display);
+        if (configuration.MoogleTomestonePriorityMode)
+            ImGui.TextColored(GoodColor, "Moogle priority is active: this planner is preserved, but its automatic gear exchange and purchase triggers are disabled.");
 
         var threshold = configuration.PoeticsPurchaseThreshold;
         ImGui.SetNextItemWidth(180);
