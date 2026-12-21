@@ -968,3 +968,19 @@
 - Detail page commit: `003717f61d9ec73c6a5f14c4f9f9c959e5dc913b`; homepage commit: `9b444e81b444e5adcc2380cfa78ea98c0caa6763`. GitHub Pages deploy run `50706775288`: success.
 - Final file verification confirmed pluginmaster version/URLs, detail-page VERSION 0.0.89 and feature tile "Live farming and exchange status separation", and homepage VERSION 0.0.89 / corresponding feature bullet.
 - In-game UI validation pending. The update is presentation-only: queue, Commence, and exchange control state machines were not changed. Test after a partial currency shortfall and confirm Gear shows current Party Finder "Queued — waiting for a match" while separately retaining the last Hismena shortfall result.
+
+
+### 2026-12-21 — v0.0.90 resume farming after an exhausted / deferred vendor exchange
+
+- The user reported another unattended run stopping after partial gear purchases. The screenshot showed current Poetics 300 / 2,000, configured purchase trigger 1,900, selected iLvl 400 Scaevan gear still missing, and the exact workflow failure: "Could not continue to the next Poetics vendor: Lifestream rejected the teleport request to Rhalgr's Reach."
+- Source review found three handoff gaps in v0.0.89:
+  1. No-work at threshold explicitly cleared resumeAfterGearExchange and paused farming.
+  2. A complete multi-vendor pass with some unavailable live offers returned WorkflowOutcome.Failed and had no separate "pass exhausted" signal for the normal farming controller.
+  3. DutyAutomationController.Update resumed only for Completed/NoWork or a verified currency shortfall. A Lifestream route rejection fell through to "Farming remains paused", leaving resumeAfterGearExchange active indefinitely.
+- Current Lifestream source documents Lifestream.IsBusy() and Lifestream.Teleport(uint, byte); its teleport implementation can return false when the player cannot currently teleport (for example, action unavailable or animation locked). A false return is therefore not proof that the destination route is permanently invalid. Source references: NightmareXIV/Lifestream IPCProvider.cs and Services/TeleportService.cs.
+- v0.0.90 checks the optional Lifestream.IsBusy IPC before sending a teleport. Busy / rejected requests are retried every five seconds for up to eight attempts / one minute by a new WaitingForTeleportRequest navigation phase. If the request still cannot be accepted, navigation marks the failure as a deferred Lifestream rejection instead of silently treating it as a completed vendor route.
+- ExchangeProfileManager now exposes IsDeferredVendorTravelFailure and IsExchangePassExhausted. It sets the deferred flag when Lifestream retries expire, marks the pass exhausted after every configured vendor has been visited, and marks NoWork as an exhausted pass.
+- DutyAutomationController now resumes the previous farming mode after no missing checked gear (NoWork), a completed pass where some selected items were unavailable in live offers, a Lifestream vendor route deferred after bounded retries, or a currency shortfall including when the computed target exceeds the 2,000 Poetics cap (in that case it resumes farming but suppresses immediate retry loops until the balance drops below the configured trigger).
+- The retry target for a non-currency deferral is the greater of the configured trigger and the live balance + 100, capped at 2,000. This ensures that a route failure while balance is already above the normal trigger cannot cause an immediate vendor retry loop on every farming update.
+- Safety-critical failures (unreadable inventory, logout, missing dependencies, unverified purchase state) continue to pause rather than issue unsafe purchases.
+- Branch: beta/poetics-factory-v0.0.90; Windows .NET 10 / Dalamud API 15 build and live-client validation pending.
