@@ -162,6 +162,7 @@ internal sealed unsafe class DutyAutomationController
     private bool loggedUltimaActionLookupFailure;
 
     public bool IsRunning => enabled;
+    public FarmingMode ActiveFarmingMode => activeMode;
     public string Status { get; private set; } = "Stopped";
     public int EffectivePoeticsPurchaseThreshold => EffectivePoeticsPurchaseThresholdValue;
     private int EffectivePoeticsPurchaseThresholdValue =>
