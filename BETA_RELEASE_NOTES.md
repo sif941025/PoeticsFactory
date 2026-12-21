@@ -9,7 +9,7 @@
 - If an exchange workflow or purchase queue was running when the mode is enabled, it is stopped and no further purchase callbacks are sent. If the previous farming loop was paused for that exchange, Party Duty Finder is resumed automatically.
 - If NPC Duty Support was already active when the mode is enabled, the current duty is allowed to finish. The controller switches to Party Duty Finder at the next safe point outside the NPC duty; it does not abruptly change modes in the middle of an instance.
 - The user's gear selections, Poetics trigger, and reserve values are preserved. Turning the mode off restores the normal threshold-driven gear exchange behavior; start automation again or select the desired farming mode.
-- If an AutoDuty leveling / gear handoff is already active, enabling Moogle mode is rejected rather than interrupting that separate workflow unsafely.
+- If an AutoDuty leveling / gear handoff is already active, enabling Moogle mode is rejected rather than interrupting that separate workflow unsafely. The user's AutoDuty preferences are preserved; its watcher is only suspended while Moogle mode is active and resumes when the mode is turned off.
 
 ## Preserved behavior
 
