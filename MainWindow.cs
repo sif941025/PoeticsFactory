@@ -516,8 +516,81 @@ internal sealed class MainWindow : Window
 
         ImGui.TextDisabled($"Saved gear plan: {exchangeProfiles.PlannedItemCount} item(s) across {exchangeProfiles.PlannedVendorCount} vendor location(s).");
         ImGui.Spacing();
-        DrawSection("Selected gear exchange", "When the Poetics trigger is reached, farming stops after the current duty and the plugin travels to every vendor needed for the checked items. It switches Weapons, Armor and Accessories pages automatically, purchases missing gear and verifies inventory.");
-        ImGui.TextWrapped(exchangeProfiles.GearWorkflowStatus);
+        DrawSection("Current farming status", "Live farming / Duty Finder state. This is separate from the result of the previous gear exchange.");
+        if (automation.IsRunning)
+        {
+            ImGui.TextColored(GoodColor, "AUTOMATION ACTIVE");
+            DrawInfoRow("Farming mode", automation.ActiveFarmingMode == FarmingMode.NpcSupport
+                ? "NPC Duty Support"
+                : "Party Duty Finder");
+            var farmingStatus = automation.Status;
+            if (automation.ActiveFarmingMode == FarmingMode.PartyFinder &&
+                farmingStatus.StartsWith("Queued for The Porta Decumana", StringComparison.OrdinalIgnoreCase))
+            {
+                DrawInfoRow("Duty Finder", "Queued — waiting for a match");
+                ImGui.TextWrapped("Duty registration has been sent successfully. The plugin is waiting for Duty Finder to match a party; no Commence prompt is expected until a match is found.");
+                ImGui.TextDisabled(farmingStatus);
+            }
+            else if (automation.ActiveFarmingMode == FarmingMode.PartyFinder &&
+                     farmingStatus.StartsWith("Accepted", StringComparison.OrdinalIgnoreCase))
+            {
+                DrawInfoRow("Duty Finder", "Accepted — waiting to enter the instance");
+                ImGui.TextDisabled(farmingStatus);
+            }
+            else
+            {
+                ImGui.TextWrapped(farmingStatus);
+            }
+        }
+        else if (exchangeProfiles.IsGearWorkflowRunning)
+        {
+            ImGui.TextColored(WarningColor, "GEAR EXCHANGE ACTIVE");
+            ImGui.TextWrapped(exchangeProfiles.GearWorkflowStatus);
+        }
+        else
+        {
+            ImGui.TextColored(MutedColor, "FARMING STOPPED");
+            ImGui.TextWrapped(automation.Status);
+        }
+
+        var configuredThreshold = configuration.PoeticsPurchaseThreshold;
+        var effectiveThreshold = automation.EffectivePoeticsPurchaseThreshold;
+        var nextTrigger = effectiveThreshold == configuredThreshold
+            ? $"{configuredThreshold.ToString("N0", CultureInfo.InvariantCulture)}"
+            : $"{effectiveThreshold.ToString("N0", CultureInfo.InvariantCulture)} (configured {configuredThreshold.ToString("N0", CultureInfo.InvariantCulture)}; shortfall recovery)";
+        DrawInfoRow("Current Poetics", poeticsBalance.Display);
+        DrawInfoRow("Next exchange trigger", nextTrigger);
+        DrawInfoRow("Missing selected gear", exchangeProfiles.HasMissingSelectedGear ? "Yes" : "No");
+
+        ImGui.Spacing();
+        DrawSection("Last gear exchange result", "Historical result of the most recent exchange attempt. It does not indicate whether farming is currently running.");
+        if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.Failed &&
+            exchangeProfiles.RequiredCurrencyShortfall > 0)
+        {
+            ImGui.TextColored(WarningColor, $"Previous exchange paused: insufficient Poetics (short by {exchangeProfiles.RequiredCurrencyShortfall:N0}).");
+            ImGui.TextWrapped(exchangeProfiles.GearWorkflowStatus);
+            if (automation.IsRunning)
+                ImGui.TextColored(GoodColor, "The previous exchange has handed control back to farming.");
+        }
+        else if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.Completed)
+        {
+            ImGui.TextColored(GoodColor, "Previous exchange completed and inventory verification passed.");
+            ImGui.TextWrapped(exchangeProfiles.GearWorkflowStatus);
+        }
+        else if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.NoWork)
+        {
+            ImGui.TextDisabled("No exchange was needed for the last attempt.");
+            ImGui.TextWrapped(exchangeProfiles.GearWorkflowStatus);
+        }
+        else if (exchangeProfiles.WorkflowOutcome == ExchangeProfileManager.GearWorkflowOutcome.Failed)
+        {
+            ImGui.TextColored(WarningColor, "Previous exchange did not complete.");
+            ImGui.TextWrapped(exchangeProfiles.GearWorkflowStatus);
+        }
+        else
+        {
+            ImGui.TextDisabled("No previous gear exchange result.");
+        }
 
         if (exchangeProfiles.IsGearWorkflowRunning)
         {
