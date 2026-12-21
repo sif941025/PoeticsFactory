@@ -193,10 +193,8 @@ internal sealed unsafe class DutyAutomationController
         var hadActiveFarmingSession = this.enabled || resumeAfterGearExchange;
         configuration.MoogleTomestonePriorityMode = true;
         configuration.SelectedFarmingMode = FarmingMode.PartyFinder;
-        // AutoDuty Leveling is a separate workflow. Disable its passive watcher while
-        // this dedicated Party Duty Finder mode is selected.
-        configuration.AutomaticLevelingEnabled = false;
-        configuration.AutoDutyLevelingModeConfirmed = false;
+        // AutoDuty Leveling is a separate workflow. Its watcher is suspended by
+        // Update() while this mode is active; preserve the user's AutoDuty preferences.
         saveConfiguration();
 
         poeticsRetryPurchaseThreshold = 0;
