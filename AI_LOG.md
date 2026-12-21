@@ -954,3 +954,17 @@
 - v0.0.89 adds a read-only `ActiveFarmingMode` controller property and separates three UI concepts: (1) Current farming status, including live active mode and explicit Party Finder "Queued — waiting for a match"; (2) Last gear exchange result, clearly historical and retaining the exact prior shortfall; and (3) current Poetics / effective next exchange trigger / missing selected gear.
 - No Duty Finder queue, Commence, purchase, or farming control logic is changed. The goal is to accurately present the existing handoff rather than alter queue submission based on this screenshot.
 - Branch: `beta/poetics-factory-v0.0.89`. Build and in-game UI verification pending.
+
+
+### 2026-12-21 — v0.0.89 CI / release / custom repository verification
+
+- Source branch: `beta/poetics-factory-v0.0.89`.
+- Final source and AI handoff commit: `e104b63d25c4d7fbb0ee7647f39fc33de99154b8`.
+- Beta GitHub Actions run `50706542777`: **success**; .NET 10 restore/build, package/version verification, artifact upload and Beta Release publish all passed.
+- Testing GitHub Actions run `50706542823`: **success**; build, package verification and Testing Release publish passed.
+- Public Beta tag: `beta-v0.0.89`; ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/beta-v0.0.89/poetics-factory-latest.zip> (184,494 bytes).
+- Testing tag: `testing-v0.0.89`; ZIP: <https://github.com/sif941025/PoeticsFactory/releases/download/testing-v0.0.89/poetics-factory-latest.zip> (184,107 bytes).
+- Custom repository `GuildhestLooper/main/pluginmaster.json` updated to `AssemblyVersion` / `TestingAssemblyVersion` `0.0.89.0`, and install/update/testing links point to the matching 0.0.89 ZIPs. Commit: `364a1ff0354fff64fdb29bbb5b5cecea4f028ad6`. Mirror verification run `50706760646`: success.
+- Detail page commit: `003717f61d9ec73c6a5f14c4f9f9c959e5dc913b`; homepage commit: `9b444e81b444e5adcc2380cfa78ea98c0caa6763`. GitHub Pages deploy run `50706775288`: success.
+- Final file verification confirmed pluginmaster version/URLs, detail-page VERSION 0.0.89 and feature tile "Live farming and exchange status separation", and homepage VERSION 0.0.89 / corresponding feature bullet.
+- In-game UI validation pending. The update is presentation-only: queue, Commence, and exchange control state machines were not changed. Test after a partial currency shortfall and confirm Gear shows current Party Finder "Queued — waiting for a match" while separately retaining the last Hismena shortfall result.
