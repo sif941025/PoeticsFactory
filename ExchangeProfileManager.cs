@@ -1176,6 +1176,12 @@ internal sealed unsafe class ExchangeProfileManager
     private bool StartAutomaticPurchaseCore(out string message)
     {
         message = string.Empty;
+        if (configuration.MoogleTomestonePriorityMode)
+        {
+            message = "Automatic gear purchases are disabled while Moogle Treasure Trove priority mode is active.";
+            AutomaticPurchaseStatus = message;
+            return false;
+        }
         if (!clientState.IsLoggedIn)
         {
             message = "Log in before starting automatic purchases.";
@@ -1696,6 +1702,13 @@ internal sealed unsafe class ExchangeProfileManager
         IReadOnlyDictionary<uint, int>? targetQuantities = null)
     {
         message = string.Empty;
+        if (configuration.MoogleTomestonePriorityMode)
+        {
+            message = "Automatic Poetics gear exchange is disabled while Moogle Treasure Trove priority mode is active.";
+            WorkflowOutcome = GearWorkflowOutcome.Failed;
+            GearWorkflowStatus = message;
+            return false;
+        }
         WorkflowOutcome = GearWorkflowOutcome.NotStarted;
         RequiredCurrencyShortfall = 0;
         IsExchangePassExhausted = false;
