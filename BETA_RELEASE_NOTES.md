@@ -1,27 +1,29 @@
-# Poetics Factory v0.0.90 Beta
+# Poetics Factory v0.0.91 Beta
 
-## Never leave the Poetics farming loop paused after an exhausted exchange pass
+## Moogle Treasure Trove priority mode — Party Duty Finder only
 
-- When no checked Poetics gear is missing, the threshold handoff now resumes the previously active farming mode automatically instead of asking the player to edit the Gear planner and restart manually.
-- When the exchange workflow has visited every configured vendor, any remaining items that were not present in the live shop are recorded as unavailable for this pass. The pass is marked exhausted and farming resumes; those items can be checked again on a later Poetics cycle.
-- When a purchase stops because the next item costs more than the spendable Poetics balance, the existing shortfall recovery continues farming and calculates a later retry threshold. If the required target is beyond the 2,000 currency cap, farming still resumes while automatic exchange retries are suppressed to prevent an immediate loop.
-- Lifestream teleport requests are now checked against the optional Lifestream.IsBusy IPC before sending. A busy or rejected teleport request is retried every five seconds, up to eight attempts / one minute.
-- If Lifestream continues rejecting the next vendor transfer after the retry window, the unfinished vendor route is deferred to the next Poetics cycle. The previous NPC Duty Support or Party Duty Finder mode resumes automatically with a safe retry threshold; the exchange workflow no longer leaves farming permanently paused for a transient teleport rejection.
-- Inventory-read failures, logout, missing required plugin dependencies and other safety-critical failures still pause instead of guessing or performing purchases against unverified state.
+- Adds a dedicated toggle in the Farming tab: **Prioritize Moogle Treasure Trove tomestones (Party Duty Finder only)**.
+- When enabled, the selected farming mode is forced to Party Duty Finder. Starting automation through the UI or `/pf start npc` still uses Party Duty Finder while the mode is active.
+- The Poetics purchase threshold, reserve, and selected gear planner are ignored. Reaching any Poetics total does not stop the current duty, prevent re-queueing, or start an exchange.
+- All automatic gear-exchange and gear-purchase entry points are blocked while the mode is enabled, including manual start actions from the Gear / Exchange UI and the AutoDuty gear-exchange action.
+- If an exchange workflow or purchase queue was running when the mode is enabled, it is stopped and no further purchase callbacks are sent. If the previous farming loop was paused for that exchange, Party Duty Finder is resumed automatically.
+- If NPC Duty Support was already active when the mode is enabled, the current duty is allowed to finish. The controller switches to Party Duty Finder at the next safe point outside the NPC duty; it does not abruptly change modes in the middle of an instance.
+- The user's gear selections, Poetics trigger, and reserve values are preserved. Turning the mode off restores the normal threshold-driven gear exchange behavior; start automation again or select the desired farming mode.
+- If an AutoDuty leveling / gear handoff is already active, enabling Moogle mode is rejected rather than interrupting that separate workflow unsafely.
 
 ## Preserved behavior
 
+- v0.0.90 Lifestream retry / deferred vendor route recovery and automatic farming handoff.
 - v0.0.89 live Gear status vs. historical exchange result separation.
 - v0.0.88 10 Hz state-machine scheduling, bounded cross-plugin IPC and managed-exception safe-stop recovery.
 - v0.0.87 exact NPC item-level Weapons dialogue routing and strict live Item ID validation.
-- v0.0.86 repeatable Poetics threshold cycling.
-- v0.0.85 persistent native Party Finder Commence handling.
-- v0.0.84 partial-currency-shortfall recovery.
+- Existing Party Finder Commence handling, duty automation safety gates and Skippy / BossMod integration.
 
 ## Validation
 
-Windows .NET 10 / Dalamud API 15 Beta and Testing builds must pass. In-game tests:
-1. Reach a threshold with multiple vendor profiles; when Lifestream rejects one transfer, verify it retries and then returns to the previous farming mode if it still cannot transfer.
-2. Reach a threshold with no missing checked gear and verify the previous farming mode resumes immediately.
-3. Let the workflow visit all vendors with some targets unavailable in live offers; verify the exchange pass is marked exhausted and farming resumes.
-4. Allow a purchase to stop on an exact Poetics shortfall and verify farming resumes with a non-looping retry threshold.
+Windows .NET 10 / Dalamud API 15 Beta and Testing builds must pass. In-game checks:
+1. Enable Moogle priority mode and confirm the selected farming mode is Party Duty Finder.
+2. Start through the main button and `/pf start npc`; both must start Party Duty Finder while the mode is on.
+3. Set current Poetics above the configured purchase trigger; the current duty must complete and the Party Duty Finder loop must requeue without opening the Gear exchange.
+4. Try starting a manual gear exchange / purchase while the mode is on; the request must be rejected.
+5. Disable Moogle mode and verify the normal Poetics threshold and gear exchange behavior returns.
