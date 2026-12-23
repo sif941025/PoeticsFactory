@@ -119,6 +119,7 @@ internal sealed unsafe class DutyAutomationController
     private DateTime requeueAtUtc = DateTime.MinValue;
     private DateTime lastConfirmAttemptUtc = DateTime.MinValue;
     private DateTime nextRaiseAcceptAttemptUtc = DateTime.MinValue;
+    private bool raiseAcceptanceDispatched;
     private DateTime commenceRetryStartedUtc = DateTime.MinValue;
     private int commenceRetryAttempts;
     private bool commenceRetryExhausted;
@@ -2164,6 +2165,7 @@ internal sealed unsafe class DutyAutomationController
         }
 
         nextRaiseAcceptAttemptUtc = DateTime.MinValue;
+        raiseAcceptanceDispatched = false;
 
         if (!configuration.MoogleTomestonePriorityMode)
         {
@@ -4043,16 +4045,28 @@ internal sealed unsafe class DutyAutomationController
 
         nextRaiseAcceptAttemptUtc = now.AddMilliseconds(500);
 
+        if (raiseAcceptanceDispatched)
+        {
+            AutoAcceptRaiseStatus = "Resurrection Yes was dispatched — waiting for the prompt to close or the character to revive.";
+            return;
+        }
+
         var addon = gameGui.GetAddonByName<AddonSelectYesno>("SelectYesno", 1);
         var unit = (AtkUnitBase*)addon;
-        if (unit == null ||
-            !unit->IsReady ||
-            !unit->IsVisible ||
+        if (unit == null || !unit->IsVisible)
+        {
+            // The prior prompt was dismissed; permit a later, distinct party Raise.
+            raiseAcceptanceDispatched = false;
+            AutoAcceptRaiseStatus = "Dead inside a duty — waiting for the party resurrection prompt.";
+            return;
+        }
+
+        if (!unit->IsReady ||
             unit->UldManager.LoadedState != AtkLoadState.Loaded ||
             !unit->IsFullyLoaded() ||
             addon->PromptText == null)
         {
-            AutoAcceptRaiseStatus = "Dead inside a duty — waiting for the party resurrection prompt.";
+            AutoAcceptRaiseStatus = "Resurrection dialog is loading — waiting before interacting.";
             return;
         }
 
@@ -4080,6 +4094,7 @@ internal sealed unsafe class DutyAutomationController
             return;
         }
 
+        raiseAcceptanceDispatched = true;
         AutoAcceptRaiseStatus = "Accepted the party resurrection prompt; waiting for the character to stand up.";
         nextRaiseAcceptAttemptUtc = now.AddSeconds(2);
         log.Information("Accepted a verified party resurrection prompt while dead inside a duty. Prompt: {Prompt}", prompt);
