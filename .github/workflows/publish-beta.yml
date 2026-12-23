@@ -66,6 +66,12 @@ jobs:
           path: poetics-factory-latest.zip
           if-no-files-found: error
 
+      - name: Move Beta tag to this commit
+        shell: pwsh
+        run: |
+          git tag --force beta-v0.0.92 $env:GITHUB_SHA
+          git push origin --force refs/tags/beta-v0.0.92
+
       - name: Publish public Beta release
         uses: softprops/action-gh-release@v2
         with:
