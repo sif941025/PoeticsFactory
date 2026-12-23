@@ -11,6 +11,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: poetics-factory-testing-v0.0.92
+  cancel-in-progress: false
+
 jobs:
   build-and-release-testing:
     runs-on: windows-latest
@@ -58,6 +62,11 @@ jobs:
           $dllVersion = [Reflection.AssemblyName]::GetAssemblyName("verify/PoeticsFactory.dll").Version.ToString()
           $metadata = Get-Content "verify/PoeticsFactory.json" -Raw | ConvertFrom-Json
           if ($dllVersion -ne $metadata.AssemblyVersion) { throw "DLL and manifest versions differ." }
+      - name: Move testing tag to this commit
+        shell: pwsh
+        run: |
+          git tag --force testing-v0.0.92 $env:GITHUB_SHA
+          git push origin --force refs/tags/testing-v0.0.92
       - name: Publish testing release
         uses: softprops/action-gh-release@v2
         with:
