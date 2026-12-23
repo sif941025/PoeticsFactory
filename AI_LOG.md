@@ -1019,3 +1019,13 @@
 - Detail page commit `a42d2f495df12ed51a6246a93ec5e7499367d75f`; homepage commit `ab644823e571bea34874925236511e9f9924c50f`. Final GitHub Pages deploy run `50830098402`: **success**.
 - Final fetch verification confirms both release ZIPs exist, manifest version and download links match 0.0.91, and both site pages display 0.0.91 with Moogle priority feature text.
 - Live-client validation is still pending. Test that enabling the toggle forces Party Duty Finder; a high Poetics balance does not trigger gear exchange; manual Gear / Exchange purchase actions are blocked; a previously paused exchange resumes Party Duty Finder; and disabling the mode restores the standard threshold / gear workflow. The separate Enna / Scaevan Accessories shop-offer issue was deliberately not modified in this release at the user's request.
+
+
+### 2026-12-23 — v0.0.92 Enna vendor discovery fallback and automatic party resurrection acceptance
+
+- Starting baseline: public Beta branch `beta/poetics-factory-v0.0.91`; new work branch: `beta/poetics-factory-v0.0.92`.
+- User reported that the Lv.70 Scaevan gear exchange reached the teleport point but did not proceed to Enna. Inspection confirmed the built-in preset already contains Enna's primary Base ID 1019450, alternate Base ID 1036847, territory 635, map 366 and map position 13.9 / 11.6. Therefore the issue was not simply a missing vendor profile/location record.
+- Added a conservative vendor-object recovery path: exact configured Base ID match remains primary; if neither ID is present, search visible EventNpc objects for an exact case-insensitive match to the configured vendor name. When used, log the actual Base ID, territory and player distance. This prevents an ID-variant mismatch from leaving the character waiting at the aetheryte without a route to the vendor. Live-client verification is still required.
+- Added automatic resurrection acceptance for party-raised characters inside duties. The game condition `ConditionFlag.Unconscious` is used for the dead state (not a nonexistent `ConditionFlag.Dead`). While unconscious and bound by duty, the controller suspends all other automation. It checks the fully loaded native `SelectYesno` prompt and only dispatches the native Yes-button event if the prompt text contains a supported resurrection term. Return-to-start and all other prompts are ignored.
+- Added persisted `AutoAcceptRaiseEnabled` configuration, enabled by default for existing and new users through schema version 14 migration, plus a Farming → Duty settings checkbox and status text.
+- Version updated to 0.0.92 in the project, plugin manifest and documentation. No claim of successful build, release or in-game validation until GitHub Actions and live-client tests are checked.
