@@ -347,6 +347,55 @@ internal sealed class ExchangeProfileManager
         }
     }
 
+    public string GetDeveloperPurchaseReadiness(ExchangeItemEntry entry)
+    {
+        if (!configuration.DeveloperModeEnabled)
+            return "Blocked: Enable Developer Mode to run exchange tests.";
+        if (!clientState.IsLoggedIn)
+            return "Blocked: Log in to a character first.";
+        if (!entry.Enabled)
+            return "Blocked: Check this item in the purchase list first.";
+
+        var profile = SelectedProfile;
+        if (profile == null || entry.ItemId == 0 || !profile.Items.Contains(entry))
+            return "Blocked: Select a valid vendor profile item first.";
+
+        if (!TryRecordTargetIsSelectedVendor(out var vendorMessage))
+            return $"Blocked: {vendorMessage}";
+        if (!shopReader.IsShopOpen)
+            return $"Blocked: {shopReader.Status}";
+        if (shopReader.IsPurchaseConfirmationOpen)
+            return "Waiting: Close or confirm the currently open purchase dialog before starting another test.";
+
+        var missing = GetMissingCount(entry);
+        if (missing <= 0)
+            return "Complete: The target owned quantity has already been reached.";
+
+        var listing = FindShopListing(entry.ItemId);
+        if (listing == null)
+            return "Blocked: This item is not on the currently visible exchange page. Select its category/subcategory in-game, then scan again.";
+        if (listing.CostPerItem > int.MaxValue)
+            return "Blocked: The exchange cost is outside the supported range.";
+
+        var reserve = entry.CurrencyItemId == 28 ? configuration.PoeticsReserve : 0;
+        var spendableCurrency = Math.Max(0L, (long)shopReader.CurrencyBalance - reserve);
+        var maxByShop = listing.MaxAmount > 0 ? Math.Min(missing, listing.MaxAmount) : missing;
+        var maxAffordable = listing.CostPerItem == 0
+            ? maxByShop
+            : (int)Math.Min(int.MaxValue, spendableCurrency / listing.CostPerItem);
+        var requestQuantity = Math.Min(maxByShop, maxAffordable);
+
+        if (requestQuantity <= 0)
+        {
+            var currencyName = catalog.FindItem(entry.CurrencyItemId)?.Name ?? $"currency {entry.CurrencyItemId}";
+            return $"Blocked: Not enough {currencyName} after reserve. Available: {spendableCurrency:N0}; cost per item: {listing.CostPerItem:N0}.";
+        }
+
+        return requestQuantity < missing
+            ? $"Ready: Request ×{requestQuantity} now; {missing - requestQuantity} will remain after this exchange."
+            : $"Ready: Request ×{requestQuantity}.";
+    }
+
     public bool TryRequestDeveloperPurchase(ExchangeItemEntry entry, out string message)
     {
         message = string.Empty;
@@ -363,9 +412,15 @@ internal sealed class ExchangeProfileManager
         }
 
         var profile = SelectedProfile;
-        if (profile == null || entry.ItemId == 0)
+        if (profile == null || entry.ItemId == 0 || !profile.Items.Contains(entry))
         {
             message = "Select a vendor profile and a game item first.";
+            return false;
+        }
+
+        if (!entry.Enabled)
+        {
+            message = "Enable this item in the purchase list before testing it.";
             return false;
         }
 
@@ -374,6 +429,13 @@ internal sealed class ExchangeProfileManager
 
         RefreshInventory(clientState.IsLoggedIn, force: true);
         RefreshExchangeShop(force: true);
+
+        if (shopReader.IsPurchaseConfirmationOpen)
+        {
+            message = "A purchase confirmation is already open. Finish or close it before requesting another exchange.";
+            return false;
+        }
+
         var missing = GetMissingCount(entry);
         if (missing <= 0)
         {
@@ -394,20 +456,26 @@ internal sealed class ExchangeProfileManager
             return false;
         }
 
-        var cost = listing.CostFor(missing);
-        var currencyBalance = shopReader.CurrencyBalance;
         var reserve = entry.CurrencyItemId == 28 ? configuration.PoeticsReserve : 0;
-        var spendableCurrency = Math.Max(0L, (long)currencyBalance - reserve);
-        if (cost > spendableCurrency)
+        var spendableCurrency = Math.Max(0L, (long)shopReader.CurrencyBalance - reserve);
+        var maxByShop = listing.MaxAmount > 0 ? Math.Min(missing, listing.MaxAmount) : missing;
+        var maxAffordable = listing.CostPerItem == 0
+            ? maxByShop
+            : (int)Math.Min(int.MaxValue, spendableCurrency / listing.CostPerItem);
+        var requestQuantity = Math.Min(maxByShop, maxAffordable);
+
+        if (requestQuantity <= 0)
         {
             var currencyName = catalog.FindItem(entry.CurrencyItemId)?.Name ?? $"currency {entry.CurrencyItemId}";
-            message = $"Not enough {currencyName} after reserve. Needed {cost:N0}; spendable {spendableCurrency:N0}.";
+            message = $"Not enough {currencyName} after reserve. Available: {spendableCurrency:N0}; cost per item: {listing.CostPerItem:N0}.";
             return false;
         }
 
-        if (!shopReader.TryRequestPurchaseConfirmation(entry.ItemId, missing, out message))
+        if (!shopReader.TryRequestPurchaseConfirmation(entry.ItemId, requestQuantity, out message))
             return false;
 
+        if (requestQuantity < missing)
+            message += $" Remaining target gap after this exchange: {missing - requestQuantity}.";
         Status = message;
         return true;
     }

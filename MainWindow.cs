@@ -471,12 +471,14 @@ internal sealed class MainWindow : Window
         ImGui.TextDisabled("Target an Event NPC vendor before recording.");
         ImGui.TextWrapped(exchangeProfiles.Status);
 
+        // Keep developer controls near the top of the tab so they are easy to find.
+        DrawExchangeDeveloperPanel(developerMode);
+
         var profiles = exchangeProfiles.Profiles;
         if (profiles.Count == 0)
         {
             ImGui.Spacing();
             ImGui.TextDisabled("No exchange profiles yet. Target a vendor NPC and press Record current target NPC.");
-            DrawExchangeDeveloperPanel(developerMode);
             return;
         }
 
@@ -497,7 +499,6 @@ internal sealed class MainWindow : Window
         var selectedProfile = exchangeProfiles.SelectedProfile;
         if (selectedProfile == null)
         {
-            DrawExchangeDeveloperPanel(developerMode);
             return;
         }
 
@@ -604,13 +605,16 @@ internal sealed class MainWindow : Window
                 ImGui.TextDisabled($"Owned: {owned:N0}  ·  Missing: {missing:N0}  ·  Not on the currently visible exchange page");
             }
 
-            ImGui.BeginDisabled(!developerMode || !enabled || missing <= 0 || listing == null);
+            var purchaseReadiness = exchangeProfiles.GetDeveloperPurchaseReadiness(entry);
+            var canRequestPurchase = purchaseReadiness.StartsWith("Ready:", StringComparison.Ordinal);
+            ImGui.BeginDisabled(!canRequestPurchase);
             if (ImGui.Button("Open purchase confirmation (test)", new Vector2(260, 27)))
             {
                 if (!exchangeProfiles.TryRequestDeveloperPurchase(entry, out var result))
                     ImGui.SetTooltip(result);
             }
             ImGui.EndDisabled();
+            ImGui.TextColored(canRequestPurchase ? GoodColor : WarningColor, purchaseReadiness);
 
             if (ImGui.Button("Remove item"))
             {
@@ -622,7 +626,6 @@ internal sealed class MainWindow : Window
             ImGui.PopID();
         }
 
-        DrawExchangeDeveloperPanel(developerMode);
     }
 
     private void DrawExchangeDeveloperPanel(bool developerMode)
