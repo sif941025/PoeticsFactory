@@ -77,4 +77,5 @@ jobs:
           files: poetics-factory-latest.zip
           prerelease: true
           make_latest: false
+          overwrite_files: true
           fail_on_unmatched_files: true
