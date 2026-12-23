@@ -1,3 +1,9 @@
+## [0.0.92] - 2026-12-23 (Public Beta)
+
+- Fix Lv.70 Enna vendor discovery after teleport: keep Base ID matching as the primary path, then recover the exact built-in Event NPC by name when the configured primary / alternate IDs are absent. Log the recovered live Base ID and distance instead of waiting indefinitely at the destination aetheryte.
+- Add automatic party resurrection acceptance while the local character is unconscious inside a duty. The controller only clicks a fully loaded native Yes button when the SelectYesno prompt text positively identifies a resurrection; unrelated prompts such as returning to the start point remain untouched.
+- Add a persisted setting, enabled by default, to turn automatic party resurrection acceptance on or off.
+
 ## [0.0.91] - 2026-12-21 (Public Beta)
 
 - Add Moogle Treasure Trove priority mode for Party Duty Finder only. The selected mode is forced to Party Duty Finder, and Poetics balance / purchase thresholds no longer interrupt the duty farm.
