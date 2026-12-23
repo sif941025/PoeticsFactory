@@ -227,6 +227,11 @@ internal sealed class MainWindow : Window
         if (ImGui.Checkbox("Auto-accept duty", ref autoAccept))
             automation.AutoAcceptDutyPop = autoAccept;
 
+        var autoAcceptRaise = automation.AutoAcceptRaiseEnabled;
+        if (ImGui.Checkbox("Automatically accept party resurrection", ref autoAcceptRaise))
+            automation.AutoAcceptRaiseEnabled = autoAcceptRaise;
+        ImGui.TextDisabled(automation.AutoAcceptRaiseStatus);
+
         var autoLeave = automation.AutoLeaveAfterDuty;
         if (ImGui.Checkbox("Leave duty automatically", ref autoLeave))
             automation.AutoLeaveAfterDuty = autoLeave;
