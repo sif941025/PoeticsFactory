@@ -4,6 +4,7 @@ using Dalamud.Game.ClientState.Conditions;
 using Dalamud.Game.Command;
 using Dalamud.Game.ClientState.Objects.Enums;
 using Dalamud.Game.ClientState.Party;
+using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Plugin;
@@ -117,6 +118,7 @@ internal sealed unsafe class DutyAutomationController
     private DateTime lastQueueRequestUtc = DateTime.MinValue;
     private DateTime requeueAtUtc = DateTime.MinValue;
     private DateTime lastConfirmAttemptUtc = DateTime.MinValue;
+    private DateTime nextRaiseAcceptAttemptUtc = DateTime.MinValue;
     private DateTime commenceRetryStartedUtc = DateTime.MinValue;
     private int commenceRetryAttempts;
     private bool commenceRetryExhausted;
@@ -281,6 +283,22 @@ internal sealed unsafe class DutyAutomationController
         get => configuration.AutoAcceptDutyPop;
         set { configuration.AutoAcceptDutyPop = value; saveConfiguration(); }
     }
+
+    public bool AutoAcceptRaiseEnabled
+    {
+        get => configuration.AutoAcceptRaiseEnabled;
+        set
+        {
+            configuration.AutoAcceptRaiseEnabled = value;
+            saveConfiguration();
+            AutoAcceptRaiseStatus = value
+                ? "Automatic party resurrection acceptance enabled."
+                : "Automatic party resurrection acceptance disabled.";
+        }
+    }
+
+    public string AutoAcceptRaiseStatus { get; private set; } =
+        "Automatically accepts a verified resurrection prompt while dead inside a duty.";
 
     public int RequeueDelaySeconds
     {
@@ -2135,6 +2153,18 @@ internal sealed unsafe class DutyAutomationController
 
     public void Update()
     {
+        // Unconscious is the game's local-player death condition. While dead inside
+        // a duty, suspend every other automation branch until the resurrection prompt
+        // is accepted or the player is otherwise revived.
+        if (condition[ConditionFlag.BoundByDuty] && condition[ConditionFlag.Unconscious])
+        {
+            if (configuration.AutoAcceptRaiseEnabled)
+                UpdateRaiseAcceptance();
+            return;
+        }
+
+        nextRaiseAcceptAttemptUtc = DateTime.MinValue;
+
         if (!configuration.MoogleTomestonePriorityMode)
         {
             UpdateAutoDutyGearExchange();
@@ -4002,6 +4032,127 @@ internal sealed unsafe class DutyAutomationController
         commenceRetryAttempts = 0;
         commenceRetryExhausted = false;
         lastCommenceClickDiagnosticUtc = DateTime.MinValue;
+    }
+
+
+    private void UpdateRaiseAcceptance()
+    {
+        var now = DateTime.UtcNow;
+        if (now < nextRaiseAcceptAttemptUtc)
+            return;
+
+        nextRaiseAcceptAttemptUtc = now.AddMilliseconds(500);
+
+        var addon = gameGui.GetAddonByName<AddonSelectYesno>("SelectYesno", 1);
+        var unit = (AtkUnitBase*)addon;
+        if (unit == null ||
+            !unit->IsReady ||
+            !unit->IsVisible ||
+            unit->UldManager.LoadedState != AtkLoadState.Loaded ||
+            !unit->IsFullyLoaded() ||
+            addon->PromptText == null)
+        {
+            AutoAcceptRaiseStatus = "Dead inside a duty — waiting for the party resurrection prompt.";
+            return;
+        }
+
+        var prompt = SeString.Parse(addon->PromptText->NodeText.AsSpan()).TextValue;
+        if (!IsResurrectionPrompt(prompt))
+        {
+            // Do not accept unrelated prompts such as returning to the start point.
+            AutoAcceptRaiseStatus = $"Dead inside a duty — ignoring a non-resurrection prompt: {prompt}";
+            return;
+        }
+
+        var yesButton = (AtkComponentButton*)addon->YesButton;
+        if (yesButton == null ||
+            !yesButton->IsEnabled ||
+            yesButton->AtkComponentBase.OwnerNode == null)
+        {
+            AutoAcceptRaiseStatus = "Resurrection prompt detected — waiting for its Yes button to become available.";
+            return;
+        }
+
+        if (!ClickNativePromptButton(unit, yesButton))
+        {
+            AutoAcceptRaiseStatus = "Resurrection prompt detected, but its native Yes click is not ready; retrying.";
+            log.Warning("Could not dispatch the native Yes event for the verified party resurrection prompt: {Prompt}", prompt);
+            return;
+        }
+
+        AutoAcceptRaiseStatus = "Accepted the party resurrection prompt; waiting for the character to stand up.";
+        nextRaiseAcceptAttemptUtc = now.AddSeconds(2);
+        log.Information("Accepted a verified party resurrection prompt while dead inside a duty. Prompt: {Prompt}", prompt);
+    }
+
+    private static bool IsResurrectionPrompt(string prompt)
+    {
+        if (string.IsNullOrWhiteSpace(prompt))
+            return false;
+
+        var normalized = prompt.ToLowerInvariant();
+        return normalized.Contains("resurrect", StringComparison.Ordinal) ||
+               normalized.Contains("resurrection", StringComparison.Ordinal) ||
+               normalized.Contains("raise", StringComparison.Ordinal) ||
+               normalized.Contains("revive", StringComparison.Ordinal) ||
+               normalized.Contains("ressusc", StringComparison.Ordinal) ||
+               normalized.Contains("wiederbeleb", StringComparison.Ordinal) ||
+               normalized.Contains("aufersteh", StringComparison.Ordinal) ||
+               prompt.Contains("蘇生", StringComparison.Ordinal) ||
+               prompt.Contains("復活", StringComparison.Ordinal) ||
+               prompt.Contains("復甦", StringComparison.Ordinal);
+    }
+
+    private bool ClickNativePromptButton(AtkUnitBase* unit, AtkComponentButton* button)
+    {
+        if (unit == null ||
+            !unit->IsReady ||
+            !unit->IsVisible ||
+            unit->UldManager.LoadedState != AtkLoadState.Loaded ||
+            !unit->IsFullyLoaded() ||
+            button == null ||
+            !button->IsEnabled ||
+            button->AtkComponentBase.OwnerNode == null ||
+            unit->AtkEventListener.VirtualTable == null ||
+            unit->AtkEventListener.VirtualTable->ReceiveEvent == null)
+            return false;
+
+        var node = &button->AtkComponentBase.OwnerNode->AtkResNode;
+        if ((node->NodeFlags & NodeFlags.Visible) == 0)
+            return false;
+
+        AtkEvent* selectedEvent = null;
+        var currentEvent = node->AtkEventManager.Event;
+        var examined = 0;
+        while (currentEvent != null && examined++ < 64)
+        {
+            var listenerMatches = currentEvent->Listener == (AtkEventListener*)unit;
+            var isGlobal = currentEvent->State.StateFlags.HasFlag(AtkEventStateFlags.IsGlobalEvent);
+            if (currentEvent->State.EventType == AtkEventType.ButtonClick &&
+                listenerMatches &&
+                currentEvent->Param <= int.MaxValue &&
+                !isGlobal)
+            {
+                if (selectedEvent != null)
+                    return false;
+
+                selectedEvent = currentEvent;
+            }
+
+            currentEvent = currentEvent->NextEvent;
+        }
+
+        if (selectedEvent == null)
+            return false;
+
+        var click = *selectedEvent;
+        AtkEventData eventData = default;
+        selectedEvent->Listener->ReceiveEvent(
+            AtkEventType.ButtonClick,
+            checked((int)click.Param),
+            &click,
+            &eventData);
+        return true;
     }
 
     private bool ClickCommenceButton(AddonContentsFinderConfirm* addon, AtkComponentButton* button)
