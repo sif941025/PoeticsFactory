@@ -494,12 +494,36 @@ internal sealed class VendorNavigationController
     private IGameObject? FindVendor()
     {
         var playerPosition = objectTable.LocalPlayer?.Position ?? Vector3.Zero;
-        return objectTable
-            .Where(obj => obj != null && obj.IsValid() &&
-                          obj.ObjectKind == ObjectKind.EventNpc &&
-                          (obj.BaseId == vendorBaseId || additionalVendorBaseIds.Contains(obj.BaseId)))
+        var eventNpcs = objectTable
+            .Where(obj => obj != null && obj.IsValid() && obj.ObjectKind == ObjectKind.EventNpc)
+            .ToArray();
+
+        // Prefer stable game-data IDs. Enna has appeared under more than one Base ID
+        // across client data variants; if neither configured ID is present, fall back
+        // to the exact built-in NPC name rather than remaining idle at the aetheryte.
+        var idMatch = eventNpcs
+            .Where(obj => obj.BaseId == vendorBaseId || additionalVendorBaseIds.Contains(obj.BaseId))
             .OrderBy(obj => Vector3.DistanceSquared(obj.Position, playerPosition))
             .FirstOrDefault();
+        if (idMatch != null)
+            return idMatch;
+
+        var nameMatch = eventNpcs
+            .Where(obj => string.Equals(obj.Name.ToString(), vendorName, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(obj => Vector3.DistanceSquared(obj.Position, playerPosition))
+            .FirstOrDefault();
+
+        if (nameMatch != null && DateTime.UtcNow >= nextVendorSearchDiagnosticUtc)
+        {
+            nextVendorSearchDiagnosticUtc = DateTime.UtcNow.AddSeconds(10);
+            log.Warning(
+                "Vendor {VendorName} was not found by configured Base IDs {BaseId}/{AdditionalBaseIds} in territory {TerritoryId}; recovered the NPC by exact name. Actual BaseId={ActualBaseId}, distance={Distance:F1} yalms.",
+                vendorName, vendorBaseId, string.Join(",", additionalVendorBaseIds),
+                clientState.TerritoryType, nameMatch.BaseId,
+                Vector3.Distance(nameMatch.Position, playerPosition));
+        }
+
+        return nameMatch;
     }
 
     private bool TryRequestTeleport(ExchangeProfile profile, out string message)
